@@ -3,13 +3,14 @@ import { safeURL } from './glow-library-store.mjs';
 import { moreList, moreRow } from './glow-more-ui.mjs';
 import { createPracticeVoice, voiceAvailable } from './glow-practice-voice.mjs';
 import { createPracticeSongs } from './glow-practice-songs.mjs';
+import { connectEnglishPhotos } from './glow-english-photos.mjs';
 import { delegatePractice, label, moreEmpty, numberOrDash, practiceButton, practiceMessage, practiceTabs, progress,
   slug, unslug } from './glow-practice-ui.mjs';
 
-const tabsByRoute = { enrun: 'today', endeck: 'words', encourse: 'course', enphr: 'words', enprog: 'progress',
+const tabsByRoute = { enrun: 'today', endeck: 'words', enphoto: 'words', encourse: 'course', enphr: 'words', enprog: 'progress',
   enlist: 'words', enchat: 'chat', enread: 'read' };
 const routeTitles = { enrun: 'Занятие', endeck: 'Слова', encourse: 'Курс', enphr: 'Фразы', enprog: 'Прогресс',
-  enlist: 'Словарь', enchat: 'Эмма', enread: 'Медиатека', ensong: 'Песня' };
+  enlist: 'Словарь', enchat: 'Эмма', enread: 'Медиатека', ensong: 'Песня', enphoto: 'Фото → слово' };
 const exerciseModes = [['cards','Карточки','copy'], ['build','Собери фразу','grip'], ['gap','Пропуск','pen'],
   ['dictation','Диктант','play'], ['translate','Перевод','msg']];
 const practiceKinds = [
@@ -50,6 +51,17 @@ export function connectGlowEnglish(env) {
     onOpen(item) { songs = null; songError = ''; showSong(item); } });
   const workspaceModel = (model, id) => id === 'enchat' ? { ...model, task: null, taskKind: null, nativeView: null } : model;
   const data = () => model?.data || {};
+  const photos = connectEnglishPhotos({
+    current: scope => host?.captureOwner()?.scope === scope,
+    command: (name, args) => owner.command(name, args),
+    changed() {
+      if (work?.isConnected) work.wordPhoto = photos.deckImage;
+      if (touchWords?.isConnected) paintWords(touchWords);
+      const start = touchWords?.closest('#pracBody')?.querySelector('[data-practice-action="photo-practice"]');
+      if (start) start.hidden = !photos.available();
+    },
+    canSpeak: () => !!model?.capabilities.speech,
+  });
   const unit = () => data().today?.unit;
   const words = () => data().words || data().today?.words;
   const speak = ({ text, signal, isCurrent = () => true }) => {
@@ -79,6 +91,7 @@ export function connectGlowEnglish(env) {
   function adopt(next) {
     const previous = model;
     model = next;
+    photos.setOwner(next.owner);
     if (!next.owner) {
       music.stop(true); stopSong(); voice.cancel();
       song = songs = null; requested.clear();
@@ -175,8 +188,13 @@ export function connectGlowEnglish(env) {
           + index + '"><span class="ic">' + eic().flag + '</span><b>' + label(title) + '</b></button>').join('') + '</div>' : ''}`;
   }
   function wordRows() {
-    return (data().wordlist?.items || []).map(item => `<div class="ezwr"><b lang="en">${label(item.en)}</b><span>${label(item.ru)}</span>
-      <button class="ezsay" data-practice-action="speak" data-english-word="${slug(item.en)}" aria-label="Послушать">${eic().say}</button></div>`).join('');
+    return (data().wordlist?.items || []).map(item => {
+      const hasPhoto = photos.has(item.id);
+      return `<div class="ezwr en-photo-word"><b lang="en">${label(item.en)}</b><span>${label(item.ru)}</span>
+        <button class="ezsay" data-practice-action="speak" data-english-word="${slug(item.en)}" aria-label="Послушать">${eic().say}</button>
+        <button type="button" class="en-photo-trigger" data-practice-action="word-photo" data-word-id="${Number(item.id)}"
+          ${hasPhoto ? 'data-has-photo' : ''} aria-label="${hasPhoto ? 'Изменить фото для' : 'Добавить фото для'} ${label(item.en)}">${fic().camera}</button></div>`;
+    }).join('');
   }
   function paintWords(el) {
     if (env.selected('english') && el?.isConnected) el.innerHTML = wordRows() || moreEmpty(requested.has('wordlist') && !data().wordlist ? 'Поиск…' : 'Нет слов');
@@ -186,7 +204,8 @@ export function connectGlowEnglish(env) {
     return `<div class="glass ezhero"><div class="ezh1">${ezRing(fraction, '#6cb6ff', `<b>${word?.total ? Math.round(fraction * 100) + '%' : '—'}</b>`)}
       <span class="ezt"><small>Словарь</small><b>${numberOrDash(word?.known)} <i>${word?.total ? 'из ' + numberOrDash(word.total) : ''}</i></b>
       <em>${Number.isFinite(word?.learning) ? 'Учу сейчас ' + word.learning : ''}</em></span></div>
-      <div class="ezbtns">${model?.capabilities.deck ? practiceButton('deck', 'Учить слова', eic().words) : ''}${practiceButton('phrases', 'Фразы', eic().msg)}</div></div>
+      <div class="ezbtns">${model?.capabilities.deck ? practiceButton('deck', 'Учить слова', eic().words) : ''}${practiceButton('phrases', 'Фразы', eic().msg)}</div>
+      ${practiceButton('photo-practice','Фото → слово',fic().camera, photos.available() ? '' : 'hidden')}</div>
       <div class="sylab">Курс</div><button class="glass ezhero ezcourse" data-practice-action="course"><div class="ezh1"><span class="ezt">
       <small>${label(level?.level || 'Курс английского')}</small><b>${label(level?.title || level?.topic?.title || 'Программа')}</b></span>${eic().learn}</div></button>
       ${model.capabilities.authoredPractice ? '<div class="sylab">По ситуациям</div><div class="ezgrid">'
@@ -300,6 +319,11 @@ export function connectGlowEnglish(env) {
       deck: () => to('endeck', 'deck.start'), phrases: () => to('enphr'), progress: () => to('enprog'), chat: () => to('enchat'),
       reader: () => to('enread'), book: button => to('enread', 'reader.open', { id: Number(button.dataset.book) }),
       learn() { tab = 'learn'; env.redraw('english'); warm(); },
+      'word-photo': button => {
+        const word = data().wordlist?.items?.find(item => Number(item.id) === Number(button.dataset.wordId));
+        if (word) photos.edit(word);
+      },
+      'photo-practice': photos.start,
       speak: button => owner.command('audio.speak', { text: unslug(button.dataset.englishWord) }),
       'add-song': () => music.add(),
       'retry-songs'() { songs = null; songError = ''; warm(); },
@@ -391,6 +415,7 @@ export function connectGlowEnglish(env) {
     if (track.youtubeId && !track.lines?.length) void load(false);
   }
   async function bindScreen(id, el) {
+    if (id === 'enphoto') { photos.bindReview(el); return; }
     if (id === 'ensong') { bindSong(el); return; }
     const domain = await open();
     if (!domain || curId() !== id || !el.isConnected) {
@@ -401,6 +426,7 @@ export function connectGlowEnglish(env) {
     element.className = 'glow-practice-workspace';
     work = element;
     el.replaceChildren(element);
+    element.wordPhoto = photos.deckImage;
     element.model = workspaceModel(model, id);
     element.tab = tabsByRoute[id] || 'today';
     if (voiceAvailable()) element.voiceInput = { state: 'idle' };
@@ -458,6 +484,11 @@ export function connectGlowEnglish(env) {
   return {
     open, render, bind, suspend, bindScreen,
     leave(from, to) {
+      photos.closeEditor();
+      if (from === 'enphoto') {
+        photos.finish();
+        for (const resource of ['today', 'words', 'wordlist']) requested.delete(resource);
+      }
       voice.cancel();
       music.stop(true);
       if (to === 'practice' || tabsByRoute[to]) { audio?.stop(); speakStop(); }
@@ -466,7 +497,7 @@ export function connectGlowEnglish(env) {
       if (from !== 'practice') work?.closeWindows();
     },
     title: id => routeTitles[id],
-    screen: id => id === 'ensong' ? renderSong() : moreEmpty('Подключаем занятие…'),
+    screen: id => id === 'ensong' ? renderSong() : id === 'enphoto' ? '<div class="en-photo-review"></div>' : moreEmpty('Подключаем занятие…'),
     tile: () => ({ detail: data().today?.plan?.doneToday ? 'Выполнено' : unit()?.topic?.title,
       done: data().today?.plan?.doneToday === true, fraction: data().today?.plan?.doneToday ? 1 : 0 }),
   };

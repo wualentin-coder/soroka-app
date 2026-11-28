@@ -1,13 +1,35 @@
 export const attachmentLimits=Object.freeze({count:4,file:4*1024*1024,total:6*1024*1024,text:80000});
 const types={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',heif:'image/heif',heic:'image/heic',pdf:'application/pdf',txt:'text/plain',md:'text/markdown',csv:'text/csv',json:'application/json'};
 export function attachmentType(name,mime=''){const type=types[String(name).split('.').pop()?.toLowerCase()];return type||Object.values(types).includes(mime)&&mime||null;}
+export async function preparePhoto(file, {win=globalThis}={}) {
+ const mime=attachmentType(file.name,file.type);
+ if(!mime?.startsWith('image/'))throw Error('Выбери фотографию JPG, PNG или WebP.');
+ if(!file.size||file.size>20*1024*1024)throw Error('Файл пустой или больше 20 МБ.');
+ let image;
+ try {
+  try {image=await win.createImageBitmap(file.slice(0,file.size,mime));}
+  catch {if(['image/heif','image/heic'].includes(mime))throw Error('Для фото HEIF обнови Flow до 4.50 или выбери копию JPEG.');throw Error('Фото не удалось прочитать. Попробуй выбрать другое изображение.');}
+  if(image.width*image.height>48000000)throw Error('Фото слишком большое.');
+  const scale=Math.min(1,1600/Math.max(image.width,image.height)),canvas=win.document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(image.width*scale));
+  canvas.height=Math.max(1,Math.round(image.height*scale));
+  canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+  const photo=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.86));
+  if(!photo)throw Error('Фото не удалось прочитать.');
+  if(photo.size>attachmentLimits.file)throw Error('После обработки файл должен быть не больше 4 МБ.');
+  return photo;
+ }finally{image?.close?.();}
+}
 export async function prepareAttachment(file,{win=globalThis}={}){
  const name=String(/^capture-.*\.jpg$/i.test(file.name)?'Фото.jpg':file.name||'Фото.jpg').replace(/[\x00-\x1f\\/]/g,'_').slice(0,160),mime=attachmentType(name,file.type);if(!mime)throw Error('Поддерживаются фото, PDF, TXT, Markdown, CSV и JSON.');
- if(!file.size||file.size>20*1024*1024)throw Error('Файл пустой или больше 20 МБ.');let bytes=new Uint8Array(await file.arrayBuffer()),output=mime;
+ if(!file.size||file.size>20*1024*1024)throw Error('Файл пустой или больше 20 МБ.');let bytes,output=mime;
  if(mime.startsWith('image/')){
-  const blob=new win.Blob([bytes],{type:mime});let image;
-  try{try{image=await win.createImageBitmap(blob);}catch(error){if(['image/heif','image/heic'].includes(mime))throw Error('Для фото HEIF обнови Flow до 4.50 или выбери копию JPEG.');throw Error('Фото не удалось прочитать. Попробуй выбрать другое изображение.');}if(image.width*image.height>48000000)throw Error('Фото слишком большое.');const scale=Math.min(1,1600/Math.max(image.width,image.height)),canvas=win.document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);const compressed=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.86));if(!compressed)throw Error('Фото не удалось прочитать.');bytes=new Uint8Array(await compressed.arrayBuffer());output='image/jpeg';}finally{image?.close?.();}
- }else if(mime!=='application/pdf'){
+  const photo=await preparePhoto(file,{win});
+  bytes=new Uint8Array(await photo.arrayBuffer());output='image/jpeg';
+ }else{
+  bytes=new Uint8Array(await file.arrayBuffer());
+ }
+ if(!mime.startsWith('image/')&&mime!=='application/pdf'){
   const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);if(text.length>attachmentLimits.text||/[\x00-\x08\x0e-\x1f]/.test(text))throw Error('Нужен текстовый файл UTF-8 до 80 тысяч символов.');
  }
  if(bytes.length>attachmentLimits.file)throw Error('После обработки файл должен быть не больше 4 МБ.');let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));

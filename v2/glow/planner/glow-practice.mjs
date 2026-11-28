@@ -5,12 +5,17 @@ import { label } from './glow-practice-ui.mjs';
 
 const practiceScreens = {
   sport: ['sprun', 'spset', 'spsetp', 'splib', 'spchat'],
-  english: ['enrun', 'endeck', 'encourse', 'enphr', 'enprog', 'enlist', 'enchat', 'enread', 'ensong'],
+  english: ['enrun', 'endeck', 'enphoto', 'encourse', 'enphr', 'enprog', 'enlist', 'enchat', 'enread', 'ensong'],
   piano: ['pnrun'],
 };
-const focusRoutes = ['sprun', 'enrun', 'endeck', 'enread', 'enchat', 'pnrun'];
+const focusRoutes = ['sprun', 'enrun', 'endeck', 'enphoto', 'enread', 'enchat', 'pnrun'];
 
 export function connectGlowPractice({ prototypeSport = false } = {}) {
+  SUBS.enphoto = 'practice';
+  const photoScreen = document.createElement('section');
+  photoScreen.className = 'screen sub';
+  photoScreen.dataset.s = 'enphoto';
+  $('.screens', phone).append(photoScreen);
   const routes = new Map(Object.entries(practiceScreens).filter(([kind]) => !prototypeSport || kind !== 'sport')
     .flatMap(([kind, list]) => list.map(id => [id, kind])));
   const views = {};

@@ -1,0 +1,299 @@
+import { preparePhoto } from './assistant-attachments.mjs';
+import { readWordPhotos, removeWordPhoto, saveWordPhoto, wordAnswer } from './glow-english-photo-store.mjs';
+import { label, moreEmpty } from './glow-practice-ui.mjs';
+
+const senses = word => [...new Set(String(word.ru || '').split(/\s*;\s*/).map(text => text.trim()).filter(Boolean))];
+const photoImage = (src, alt) => `<img class="en-association-image" src="${label(src)}" alt="${label(alt)}">`;
+const button = (text, action, classes = 'glass') =>
+  `<button class="btn ${classes}" type="button" data-photo-action="${action}">${text}</button>`;
+
+export function connectEnglishPhotos({ current, command, changed, canSpeak }) {
+  let scope = null, cachedScope = null, album = [], loading = null, failure = '';
+  let editor, round, review;
+  const urls = new Map();
+
+  const style = document.createElement('style');
+  style.textContent = `
+    .ezwr.en-photo-word { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px 44px; }
+    .en-photo-word .en-photo-trigger { height:44px; width:44px; display:grid; place-items:center; border-radius:14px; color:var(--muted); }
+    .en-photo-trigger[data-has-photo] { color: var(--a4); background: color-mix(in srgb,var(--a3) 14%,transparent); }
+    .en-photo-trigger svg { width:18px; height:18px; }
+    [data-practice-action="photo-practice"] { margin-top:10px; width:100%; min-height:44px; }
+    [data-practice-action="photo-practice"][hidden] { display:none; }
+    .en-photo-editor, .en-photo-review { display:grid; gap:10px; }
+    .en-photo-editor [hidden], .en-photo-review [hidden] { display:none !important; }
+    .en-photo-editor .syh {display:flex; justify-content:space-between; gap:12px; align-items:center;}
+    .en-photo-editor .syh .btn { flex:none; min-height:44px; }
+    .en-photo-editor .en-photo-choices, .en-photo-review .en-photo-choices {display:flex; gap:8px; flex-wrap:wrap;}
+    .en-photo-choices .btn {min-height:44px;}
+    .en-photo-editor .btn, .en-photo-review .btn { min-height:44px; }
+    .en-photo-editor .en-photo-senses {display:flex; flex-wrap:wrap; gap:6px;}
+    .en-photo-senses .chip {font-size:13px; min-height:44px; height:auto; white-space:normal; text-align:left;}
+    .en-photo-senses .chip[aria-pressed="true"] {color:var(--a4); box-shadow:inset 0 0 0 1px var(--a3);}
+    .en-photo-editor .en-photo-sense {color:var(--muted);}
+    .en-photo-review input { font-size:16px; width:100%; color:var(--text); }
+    .en-association-image { display:block; width:100%; height:clamp(120px, 34dvh, 360px);
+      border-radius:20px; object-fit:contain; background:var(--plate); }
+    .en-photo-editor .en-association-image { height:clamp(100px, 29dvh, 260px); }
+    .en-photo-review .en-photo-field {display:grid; gap:7px; padding:10px 14px; border-radius:16px;}
+    .en-photo-field input { padding:5px 4px; min-height:32px; border:0; background:none; border-radius:8px; }
+    .en-photo-field input:focus-visible { outline:1px solid var(--a4); }
+    .en-photo-review .en-photo-result {display:grid; gap:6px; padding:14px; border-radius:20px;}
+    .en-photo-result b {font-size:26px; overflow-wrap:anywhere;}
+    .en-photo-review form {display:grid; gap:8px;}
+    .en-photo-prompt {display:flex; align-items:center; justify-content:space-between; gap:8px;}
+    .en-photo-editor [role=status]:empty, .en-photo-review [role=status]:empty { display:none; }
+    @media(max-height:560px) { .en-photo-review .en-association-image { height:clamp(96px, 27dvh, 150px); } }
+  `;
+  document.head.append(style);
+
+  function urlFor(photo) {
+    if (!urls.has(photo)) urls.set(photo, URL.createObjectURL(photo.blob));
+    return urls.get(photo);
+  }
+  function replaceAlbum(photos) {
+    for (const [photo, src] of urls) {
+      if (photos.includes(photo)) continue;
+      URL.revokeObjectURL(src);
+      urls.delete(photo);
+    }
+    album = photos;
+  }
+  const visible = () => !!scope && current(scope);
+  const latest = id => visible() && album.find(photo => photo.wordId === Number(id));
+  const matching = draft => visible() && album.find(photo => photo.wordId === draft.wordId && photo.sense === draft.sense);
+
+  function reload() {
+    if (!visible()) return;
+    const owner = scope;
+    if (loading?.owner === owner) return loading.promise;
+    const job = { owner, promise: null };
+    loading = job;
+    job.promise = readWordPhotos(owner, () => loading === job && scope === owner && current(owner)).then(photos => {
+      if (loading !== job || scope !== owner || !current(owner)) return;
+      replaceAlbum(photos.sort((a,b) => b.updated - a.updated));
+      cachedScope = owner;
+      failure = '';
+    }).catch(() => {
+      if (loading === job && scope === owner) failure = 'Хранилище фотографий недоступно';
+    }).finally(() => {
+      if (loading !== job) return;
+      loading = null;
+      syncEditor();
+      changed();
+    });
+    return job.promise;
+  }
+
+  function setOwner(owner) {
+    if (owner === scope) return;
+    scope = owner;
+    loading = null;
+    if (owner && cachedScope !== owner) { cachedScope = null; replaceAlbum([]); }
+    if (owner && editor && editor.owner !== owner) closeEditor();
+    if (owner && round && round.owner !== owner) finish();
+    syncEditor();
+    drawReview();
+    if (owner && cachedScope !== owner) void reload();
+  }
+
+  function closeEditor() {
+    if (!editor) return;
+    if (editor.sheet.classList.contains('on') && $('#syIn').contains(editor.form)) closeSy();
+    else forgetEditor(editor);
+  }
+  function forgetEditor(draft) {
+    if (draft.preview) URL.revokeObjectURL(draft.preview);
+    if (editor === draft) editor = null;
+  }
+  function syncEditor() {
+    if (!editor) return;
+    const draft = editor, allowed = visible() && draft.owner === scope, saved = allowed && matching(draft);
+    const image = $('.en-association-image', draft.form);
+    const src = allowed && (draft.preview || (saved && urlFor(saved)));
+    if (src) image.src = src;
+    else image.removeAttribute('src');
+    image.hidden = !src;
+    for (const control of $$('button:not([data-photo-action="close"])', draft.form)) control.disabled = !allowed || draft.busy;
+    for (const option of $$('[data-sense]', draft.form)) {
+      option.setAttribute('aria-pressed', String(draft.sense === draft.translations[Number(option.dataset.sense)]));
+    }
+    $('[data-photo-action="save"]', draft.form).hidden = !draft.blob;
+    $('[data-photo-action="remove"]', draft.form).hidden = !saved || !!draft.blob;
+    $('[role="status"]', draft.form).textContent = allowed ? draft.message : 'Открываем словарь…';
+  }
+  function edit(word) {
+    if (!visible()) throw Error('Открой Английский заново');
+    const translations = senses(word);
+    if (!Number.isSafeInteger(Number(word.id)) || !translations.length) throw Error('Для слова нужен перевод');
+    closeEditor();
+    openSy(`<div class="en-photo-editor"><div class="syh"><span lang="en">${label(word.en)}</span>${button('Закрыть','close')}</div>
+      ${translations.length === 1 ? `<span class="en-photo-sense">${label(translations[0])}</span>` :
+        `<div class="en-photo-senses" role="group" aria-label="Значение">${translations.map((sense, index) =>
+          `<button type="button" class="chip" data-sense="${index}">${label(sense)}</button>`).join('')}</div>`}
+      <img class="en-association-image" alt="Фото для этого значения" hidden>
+      <div class="en-photo-choices">${button('Снять фото','camera')}${button('Из галереи','gallery')}${button('Убрать фото','remove')}${button('Сохранить','save','main')}</div>
+      <input type="file" data-photo-picker="camera" accept="image/*" capture="environment" hidden>
+      <input type="file" data-photo-picker="gallery" accept="image/*" hidden>
+      <p class="synote" role="status"></p></div>`, sheet => {
+      const lastSense = latest(word.id)?.sense;
+      const draft = { owner: scope, wordId: Number(word.id), en: word.en, translations,
+        sense: translations.includes(lastSense) ? lastSense : translations[0],
+        form: $('.en-photo-editor',sheet), sheet, busy: false, message: '' };
+      editor = draft;
+      syOnClose = () => forgetEditor(draft);
+      for (const picker of $$('input[type="file"]', draft.form)) picker.onchange = async () => {
+        const file = picker.files?.[0];
+        picker.value = '';
+        if (!file || editor !== draft) return;
+        draft.busy = true;
+        draft.message = '';
+        syncEditor();
+        try {
+          const blob = await preparePhoto(file);
+          if (editor !== draft) return;
+          if (draft.preview) URL.revokeObjectURL(draft.preview);
+          draft.blob = blob;
+          draft.preview = URL.createObjectURL(blob);
+        } catch (error) { draft.message = error.message || 'Не удалось открыть фото'; }
+        finally { draft.busy = false; syncEditor(); }
+      };
+      draft.form.onclick = event => {
+        const option = event.target.closest('[data-sense]');
+        if (option && visible() && !draft.busy) {
+          draft.sense = translations[Number(option.dataset.sense)];
+          draft.message = '';
+          syncEditor();
+          return;
+        }
+        const action = event.target.closest('[data-photo-action]')?.dataset.photoAction;
+        if (action === 'close') return closeEditor();
+        if (['camera','gallery'].includes(action)) {
+          return $(`[data-photo-picker="${action}"]`,draft.form).click();
+        }
+        if (action === 'save' || action === 'remove') void writePhoto(draft, action === 'remove');
+      };
+      syncEditor();
+    });
+  }
+
+  async function writePhoto(draft, remove) {
+    const valid = () => editor === draft && visible() && draft.owner === scope;
+    if (!valid() || draft.busy || !remove && !draft.blob) return;
+    const photo = { owner: draft.owner, wordId: draft.wordId, sense: draft.sense, en: draft.en,
+      blob: draft.blob, updated: Date.now() };
+    draft.busy = true;
+    draft.message = '';
+    syncEditor();
+    try {
+      if (remove) await removeWordPhoto(photo.owner, photo.wordId, photo.sense, valid);
+      else await saveWordPhoto(photo, valid);
+      if (scope === draft.owner) {
+        const remaining = album.filter(item => item.wordId !== photo.wordId || item.sense !== photo.sense);
+        replaceAlbum(remove ? remaining : [photo, ...remaining]);
+        changed();
+      }
+      if (editor === draft) closeEditor();
+    } catch { draft.message = 'Не удалось сохранить изменение. Попробуй ещё раз.'; }
+    finally { draft.busy = false; syncEditor(); }
+  }
+
+  async function start() {
+    if (!visible()) throw Error('Открой Английский заново');
+    if (loading || cachedScope !== scope) await reload();
+    if (!visible()) return;
+    if (!album.length) throw Error(failure || 'Добавь фото к слову в словаре');
+    const cards = [...album];
+    for (let i = cards.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [cards[i], cards[j]] = [cards[j], cards[i]];
+    }
+    round = { owner: scope, cards, index: 0, correct: 0, draft: '', result: null, busy: false, graded: new Set() };
+    go('enphoto');
+  }
+  function finish() { round = null; review = null; }
+  function drawReview() {
+    if (!review || !review.isConnected) return;
+    const session = round;
+    if (!session || session.owner !== scope || !visible()) {
+      review.innerHTML = moreEmpty(session ? 'Открываем словарь…' : 'Добавь фото к слову в словаре');
+      return;
+    }
+    const photo = session.cards[session.index];
+    if (!photo) {
+      review.innerHTML = `<div class="glass ezhero"><b>Верно ${session.correct} из ${session.cards.length}</b></div>${button('К словарю','back','main')}`;
+      return;
+    }
+    const result = session.result;
+    review.innerHTML = `<div class="en-photo-prompt"><span>${session.index + 1} / ${session.cards.length}</span><span>Напиши слово по-английски</span></div>
+      ${photoImage(urlFor(photo),'Твоя фотоассоциация')}
+      ${result ? `<div class="en-photo-result glass"><span role="status">${result.correct ? 'Верно' : result.revealed ? 'Ответ' : 'Неверно'}</span>
+        <b lang="en">${label(photo.en)}</b><span>${label(photo.sense)}</span>
+        ${canSpeak() ? button('Послушать','speak') : ''}</div>${button('Дальше','next','main')}` : `
+      <form><label class="glass en-photo-field"><span>Слово</span>
+        <input name="answer" lang="en" aria-label="Слово по-английски" value="${label(session.draft)}" maxlength="140" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="done"></label>
+        <button class="btn main" type="submit" ${session.draft.trim() ? '' : 'disabled'}>Проверить</button>
+        ${button('Показать ответ','reveal')}<p class="synote" data-photo-notice role="status"></p></form>`}`;
+    const form = $('form', review);
+    if (!form) return;
+    form.oninput = () => {
+      session.draft = form.elements.answer.value;
+      $('button[type="submit"]',form).disabled = !session.draft.trim();
+    };
+    form.onsubmit = event => { event.preventDefault(); void answer(false); };
+  }
+  async function answer(revealed) {
+    const session = round;
+    if (!session || session.result || session.busy || !visible() || !review?.isConnected) return;
+    const typed = wordAnswer(session.draft);
+    if (!revealed && !typed) return;
+    const photo = session.cards[session.index];
+    const correct = !revealed && typed === wordAnswer(photo.en);
+    const note = $('[data-photo-notice]', review);
+    session.busy = true;
+    for (const control of $$('form input, form button', review)) control.disabled = true;
+    try {
+      if (!session.graded.has(photo.wordId)) {
+        await command('words.photoReview', { id: photo.wordId, know: correct });
+        session.graded.add(photo.wordId);
+      }
+      session.result = { correct, revealed };
+      if (correct) session.correct++;
+      if (round === session) drawReview();
+    } catch {
+      if (note?.isConnected) {
+        note.textContent = 'Повтор не записался. Попробуй ещё раз.';
+        for (const control of $$('form input, form button', review)) control.disabled = false;
+        $('button[type="submit"]', review).disabled = !typed;
+      }
+    } finally { session.busy = false; }
+  }
+  function bindReview(screen) {
+    review = $('.en-photo-review', screen);
+    if (!review) return;
+    drawReview();
+    review.onclick = event => {
+      const action = event.target.closest('[data-photo-action]')?.dataset.photoAction;
+      if (action === 'back') return pop();
+      if (!round || !visible()) return;
+      if (action === 'reveal') void answer(true);
+      if (action === 'speak') void command('audio.speak', { text: round.cards[round.index].en }).catch(() => {});
+      if (action === 'next' && round.result) {
+        round.index++;
+        round.result = null;
+        round.draft = '';
+        drawReview();
+      }
+    };
+  }
+  return {
+    setOwner, edit, start, finish, bindReview, closeEditor,
+    available: () => visible() && album.length > 0,
+    has: id => !!latest(id),
+    deckImage(word) {
+      const photo = latest(word?.id);
+      return photo && photo.en === word.en && senses(word).includes(photo.sense)
+        ? { src: urlFor(photo), sense: photo.sense } : null;
+    },
+  };
+}
