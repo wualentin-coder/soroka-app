@@ -20,6 +20,7 @@ export function prototypeExercise(raw, index) {
 export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
   const original = R.sprun;
   let box, act, withoutCamera = false, leave, finishHTML, islandClock, minimizeButton;
+  let progressStrip, progressPosition, progressResize;
   function publishRest(next) {
     if (islandClock?.seconds === next?.seconds && islandClock?.paused === next?.paused
       && islandClock?.exercise === next?.exercise) return;
@@ -59,6 +60,8 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
   }
   function unmount() {
     leave?.disconnect();
+    progressResize?.disconnect();
+    progressStrip = progressPosition = progressResize = null;
     minimizeButton?.remove();
     minimizeButton = null;
     $('#hAct').hidden = false;
@@ -296,6 +299,7 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
     const progress = setProgress(raw, model);
     for (const bar of root.querySelectorAll('.sprtop')) {
       bar.classList.add('sprtop-sets');
+      bar.dataset.exercise = JSON.stringify([sessionId, index]);
       bar.setAttribute('role', 'group');
       bar.setAttribute('aria-label', 'Подходы по упражнениям');
       bar.innerHTML = progress;
@@ -424,7 +428,11 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
     if (next?.dataset.runFrame !== current.dataset.runFrame) return false;
     const progress = current.querySelector('.sprtop-sets');
     const updated = next.querySelector('.sprtop-sets');
-    if (!progress.isEqualNode(updated)) progress.replaceWith(updated);
+    if (progress.innerHTML !== updated.innerHTML) {
+      const left = progress.scrollLeft;
+      progress.replaceChildren(...updated.childNodes);
+      progress.scrollLeft = left;
+    }
     const pause = current.querySelector('#tGo');
     const nextPause = next.querySelector('#tGo');
     if (pause && pause.ariaLabel !== nextPause.ariaLabel) {
@@ -432,6 +440,27 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
       pause.replaceChildren(...nextPause.childNodes);
     }
     return true;
+  }
+  function layoutProgress(bar) {
+    if (bar !== progressStrip) {
+      progressResize?.disconnect();
+      progressStrip = bar;
+      if (!bar) return;
+      const active = bar.querySelector('[data-current="true"]');
+      if (progressPosition?.exercise === bar.dataset.exercise) bar.scrollLeft = progressPosition.left;
+      else if (active) bar.scrollLeft = active.offsetLeft + (active.offsetWidth - bar.clientWidth) / 2;
+      bar.onscroll = () => { if (bar === progressStrip) layoutProgress(bar); };
+      progressResize = new ResizeObserver(() => {
+        if (bar === progressStrip) layoutProgress(bar);
+      });
+      progressResize.observe(bar);
+    }
+    if (!bar) return;
+    const remaining = bar.scrollWidth - bar.clientWidth - bar.scrollLeft;
+    bar.tabIndex = bar.scrollWidth - bar.clientWidth > 1 ? 0 : -1;
+    bar.dataset.before = String(bar.scrollLeft > 1);
+    bar.dataset.after = String(remaining > 1);
+    progressPosition = { exercise: bar.dataset.exercise, left: bar.scrollLeft };
   }
   function summary({ completed, saved, workout, seconds, sets, difficultyBlock, recover, actions, sessionId, difficulty }) {
     const exercises = workout.blocks.flatMap(block => block.exercises);
@@ -618,6 +647,7 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
         dialog.dispatchEvent(new Event('prototype-sport-refresh'));
       };
       const screen = dialog.querySelector('.sr-screen');
+      layoutProgress(screen?.querySelector('.sprtop-sets'));
       if (screen && !patched) stagger(screen);
       const analysis = dialog.querySelector('[data-sport-analysis]');
       if (analysis) void showAnalysis(analysis);

@@ -74,13 +74,27 @@
 .run-preview small { color: var(--muted); font-size: 12px; }
 .run-preview b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .run-preview svg { width: 16px; height: 16px; flex: none; }
-.sprun .sprtop-sets { gap: clamp(4px, 1.9vw, 8px); }
+.prototype-sport-run .sprun .sprtop-sets {
+  position: relative;
+  gap: clamp(6px, 2.2vw, 10px);
+  margin-block: -12px 0;
+  padding-block: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.sprtop-sets[data-before="true"], .sprtop-sets[data-after="true"] {
+  mask-image: linear-gradient(to right, var(--progress-start, black), black 14px, black calc(100% - 14px), var(--progress-end, black));
+}
+.sprtop-sets[data-before="true"] { --progress-start: transparent; }
+.sprtop-sets[data-after="true"] { --progress-end: transparent; }
+.sprtop-sets:focus-visible { outline: 1px solid var(--a4); outline-offset: -2px; border-radius: 8px; }
 .sprtop-group {
   display: grid;
   grid-template-columns: repeat(var(--sets), minmax(0, 1fr));
   gap: min(2px, calc(22% / var(--sets)));
-  flex: 1;
-  min-width: 0;
+  flex: 1 0 0;
+  min-width: clamp(70px, calc(var(--sets) * 13px), min(196px, 55vw));
 }
 .sprtop-group > span { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text) 14%, transparent); }
 .sprtop-group [data-set-state="confirmed"] { background: #5dff9e; box-shadow: 0 0 5px rgba(93,255,158,.45); }
