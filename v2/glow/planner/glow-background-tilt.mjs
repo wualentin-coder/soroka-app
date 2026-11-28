@@ -1,0 +1,123 @@
+// Project gravity into screen coordinates. Compass heading does not affect the backdrop.
+function screenGravity(beta, gamma, angle) {
+  const rad = Math.PI / 180;
+  const pitch = beta * rad, roll = gamma * rad, rotation = angle * rad;
+  const right = -Math.cos(pitch) * Math.sin(roll), up = Math.sin(pitch);
+  return {
+    x: right * Math.cos(rotation) - up * Math.sin(rotation),
+    y: right * Math.sin(rotation) + up * Math.cos(rotation),
+    z: Math.cos(pitch) * Math.cos(roll),
+  };
+}
+
+export function connectBackgroundTilt(phone, env, onChange) {
+  const sensor = window.DeviceOrientationEvent;
+  if (!phone || !env || !window.isSecureContext || !sensor || !navigator.maxTouchPoints) return null;
+  const key = 'flow-glow-background-tilt-v1';
+  const needsPermission = typeof sensor.requestPermission === 'function';
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let preference = null;
+  try { preference = localStorage.getItem(key); } catch {}
+  let enabled = preference === null ? !needsPermission : preference === 'on';
+
+  let active = false, suspended = false, pageHidden = false;
+  let layer, neutral, angle, frame = 0, lastTime = 0;
+  let x = 0, y = 0, targetX = 0, targetY = 0;
+  const limit = 18;
+
+  function reset() {
+    cancelAnimationFrame(frame);
+    frame = lastTime = x = y = targetX = targetY = 0;
+    neutral = null;
+    layer?.style.removeProperty('transform');
+  }
+
+  function draw(time) {
+    const delta = lastTime ? time - lastTime : 16;
+    const follow = 1 - Math.exp(-delta / 85);
+    x += (targetX - x) * follow;
+    y += (targetY - y) * follow;
+    const settled = Math.abs(targetX - x) < 0.08 && Math.abs(targetY - y) < 0.08;
+    if (settled) { x = targetX; y = targetY; }
+    layer.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;
+    lastTime = settled ? 0 : time;
+    frame = settled ? 0 : requestAnimationFrame(draw);
+  }
+
+  function sample({ beta, gamma }) {
+    if (!Number.isFinite(beta) || !Number.isFinite(gamma)) return;
+    const rotation = screen.orientation?.angle ?? window.orientation ?? 0;
+    const gravity = screenGravity(beta, gamma, rotation);
+    if (!neutral || rotation !== angle) {
+      reset();
+      neutral = gravity;
+      angle = rotation;
+      return;
+    }
+    // Resolve pitch relative to the holding pose, including an upright phone.
+    const dx = (gravity.x - neutral.x) * 46;
+    const dy = (gravity.y * neutral.z - gravity.z * neutral.y) * 46 / (Math.hypot(neutral.y, neutral.z) || 1);
+    const scale = Math.max(1, Math.hypot(dx, dy) / limit);
+    const nextX = Math.round(dx / scale * 4) / 4, nextY = Math.round(dy / scale * 4) / 4;
+    if (nextX === targetX && nextY === targetY) return;
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.className = 'glow-tilt-background';
+      const artwork = env.querySelectorAll(':scope > :is(.blob,.bgf,.bge,.bgc)');
+      env.prepend(layer);
+      // Preserve the phase of ambient animations when the browser supports an atomic move.
+      if (layer.moveBefore) {
+        for (const element of artwork) layer.moveBefore(element, null);
+      } else layer.append(...artwork);
+    }
+    targetX = nextX; targetY = nextY;
+    if (!frame) frame = requestAnimationFrame(draw);
+  }
+
+  function sync() {
+    const next = enabled && !reduced.matches && !phone.classList.contains('calm') &&
+      !document.hidden && !pageHidden && !suspended && !document.documentElement.hasAttribute('data-glow-assistant-popup');
+    if (next === active) return;
+    active = next;
+    if (active) window.addEventListener('deviceorientation', sample);
+    else { window.removeEventListener('deviceorientation', sample); reset(); }
+  }
+  const observer = new MutationObserver(sync);
+  observer.observe(phone, { attributes: true, attributeFilter: ['class'] });
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-glow-assistant-popup'] });
+  reduced.addEventListener('change', sync);
+  document.addEventListener('visibilitychange', sync);
+  window.addEventListener('pagehide', () => { pageHidden = true; sync(); });
+  window.addEventListener('pageshow', () => { pageHidden = false; sync(); });
+  window.addEventListener('flow:suspend', () => { suspended = true; sync(); });
+  window.addEventListener('flow:resume', () => { suspended = false; sync(); });
+  sync();
+  if (needsPermission && preference === null && navigator.permissions) {
+    // Some browsers expose requestPermission even when both sensors are already granted.
+    const permissions = ['accelerometer', 'gyroscope'].map(async name => navigator.permissions.query({ name }));
+    Promise.all(permissions).then(results => {
+      if (preference === null && results.every(result => result.state === 'granted')) {
+        enabled = true;
+        sync();
+        onChange(enabled);
+      }
+    }).catch(() => {});
+  }
+
+  return {
+    get enabled() { return enabled; },
+    async setEnabled(value) {
+      preference = value ? 'on' : 'off';
+      if (value && needsPermission) {
+        try { value = (await sensor.requestPermission()) === 'granted'; }
+        catch { value = false; }
+      }
+      enabled = value;
+      preference = enabled ? 'on' : 'off';
+      try { localStorage.setItem(key, preference); } catch {}
+      sync();
+      onChange(enabled);
+      return enabled;
+    },
+  };
+}

@@ -1,4 +1,5 @@
 import { getModuleHost } from './runtime-session.js';
+import { connectBackgroundTilt } from './glow-background-tilt.mjs';
 import { confirmMore, copyMore, moreEmpty, moreForm, moreInput, moreList, moreRow, repaintMore } from './glow-more-ui.mjs';
 
 const starts = [['today', 'План'], ['saved', 'Сохранённое'], ['finance', 'Финансы'], ['more', 'Ещё']];
@@ -31,6 +32,10 @@ export function applyMoreLayout(settings) {
 }
 
 export function connectMoreSettings({ snapshot, write, refresh, hasPending, retryPending, secure, pc }) {
+  const tilt = connectBackgroundTilt(document.getElementById('phone'), document.getElementById('env'), enabled => {
+    const input = document.querySelector('.screen.on [data-background="tilt"]');
+    if (input) input.checked = enabled;
+  });
   const current = () => snapshot()?.settings || {};
   const homeName = () => starts.find(([key]) => key === current().startPage)?.[1] || 'План';
   const user = () => window.Telegram?.WebApp?.initDataUnsafe?.user;
@@ -43,6 +48,10 @@ export function connectMoreSettings({ snapshot, write, refresh, hasPending, retr
   function appearance() {
     const template = document.createElement('template');
     template.innerHTML = lookOriginal();
+    if (tilt) {
+      const background = $('[data-sseg="bg"]', template.content)?.closest('.syrow');
+      background?.insertAdjacentHTML('afterend', onOff('Фон при наклоне', 'tilt', tilt.enabled, 'data-background'));
+    }
     const density = $('[data-sseg="dense"]', template.content)?.closest('.syrow');
     density?.insertAdjacentHTML('afterend', choice('Плотность', 'density', densities, current().density || 'comfortable'));
     density?.remove();
@@ -326,6 +335,15 @@ export function connectMoreSettings({ snapshot, write, refresh, hasPending, retr
     });
     screen.onchange = async event => {
       const input = event.target;
+      if (input.dataset.background === 'tilt' && tilt) {
+        const requested = input.checked;
+        input.disabled = true;
+        const enabled = await tilt.setEnabled(requested);
+        input.checked = enabled;
+        input.disabled = false;
+        if (requested && !enabled) toast('Для наклона нужен доступ к движению устройства');
+        return;
+      }
       const { glowPhone, moreSetting, moreOverview } = input.dataset;
       if (glowPhone) phoneSet(glowPhone, Number(input.checked));
       if (moreOverview === 'next') {

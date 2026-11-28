@@ -3190,6 +3190,7 @@ input[type=range]{width:100%;accent-color:var(--a3)}
 
 /* блик у каждой плашки свой: угол, место и ширина полосы, высота пятна и темп задаются при отрисовке */
 .glass::after{background:
+    var(--glow-surface-grain,none),
     radial-gradient(140px circle at var(--px,50%) var(--py,50%),rgba(255,255,255,calc(.13 * var(--pa))),transparent 70%),
     radial-gradient(var(--shw,60%) 45% at var(--sx) var(--sy,0%),rgba(255,255,255,.075),transparent 70%),
     linear-gradient(var(--sha,115deg),transparent calc(var(--shp,48%) - 13%),rgba(255,255,255,var(--sho,.035)) var(--shp,48%),transparent calc(var(--shp,48%) + 12%));
@@ -3210,7 +3211,6 @@ input[type=range]{width:100%;accent-color:var(--a3)}
 .phone.calm .star svg,.phone.calm .star .rays{animation:none}
 </style>
 <script src="./glow/glow-android.js?v=4495c4d36a"></script>
-<script src="./glow/glow-plan-boot.js?v=1796a85d98"></script>
 <script>
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js")
   .then(() => navigator.serviceWorker.ready)
@@ -3219,6 +3219,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js")
 </script>
 </head>
 <body>
+<script src="./glow/glow-plan-boot.js?v=a01b909b0f"></script>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <filter id="mbx" x="-20%" y="-5%" width="140%" height="110%"><feGaussianBlur id="mbxB" stdDeviation="0 0"/></filter>
@@ -7148,10 +7149,16 @@ function calNav(el,dir){
 }
 function swapDays(el,kind,dir){
   const box=$('#days',el),h0=box.offsetHeight,t=$('#calT',el);
+  for(const animation of [...box.getAnimations(),...t.getAnimations()])animation.cancel();
+  box.style.removeProperty('filter');
+  if(reduce||matchMedia('(prefers-reduced-motion: reduce)').matches){
+    clearTimeout(box._unclip);box.classList.remove('clip');
+    t.textContent=calTitle();box.innerHTML=daysHTML();bindDays(el);return;
+  }
   // обрезка нужна только пока сетка едет или меняет высоту — иначе она режет свечение подсветки
   box.classList.add('clip');clearTimeout(box._unclip);box._unclip=setTimeout(()=>box.classList.remove('clip'),900);
-  const fit=()=>{const h1=box.scrollHeight;if(h1!==h0)box.animate([{height:h0+'px'},{height:h1+'px'}],{duration:560,easing:'cubic-bezier(.19,1,.22,1)'})};
-  t.animate([{opacity:0,filter:'blur(6px)',transform:`translateX(${(dir||0)*14}px)`},{opacity:1,filter:'blur(0)',transform:'none'}],{duration:420,easing:'cubic-bezier(.19,1,.22,1)'});
+  const fit=()=>{const h1=box.offsetHeight;if(h1!==h0)box.animate([{height:h0+'px'},{height:h1+'px'}],{duration:340,easing:'cubic-bezier(.19,1,.22,1)'})};
+  t.animate([{opacity:.78,transform:`translateX(${(dir||0)*5}px)`},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'});
   t.textContent=calTitle();
   if(kind==='slide'){
     if(window.glowSlide){box.innerHTML=daysHTML();bindDays(el);fit();window.glowSlide(box,dir);return}
@@ -7166,7 +7173,7 @@ function swapDays(el,kind,dir){
   const si=Math.max(selIndex(),0),sr=Math.floor(si/7),sc=si%7,toMonth=S.cal==='month';
   $$('#days .day',el).forEach((c,i)=>{const r=Math.floor(i/7),dr=r-sr;if(toMonth&&dr===0)return;
     c.style.setProperty('--dl',(Math.abs(dr)*55+Math.abs(i%7-sc)*14)+'ms');c.style.setProperty('--dy',(dr?-Math.sign(dr)*18:10));c.classList.add('rip')});
-  const wk=$('.wk',el);wk&&wk.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:400,delay:80,easing:'cubic-bezier(.19,1,.22,1)',fill:'backwards'});
+  const wk=$('.wk',el);wk&&wk.animate([{opacity:.8,transform:'translateY(2px)'},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'});
 }
 function bindSwipe(el){
   const box=$('#days',el);let x0=null,y0=0;
@@ -7806,6 +7813,6 @@ $('#gr').oninput=e=>{phone.style.setProperty('--grain',e.target.value/100);$('#g
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
 <script src="./glow/glow-navigation.js?v=7c431cd4ce"></script>
-<script src="./glow/glow-appearance.js?v=2b8200d9ac"></script>
+<script src="./glow/glow-appearance.js?v=49d163086a"></script>
 </body>
 </html>

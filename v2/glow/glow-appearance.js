@@ -10,6 +10,21 @@
     ? `.screen.on:not(${practiceScreens.map(id => `[data-s="${id}"]`).join(',')})`
     : '.screen.on';
   appearance.textContent = `
+    .glow-tilt-background { position: absolute; inset: 0; pointer-events: none; }
+    .glow-tilt-background > .bge { inset-inline: -18px; padding-inline: 18px; }
+    html[data-glow-release] .phone {
+      --glow-grain-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .17 0 0 0 -.065'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+    html[data-glow-release] .phone .grain { display: none; }
+    html[data-glow-release] :is(.screen, #sheet) .glass::after { --glow-surface-grain: var(--glow-grain-tile); }
+    html[data-glow-release] :is(.screen, #sheet) .glass .glass::after { --glow-surface-grain: none; }
+    html[data-glow-release] :is(.screen, #sheet) :is(.tk, .tkt, .plate):not(.glass)::before {
+      content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit;
+      pointer-events: none; background-image: var(--glow-grain-tile);
+    }
+    html[data-glow-release] #days.clip { overflow: clip; }
+    html[data-glow-release] .day.rip { animation: glow-day-in 280ms var(--ease) backwards; }
+    @keyframes glow-day-in { from { opacity: .8; transform: translateY(calc(var(--dy, 0) * .2px)); } }
     ${release ? '.phone .star svg, .phone .star .rays { animation: none; }' : ''}
     html[data-glow-release] #phone:not(.land) { transition: none; }
     @media (min-width: 481px) {
@@ -25,6 +40,7 @@
       html[data-glow-release] #days { margin-inline: 0; padding-inline: 0; }
       html[data-glow-release] :is(.cal .days, .cal .wk, .spweek) { column-gap: 0; }
       html[data-glow-release] .cal .westrip { left: calc(500% / 7); }
+      html[data-glow-release] .cal .daylamp { left: calc(var(--i, 0) * 100% / 7); width: calc(100% / 7); }
       html[data-glow-release] .cal .top { padding-inline: 8px; }
     }
     @media (max-width: 370px) {
