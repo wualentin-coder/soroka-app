@@ -725,13 +725,60 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
       record.undo = null;
     }
 
+    restResult(model, draft, explicit = false) {
+      const row = model.prior;
+      const confirmed = row?.status === "confirmed";
+      if (confirmed && !Object.keys(draft).length) return null;
+      const values = confirmed ? { weight: row.actual_kg, units: row.actual_units, reps: row.actual_reps,
+        seconds: row.actual_seconds, rir: row.rir, ...draft } : draft;
+      const result = C().sportRunDraftResult(model, values, explicit);
+      if (result && model.current.exercise.mode === "timed" && !model.current.exercise.bodyweight) {
+        result.actual_kg = confirmed ? row.actual_kg : row.planned?.kg ?? null;
+      }
+      if (result?.actual_kg != null) {
+        result.actual_weight_basis = row.actual_weight_basis ?? result.actual_weight_basis ?? row.planned?.basis ?? null;
+        result.actual_units = result.actual_weight_basis === "per_dumbbell" ? values.units ?? row.planned?.units ?? null : null;
+      }
+      return result;
+    }
+
+    async correctExerciseSet({ sessionId, row: baseline, amount, weight }) {
+      if (!this.owner.current() || sessionId !== this.recordId) throw error("invalid_transition");
+      await this.storage.change(data => {
+        const record = data.records[data.active];
+        if (record?.id !== sessionId || record.complete || record.abandon || record.undo) throw error("invalid_transition");
+        const current = view(record);
+        const row = current.projection.sets.find(set => keyOf(set) === keyOf(baseline));
+        if (!row?.work_ended_at || row.status === "skipped" || terminal(current.projection.phase)) throw error("invalid_transition");
+        const exercise = record.snapshot.workout.blocks.flatMap(block => block.exercises)
+          .find(item => item.plan_exercise_id === row.plan_exercise_id);
+        if (!exercise || !H().equal(H().result(row), H().result(baseline))) throw error("stale_active_result");
+        const timed = exercise.mode === "timed";
+        if (!Number.isInteger(amount) || amount < 1 || amount > (timed ? 86400 : 1000)) throw error("invalid_measurement");
+        if (weight != null && (!Number.isFinite(weight) || weight < 0 || weight > 2000 || exercise.bodyweight)) throw error("invalid_measurement");
+        const draft = record.drafts[keyOf(row)] || {};
+        const payload = { ...H().result(row), status: "confirmed", actual_reps: timed ? null : amount,
+          actual_seconds: timed ? amount : null, actual_kg: weight,
+          actual_weight_basis: weight == null ? null : row.actual_weight_basis ?? row.planned?.basis ?? null,
+          actual_units: null, rir: timed ? null : draft.rir ?? row.rir };
+        if (payload.actual_weight_basis === "per_dumbbell") payload.actual_units = row.actual_units ?? row.planned?.units ?? null;
+        if (!H().equal(H().result(row), payload)) {
+          this.append(record, [{ type: "set_confirmed", key: { plan_exercise_id: row.plan_exercise_id, set_index: row.set_index }, payload }], Date.now());
+        }
+        delete record.drafts[keyOf(row)];
+        return true;
+      });
+      this.syncSoon();
+      this.refresh(true);
+    }
+
     advanceClock(record, now) {
       let changed = false, notice;
       for (let transition = 0; transition < 64; transition++) {
         const model = view(record, now);
         if (model.paused || model.deadline == null || model.deadline > now || record.undo || record.complete || record.abandon) break;
         const key = model.phase === "rest" && keyOf(model.prior);
-        const result = key ? C().sportRunDraftResult(model, record.drafts[key] ?? {}) : null;
+        const result = key ? this.restResult(model, record.drafts[key] ?? {}) : null;
         const steps = C().sportRunEvents(model, { type: "tick", result });
         if (!steps.length) break;
         this.append(record, steps, model.deadline);
@@ -812,7 +859,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
         if (command.type === "seal" && model.phase !== "review") return false;
         const draftKey = model.phase === "rest" && model.prior && ["advance", "skip", "review"].includes(command.type) ? keyOf(model.prior) : null;
         if (draftKey) {
-          command = { ...command, result: C().sportRunDraftResult(model, record.drafts[draftKey] ?? {}, command.type === "advance") };
+          command = { ...command, result: this.restResult(model, record.drafts[draftKey] ?? {}, command.type === "advance") };
         }
         const steps = C().sportRunEvents(model, command);
         if (!steps.length && command.type !== "seal") return false;
@@ -1525,7 +1572,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
           control("recover-unconfirmed", "Оставить неподтверждённым") + control("recover-continue", "Продолжить подход") +
           control("ask-abandon", "Отменить тренировку", "ghost-button danger-button"));
       if (this.presentation && model.current && (model.phase === "preparing" || model.phase === "rest" && model.prior || model.phase === "work" && model.replay.open)) {
-        return this.presentation.workout({ model, workout: record.snapshot.workout, target, technique,
+        return this.presentation.workout({ model, sessionId: record.id, drafts: record.drafts, workout: record.snapshot.workout, target, technique,
           result: model.phase === "rest" ? resultCard(model, record.drafts[keyOf(model.prior)] ?? {}, true) : "",
           inline: model.phase === "work" ? this.inlinePanel(model) : "", swipeHint: model.phase === "rest" ? this.swipeHint("Пропустить отдых") : "",
           camera: this.cameraMode(model.current.exercise) });
@@ -2648,6 +2695,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
     }
 
     async act(action, data = {}) {
+      if (action === "correct-exercise-set") return this.correctExerciseSet(data);
       if (action === "minimize") { this.minimize(); return; }
       if (action === "dismiss") { this.close(); return; }
       if (this.nativeSetOpening && action === "close-menu" && this.nativeSetRequested) {

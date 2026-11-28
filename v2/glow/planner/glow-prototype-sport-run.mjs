@@ -51,11 +51,75 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
   function unmount() {
     leave?.disconnect();
     clearFinish();
+    if (ownsExerciseSheet()) closeSy();
+    restEntry = nextEntry = null;
     box = act = null;
     publishRest(null);
     if (curId() === 'sprun') queueMicrotask(() => { if (!box && curId() === 'sprun') pop(); });
   }
-  function workout({ model, workout, technique, inline, camera }) {
+  let restEntry, nextEntry, sheetTrigger;
+  const ownsExerciseSheet = () => syOnClose === closeExerciseSheet;
+  function closeExerciseSheet() {
+    if (sheetTrigger?.isConnected) sheetTrigger.focus({ preventScroll: true });
+    sheetTrigger = null;
+  }
+  const dose = (exercise) => exercise.mode === 'timed' ? spFmt(exercise.work_seconds) + ' с'
+    : exercise.reps != null ? exercise.reps + ' повт.' : exercise.target || 'По самочувствию';
+  const loadUnit = basis => ({ per_dumbbell: 'кг на гантель', additional: 'кг дополнительно', machine: 'кг на тренажёре' })[basis] || 'кг';
+  function showNext(event) {
+    const entry = nextEntry;
+    if (!entry) return;
+    sheetTrigger = event.currentTarget;
+    const { exercise, technique } = entry;
+    const item = prototypeExercise(exercise, 0), mediaId = spGid(item);
+    const load = exercise.load;
+    const scheme = dose(exercise) + (load ? ' · ' + spFmt(load.kg) + ' ' + loadUnit(load.basis) : exercise.bodyweight ? ' · Свой вес' : '');
+    openSy('<div class="syh">' + item.n + '<small>Следующее упражнение</small></div>'
+      + (mediaId ? '<div class="glass spig real spexg">' + spMedia(mediaId, 'Техника: ' + item.n) + '</div>' : '')
+      + '<div class="glass run-preview-body"><b>' + label(scheme) + '</b>' + technique(exercise) + '</div>'
+      + '<button type="button" class="btn glass sygo" data-run-return>К тренировке</button>',
+      sheet => { sheet.querySelector('[data-run-return]').onclick = closeSy; });
+    syOnClose = closeExerciseSheet;
+  }
+  function editResult(button) {
+    const index = Number(button.dataset.runSet);
+    const entry = restEntry, row = entry?.rows.find(item => item.set_index === index);
+    if (!row || !row.work_ended_at || row.status === 'skipped') return;
+    sheetTrigger = button;
+    const { exercise, sessionId, drafts } = entry, timed = exercise.mode === 'timed';
+    const draft = drafts[JSON.stringify([row.plan_exercise_id, index])] || {};
+    const amount = timed ? draft.seconds ?? row.actual_seconds ?? (row === entry.prior ? entry.measuredSeconds : null) ?? row.planned?.seconds
+      : draft.reps ?? row.actual_reps ?? row.planned?.reps_min;
+    const weight = draft.weight ?? row.actual_kg ?? row.planned?.kg;
+    const unit = loadUnit(row.actual_weight_basis ?? row.planned?.basis);
+    const weighted = !exercise.bodyweight && (!timed || exercise.load != null || row.actual_kg != null || exercise.exercise_id?.startsWith('db_') || exercise.exercise_id?.startsWith('bb_'));
+    const plan = dose(exercise) + (exercise.load ? ' · ' + spFmt(exercise.load.kg) + ' ' + loadUnit(exercise.load.basis) : '');
+    openSy('<div class="syh">Подход ' + index + '<small>' + label(exercise.name) + '</small></div>'
+      + '<form class="run-set-form"><div class="glass run-result-fields"><small>По плану · ' + label(plan) + '</small>'
+      + '<label>' + (timed ? 'Время, с' : 'Повторения') + '<input name="amount" type="number" inputmode="numeric" min="1" max="' + (timed ? 86400 : 1000) + '" step="1" required value="' + label(amount ?? '') + '"></label>'
+      + (weighted ? '<label>Вес, ' + label(unit) + '<input name="weight" type="number" inputmode="decimal" min="0" max="2000" step="any" value="' + label(weight ?? '') + '"></label>' : '')
+      + '</div><p role="alert" hidden></p><button type="submit" class="btn main sygo">Сохранить подход</button></form>',
+      sheet => {
+        const form = sheet.querySelector('form'), button = form.querySelector('[type=submit]');
+        form.onsubmit = async event => {
+          event.preventDefault();
+          if (button.disabled || !form.reportValidity()) return;
+          const kgInput = form.elements.weight;
+          button.disabled = true;
+          try {
+            await act('correct-exercise-set', { sessionId, row, amount: form.elements.amount.valueAsNumber,
+              weight: kgInput?.value ? kgInput.valueAsNumber : null });
+            if (form.isConnected && ownsExerciseSheet()) closeSy();
+          } catch (error) {
+            const note = form.querySelector('[role=alert]');
+            note.textContent = error.message === 'stale_active_result' ? 'Результат изменился. Откройте подход заново.' : 'Не удалось сохранить подход. Проверьте значения и повторите.';
+            note.hidden = false; button.disabled = false;
+          }
+        };
+      });
+    syOnClose = closeExerciseSheet;
+  }
+  function workout({ model, sessionId, drafts, workout, technique, inline, camera }) {
     const raw = workout.blocks.flatMap(block => block.exercises);
     const exercises = raw.map(prototypeExercise);
     const rows = model.projection.sets;
@@ -69,6 +133,13 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
       for (const row of last) log[row.set_index - 1] = { r: row.actual_reps ?? row.actual_seconds ?? '—', kg: row.actual_kg ?? '—' };
       log[previous.set_index - 1] ??= { r: '—', kg: '—' };
     }
+    const timed = exercise.mode === 'timed';
+    const groupEnd = rest && (!model.next || model.next.plan_exercise_id !== exercise.plan_exercise_id);
+    restEntry = groupEnd ? { exercise, sessionId, drafts, prior: previous,
+      measuredSeconds: timed && model.replay.rest?.workMs != null ? Math.max(1, Math.floor(model.replay.rest.workMs / 1000)) : null,
+      rows: rows.filter(row => row.plan_exercise_id === exercise.plan_exercise_id).sort((a,b) => a.set_index - b.set_index) } : null;
+    const following = raw.slice(index + 1).find(item => rows.filter(row => row.plan_exercise_id === item.plan_exercise_id).length < item.sets);
+    nextEntry = following ? { exercise: following, technique } : null;
     const cameraOn = !!camera && !withoutCamera;
     if (!exercises[index].cam && cameraOn) exercises[index].cam = 'manual';
     const phase = rest ? 'rest' : model.phase === 'preparing' ? 'intro' : 'set';
@@ -102,7 +173,7 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
       inlineHost.dataset.srSwipe = '';
     }
     const basis = exercise.load?.basis || exercise.weight_basis;
-    const unit = ({ per_dumbbell: 'кг на гантель', additional: 'кг дополнительно', machine: 'кг на тренажёре' })[basis] || 'кг';
+    const unit = loadUnit(basis);
     const planned = exercises[index].kg;
     const bodyweight = exercise.bodyweight === true;
     const reference = planned == null && !bodyweight ? lastWeight?.(exercise) : null;
@@ -111,18 +182,46 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
     const chip = root.querySelector('.spich > span:nth-child(2)');
     if (chip) chip.textContent = loadLabel;
     const metric = root.querySelector('.sprh .ezt em');
-    if (metric) metric.textContent = spScheme({ ...exercises[index], kg: null }) + ' · ' + loadLabel;
-    if (!bodyweight && exercise.mode !== 'timed') {
-      const controls = root.querySelector('.spctl');
-      let step = controls?.querySelector('[data-spstep="kg"],[data-spstep="lkg"]');
-      if (controls && !step) {
-        controls.insertAdjacentHTML('afterbegin', spStep(rest ? 'lkg' : 'kg', '—', 'кг'));
-        step = controls.firstElementChild;
-      }
-      if (step) {
-        step.title = unit;
-        step.querySelectorAll('button').forEach(button => { button.ariaLabel = button.dataset.d === '1' ? 'Увеличить рабочий вес' : 'Уменьшить рабочий вес'; });
-      }
+    if (metric) metric.textContent = dose(exercise) + ' · ' + loadLabel;
+    const ordinal = root.querySelector('.sprh .ezt > small');
+    if (ordinal) ordinal.textContent = 'Упражнение ' + (index + 1) + ' из ' + raw.length;
+    root.querySelector('.spsets')?.remove();
+    root.querySelectorAll('.spctl').forEach(node => node.remove());
+    const startDose = root.querySelector('.spich > span:first-child');
+    if (startDose) startDose.textContent = dose(exercise);
+    const manual = root.querySelector('.spman > b');
+    if (manual && !timed) manual.textContent = exercise.reps ?? exercise.target ?? '—';
+    const currentMedia = spGid(exercises[index]);
+    const cameraHeader = phase === 'set' && !manual ? root.querySelector('.sprh') : null;
+    if (currentMedia && (manual || cameraHeader)) {
+      const preview = document.createElement('button');
+      preview.type = 'button';
+      preview.className = 'run-current-media';
+      preview.dataset.sr = 'tech';
+      preview.setAttribute('aria-label', 'Техника упражнения');
+      preview.innerHTML = spMedia(currentMedia);
+      if (manual) manual.previousElementSibling.replaceWith(preview);
+      else cameraHeader.prepend(preview);
+    }
+    root.querySelector('.spnext,.spnx')?.remove();
+    if (nextEntry) {
+      const host = root.querySelector('.spside') || root.querySelector('.sprun');
+      const nextMedia = spGid(exercises[raw.indexOf(following)]);
+      const thumbnail = nextMedia ? '<span class="run-preview-media">' + spMedia(nextMedia) + '</span>' : '';
+      host.insertAdjacentHTML('beforeend', '<button type="button" class="glass run-preview" data-run-preview>' + thumbnail + '<span><small>Далее</small><b>'
+        + label(following.name) + '</b></span>' + ic.chev + '</button>');
+    }
+    const card = root.querySelector('.splog');
+    if (card && !groupEnd) card.remove();
+    if (card && groupEnd) {
+      card.innerHTML = '<div class="splh"><b>Подходы упражнения</b></div><div class="run-result-list">'
+        + restEntry.rows.map(row => {
+          const recorded = row.status === 'confirmed', skipped = row.status === 'skipped';
+          const amount = timed ? row.actual_seconds : row.actual_reps;
+          const actual = [amount == null ? '' : spFmt(amount) + (timed ? ' с' : ' повт.'), row.actual_kg == null ? '' : spFmt(row.actual_kg) + ' кг'].filter(Boolean).join(' · ');
+          return '<button type="button" data-run-set="' + row.set_index + '"' + (skipped ? ' disabled' : '') + '><b>Подход ' + row.set_index + '</b><span>'
+            + (skipped ? 'Пропущен' : recorded ? label(actual) : 'Внести результат') + '</span></button>';
+        }).join('') + '</div>';
     }
     const steps = root.querySelector('.spit');
     if (steps) {
@@ -153,12 +252,6 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
         const clock = root.querySelector('#timerW');
         clock.dataset.sportNext = raw.find(item => item.plan_exercise_id === model.next.plan_exercise_id)?.name || '';
       }
-      const resultCells = root.querySelectorAll('.splc > span');
-      resultCells.forEach((cell, slot) => {
-        const current = slot + 1 === previous.set_index;
-        cell.className = current ? 'cur' : log[slot] ? 'ok' : 'nx';
-        if (current) cell.dataset.prototypeResult = '';
-      });
       bind('[data-sprt="skip"]', 'advance'); bind('[data-sprt="pause"]', 'pause');
       root.querySelector('.sprest').dataset.srSwipe = '';
       root.querySelector('#tGo').innerHTML = model.paused ? spI.play : spI.pause;
@@ -168,13 +261,6 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
       }
       for (const button of root.querySelectorAll('[data-sprir]')) {
         button.dataset.sr = 'rir'; button.dataset.value = button.dataset.sprir;
-      }
-    }
-    for (const step of root.querySelectorAll('[data-spstep]')) {
-      const field = ['kg', 'lkg'].includes(step.dataset.spstep) ? 'weight' : exercise.mode === 'timed' ? 'seconds' : 'reps';
-      step.dataset.prototypeField = field;
-      for (const button of step.querySelectorAll('button')) {
-        Object.assign(button.dataset, { sr: 'step', field, delta: button.dataset.d });
       }
     }
     root.querySelector('canvas#spGif')?.parentElement.querySelector('small')?.remove();
@@ -359,38 +445,11 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
       if (clock.style.getPropertyValue('--lvl') !== fill) clock.style.setProperty('--lvl', fill);
     },
     paintDraft(dialog, draft, idea, model) {
-      const prior = model.phase === 'rest' ? model.prior : null;
-      const confirmed = prior?.status === 'confirmed';
-      const valueFor = (key, actual) => Object.hasOwn(draft, key) ? draft[key] : confirmed ? actual : idea[key];
-      const weight = valueFor('weight', prior?.actual_kg);
+      const exercise = model.current.exercise;
       const caption = dialog.querySelector('.sprh .ezt em');
-      if (caption && weight != null && !model.current.exercise.bodyweight) {
-        const unit = dialog.querySelector('[data-prototype-field="weight"]')?.title || 'кг';
-        const next = caption.textContent.split(' · ')[0] + ' · ' + spFmt(weight) + ' ' + unit;
-        if (caption.textContent !== next) caption.textContent = next;
-      }
-      const reps = valueFor('reps', prior?.actual_reps);
-      const seconds = valueFor('seconds', prior?.actual_seconds);
-      for (const step of dialog.querySelectorAll('[data-prototype-field]')) {
-        const field = step.dataset.prototypeField;
-        const number = step.querySelector('b').firstChild;
-        const value = spFmt(({ weight, reps, seconds })[field] ?? '—');
-        if (number.nodeValue !== value) number.nodeValue = value;
-        if (model.phase === 'work' && !model.timedWork && field !== 'weight') {
-          const target = dialog.querySelector('.spman > b');
-          if (target && target.textContent !== value) target.textContent = value;
-        }
-      }
-      const cell = dialog.querySelector('[data-prototype-result]');
-      if (cell && prior) {
-        const timed = model.current.exercise.mode === 'timed';
-        const weighted = !timed && !model.current.exercise.bodyweight;
-        const text = resultText(weighted ? weight : null, timed ? seconds : reps, timed);
-        if (cell.textContent !== text) cell.textContent = text;
-        const heading = dialog.querySelector('.splh small');
-        const status = confirmed ? 'Записано' : 'Подход';
-        const caption = `${status} · ${prior.set_index} из ${model.current.exercise.sets}`;
-        if (heading.textContent !== caption) heading.textContent = caption;
+      if (model.phase === 'work' && idea.weight != null && !exercise.bodyweight && caption) {
+        const value = dose(exercise) + ' · ' + spFmt(idea.weight) + ' ' + loadUnit(exercise.load?.basis);
+        if (caption.textContent !== value) caption.textContent = value;
       }
       for (const button of dialog.querySelectorAll('[data-sprir]')) {
         const active = Number(button.dataset.value) === draft.rir;
@@ -408,6 +467,9 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
         });
         syOnClose = onFinishClose;
       }
+      const preview = dialog.querySelector('[data-run-preview]');
+      if (preview) preview.onclick = showNext;
+      for (const button of dialog.querySelectorAll('[data-run-set]')) button.onclick = () => editResult(button);
       const start = dialog.querySelector('#spGo');
       if (start) start.onclick = () => { sfx('ok'); buzz(10); blurPulse(8, 400); };
       for (const button of dialog.querySelectorAll('[data-prototype-camera-off]')) button.onclick = () => {

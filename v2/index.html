@@ -1580,6 +1580,13 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .addsheet{position:absolute;left:10px;right:10px;bottom:calc(10px + var(--kb));z-index:46;border-radius:32px;padding:6px 16px 16px;--c:var(--a3);
   max-height:calc(100% - var(--kb) - 64px);overflow-y:auto;scrollbar-width:none;
   transform:translateY(calc(100% + 40px));transition:transform .55s var(--ease),bottom .35s cubic-bezier(.2,.8,.2,1)}
+/* The sheet supplies its own backing even when Android suspends backdrop sampling. */
+#phone .glass.addsheet{
+  background-color:var(--plate,#0c0c10);
+  background-color:color-mix(in srgb,var(--plate,#0c0c10) 93%,transparent);
+  -webkit-backdrop-filter:blur(18px) saturate(1.15)!important;
+  backdrop-filter:blur(18px) saturate(1.15)!important;
+}
 .addsheet::-webkit-scrollbar{display:none}
 .addsheet.on{transform:none}
 .addsheet.drag{transition:none}
@@ -2965,7 +2972,10 @@ input[type=range]{width:100%;accent-color:var(--a3)}
 .spdl{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:20px}.spdl .sptpi{width:32px;height:32px;border-radius:11px}.spdl .ezt b{font-size:14px}.spdl .ezt em{font-size:12px}
 .spdlc{font-style:normal;color:#9fd6ff}
 .spig img.wide{object-fit:contain}
-.spexg{position:relative;height:220px;margin-bottom:10px}
+.sysheet .spexg{width:min(100%,max(216px,62dvh));aspect-ratio:1;height:auto;flex:none;margin:0 auto 10px}
+.sysheet .spexg :is(img,video){object-fit:contain;object-position:center}
+.sysheet .syh{overflow-wrap:anywhere}
+.sysheet .syh small:empty{display:none}
 
 /* ═══ Пианино ═══ */
 #pnBody{margin-top:12px}#pnBody>*+*{margin-top:10px}#pnBody>.sylab{margin-top:16px}
@@ -5024,7 +5034,7 @@ function gaugeSet(el,k,v){const c=$(`[data-gk="${k}"]`,el),b=$(`[data-gv="${k}"]
 const syWalk=(v,lo,hi,d=6)=>Math.max(lo,Math.min(hi,Math.round(v+(Math.random()-.5)*d)));
 /* общее нижнее окно для форм разделов */
 let syOnClose=null;
-function openSy(html,bind){if(!openSy.b){openSy.b=1;bindSySheet()}const s=$('#sySheet');$('#syIn').innerHTML=html;s.style.transform='';s.classList.add('on');s.setAttribute('aria-hidden','false');$('#syscrim').classList.add('on');bind&&bind(s);stagger(s)}
+function openSy(html,bind){if(!openSy.b){openSy.b=1;bindSySheet()}const s=$('#sySheet');const body=$('#syIn');body.innerHTML=html;body.scrollTop=0;s.style.transform='';s.classList.add('on');s.setAttribute('aria-hidden','false');$('#syscrim').classList.add('on');bind&&bind(s);stagger(s)}
 function closeSy(){const s=$('#sySheet');s.classList.remove('on');s.setAttribute('aria-hidden','true');$('#syscrim').classList.remove('on');document.activeElement?.blur();kbShow(false);syOnClose&&syOnClose();syOnClose=null}
 function bindSySheet(){const s=$('#sySheet');$('#syscrim').onclick=closeSy;s.addEventListener('keydown',e=>{if(e.key==='Escape')closeSy()});
   let y0=null,dy=0;const g=$('#syGrab');
