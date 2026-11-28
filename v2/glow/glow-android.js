@@ -4,7 +4,7 @@
   if (!/\bAndroid\b/i.test(navigator.userAgent)) return;
   document.documentElement.dataset.glowAndroid = 'true';
 
-  // Android keeps a stable backdrop through idle, scrolling and route changes.
+  // Keep Android controls stable while the selected background animates independently.
   const style = document.createElement('style');
   style.textContent = `
     .phone :is(.glass, .tk) {
@@ -24,9 +24,8 @@
     .phone #sySheet:has([data-sport-finish]) :is(.list, .sygo) {
       background: linear-gradient(148deg, rgba(255,255,255,.10), rgba(255,255,255,.05));
     }
-    .phone :is(.grain, .blob, .bgf i, .bge i, .bgc i, .plate-w .halo, .plate-w .fill,
+    .phone :is(.grain, .plate-w .halo, .plate-w .fill,
       .crt .scan, .nowl i, .ev.now .chk, .chk.ready, .cat .cg, .star svg, .star .rays),
-    .phone .bgc::before,
     .phone .glass::before, .phone .glass::after, .phone .isl::before, .phone .isl::after,
     .phone #asLock:not(.on) .aarr,
     .phone:not([data-as="listen"]) .wave i {

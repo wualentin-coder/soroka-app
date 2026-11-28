@@ -3210,7 +3210,7 @@ input[type=range]{width:100%;accent-color:var(--a3)}
 .star .ssh{mix-blend-mode:screen}
 .phone.calm .star svg,.phone.calm .star .rays{animation:none}
 </style>
-<script src="./glow/glow-android.js?v=4495c4d36a"></script>
+<script src="./glow/glow-android.js?v=9b588be3e1"></script>
 <script>
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js")
   .then(() => navigator.serviceWorker.ready)
@@ -7151,7 +7151,7 @@ function swapDays(el,kind,dir){
   const box=$('#days',el),h0=box.offsetHeight,t=$('#calT',el);
   for(const animation of [...box.getAnimations(),...t.getAnimations()])animation.cancel();
   box.style.removeProperty('filter');
-  if(reduce||matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(document.documentElement.hasAttribute('data-glow-release')||reduce||matchMedia('(prefers-reduced-motion: reduce)').matches){
     clearTimeout(box._unclip);box.classList.remove('clip');
     t.textContent=calTitle();box.innerHTML=daysHTML();bindDays(el);return;
   }
@@ -7254,7 +7254,7 @@ function planToday(){
   const week=S.cal==='week',target=week?monday(TODAY):new Date(TODAY.getFullYear(),TODAY.getMonth(),1);
   const anchorMoved=!same(S.anchor,target),dir=TODAY<S.anchor?-1:1;
   if(same(S.sel,TODAY)&&!anchorMoved){const c=$('#days .day.today',el);if(c){c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop')}
-    $('.daylamp',el)?.animate([{filter:'brightness(1.8)'},{filter:'brightness(1)'}],{duration:700});return}
+    if(!document.documentElement.hasAttribute('data-glow-release')&&!reduce) $('.daylamp',el)?.animate([{filter:'brightness(1.8)'},{filter:'brightness(1)'}],{duration:700});return}
   S.sel=TODAY;S.anchor=target;
   if(anchorMoved)swapDays(el,'slide',dir);
   else{const i=selIndex(),l=$('.daylamp',el);l.classList.add('mv');blurPulse(10,500);setTimeout(()=>l.classList.remove('mv'),520);
@@ -7813,6 +7813,6 @@ $('#gr').oninput=e=>{phone.style.setProperty('--grain',e.target.value/100);$('#g
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
 <script src="./glow/glow-navigation.js?v=7c431cd4ce"></script>
-<script src="./glow/glow-appearance.js?v=49d163086a"></script>
+<script src="./glow/glow-appearance.js?v=e65dbfdfd6"></script>
 </body>
 </html>

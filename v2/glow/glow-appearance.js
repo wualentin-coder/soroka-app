@@ -11,7 +11,14 @@
     : '.screen.on';
   appearance.textContent = `
     .glow-tilt-background { position: absolute; inset: 0; pointer-events: none; }
-    .glow-tilt-background > .bge { inset-inline: -18px; padding-inline: 18px; }
+    #env[data-bg="light"] { --tilt-travel: 1.8; }
+    .glow-tilt-background > .bge { inset-inline: -32px; padding-inline: 32px; }
+    #env:not([data-bg="light"]) .blob, #env:not([data-bg="forms"]) .bgf i,
+    #env:not([data-bg="ellipse"]) .bge i, #env:not([data-bg="caustic"]) .bgc i,
+    #env:not([data-bg="caustic"]) .bgc::before { animation-play-state: paused; }
+    @media (prefers-reduced-motion: reduce) {
+      #env :is(.blob, .bgf i, .bge i, .bgc i), #env .bgc::before { animation: none; }
+    }
     html[data-glow-release] .phone {
       --glow-grain-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .17 0 0 0 -.065'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     }
@@ -22,9 +29,8 @@
       content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit;
       pointer-events: none; background-image: var(--glow-grain-tile);
     }
-    html[data-glow-release] #days.clip { overflow: clip; }
-    html[data-glow-release] .day.rip { animation: glow-day-in 280ms var(--ease) backwards; }
-    @keyframes glow-day-in { from { opacity: .8; transform: translateY(calc(var(--dy, 0) * .2px)); } }
+    html[data-glow-release] #cal { --pa: 0; }
+    html[data-glow-release] #cal :is(.day.pop b, .daylamp.mv) { animation: none; filter: none; }
     ${release ? '.phone .star svg, .phone .star .rays { animation: none; }' : ''}
     html[data-glow-release] #phone:not(.land) { transition: none; }
     @media (min-width: 481px) {
@@ -36,7 +42,8 @@
     html[data-glow-release] .screen .sbox::before { inset: -15px; }
     html[data-glow-release] .days.month { --h: 44px; }
     @media (min-width: 320px) and (max-width: 375px) {
-      html[data-glow-release] :is(.cal, .spweek) { margin-inline: -12px; padding-inline: 2px; }
+      html[data-glow-release] .spweek { margin-inline: -12px; padding-inline: 2px; }
+      html[data-glow-release] .cal { padding-inline: 2px; }
       html[data-glow-release] #days { margin-inline: 0; padding-inline: 0; }
       html[data-glow-release] :is(.cal .days, .cal .wk, .spweek) { column-gap: 0; }
       html[data-glow-release] .cal .westrip { left: calc(500% / 7); }

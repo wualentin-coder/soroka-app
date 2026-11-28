@@ -1,13 +1,8 @@
-// Project gravity into screen coordinates. Compass heading does not affect the backdrop.
-function screenGravity(beta, gamma, angle) {
-  const rad = Math.PI / 180;
-  const pitch = beta * rad, roll = gamma * rad, rotation = angle * rad;
-  const right = -Math.cos(pitch) * Math.sin(roll), up = Math.sin(pitch);
-  return {
-    x: right * Math.cos(rotation) - up * Math.sin(rotation),
-    y: right * Math.sin(rotation) + up * Math.cos(rotation),
-    z: Math.cos(pitch) * Math.cos(roll),
-  };
+// DeviceOrientation uses intrinsic Z-X-Y rotations. Compare the screen's axes
+// to the holding pose so turning an upright phone still produces lateral travel.
+function attitude(alpha, beta, gamma) {
+  return new DOMMatrix().rotateAxisAngle(0, 0, 1, alpha)
+    .rotateAxisAngle(1, 0, 0, beta).rotateAxisAngle(0, 1, 0, gamma);
 }
 
 export function connectBackgroundTilt(phone, env, onChange) {
@@ -21,15 +16,24 @@ export function connectBackgroundTilt(phone, env, onChange) {
   let enabled = preference === null ? !needsPermission : preference === 'on';
 
   let active = false, suspended = false, pageHidden = false;
-  let layer, neutral, angle, frame = 0, lastTime = 0;
+  // Keep ambient animation and sensor translation on different elements from startup.
+  const layer = document.createElement('div');
+  layer.className = 'glow-tilt-background';
+  const artwork = env.querySelectorAll(':scope > :is(.blob,.bgf,.bge,.bgc)');
+  env.prepend(layer);
+  if (layer.moveBefore) {
+    for (const element of artwork) layer.moveBefore(element, null);
+  } else layer.append(...artwork);
+
+  let neutral, angle, frame = 0, lastTime = 0;
   let x = 0, y = 0, targetX = 0, targetY = 0;
-  const limit = 18;
+  const limit = 32;
 
   function reset() {
     cancelAnimationFrame(frame);
     frame = lastTime = x = y = targetX = targetY = 0;
     neutral = null;
-    layer?.style.removeProperty('transform');
+    layer.style.removeProperty('transform');
   }
 
   function draw(time) {
@@ -39,37 +43,32 @@ export function connectBackgroundTilt(phone, env, onChange) {
     y += (targetY - y) * follow;
     const settled = Math.abs(targetX - x) < 0.08 && Math.abs(targetY - y) < 0.08;
     if (settled) { x = targetX; y = targetY; }
-    layer.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;
+    layer.style.transform = `translate3d(calc(${x.toFixed(2)}px * var(--tilt-travel, 1)),calc(${y.toFixed(2)}px * var(--tilt-travel, 1)),0)`;
     lastTime = settled ? 0 : time;
     frame = settled ? 0 : requestAnimationFrame(draw);
   }
 
-  function sample({ beta, gamma }) {
+  function sample({ alpha, beta, gamma }) {
     if (!Number.isFinite(beta) || !Number.isFinite(gamma)) return;
     const rotation = screen.orientation?.angle ?? window.orientation ?? 0;
-    const gravity = screenGravity(beta, gamma, rotation);
-    if (!neutral || rotation !== angle) {
+    const heading = Number.isFinite(alpha);
+    const pose = attitude(heading ? alpha : 0, beta, gamma);
+    if (!neutral || rotation !== angle || neutral.heading !== heading) {
       reset();
-      neutral = gravity;
+      neutral = { inverse: pose.inverse(), up: pose.m23, right: pose.m13, heading };
       angle = rotation;
       return;
     }
-    // Resolve pitch relative to the holding pose, including an upright phone.
-    const dx = (gravity.x - neutral.x) * 46;
-    const dy = (gravity.y * neutral.z - gravity.z * neutral.y) * 46 / (Math.hypot(neutral.y, neutral.z) || 1);
+    const relative = neutral.inverse.multiply(pose);
+    // A sideways lean also rotates around the screen normal when held upright.
+    const sideways = -relative.m31 + neutral.up * relative.m12;
+    const vertical = -relative.m32 - neutral.right * relative.m12;
+    const radians = rotation * Math.PI / 180;
+    const dx = (sideways * Math.cos(radians) - vertical * Math.sin(radians)) * 88;
+    const dy = (sideways * Math.sin(radians) + vertical * Math.cos(radians)) * 88;
     const scale = Math.max(1, Math.hypot(dx, dy) / limit);
     const nextX = Math.round(dx / scale * 4) / 4, nextY = Math.round(dy / scale * 4) / 4;
     if (nextX === targetX && nextY === targetY) return;
-    if (!layer) {
-      layer = document.createElement('div');
-      layer.className = 'glow-tilt-background';
-      const artwork = env.querySelectorAll(':scope > :is(.blob,.bgf,.bge,.bgc)');
-      env.prepend(layer);
-      // Preserve the phase of ambient animations when the browser supports an atomic move.
-      if (layer.moveBefore) {
-        for (const element of artwork) layer.moveBefore(element, null);
-      } else layer.append(...artwork);
-    }
     targetX = nextX; targetY = nextY;
     if (!frame) frame = requestAnimationFrame(draw);
   }
