@@ -3222,6 +3222,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js")
 <script src="./glow/glow-plan-boot.js?v=bc771c463b"></script>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="glow-card-smear" x="-45%" y="-8%" width="190%" height="116%" color-interpolation-filters="sRGB"><feGaussianBlur id="glow-card-radius" stdDeviation="0 0"/></filter>
   <filter id="mbx" x="-20%" y="-5%" width="140%" height="110%"><feGaussianBlur id="mbxB" stdDeviation="0 0"/></filter>
   <linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="var(--a1)"/><stop offset=".5" stop-color="var(--a3)"/><stop offset="1" stop-color="var(--a2)"/></linearGradient>
   <filter id="glow" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="glowd" x="-400%" y="-400%" width="900%" height="900%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
@@ -7177,8 +7178,7 @@ function swapDays(el,kind,dir){
       const finish=()=>{tail?.remove();if(box._glowMotion===motion)box.classList.remove('glow-cal-moving')};
       motion.finished.then(finish,finish);
     }
-    if(kind==='slide')grid.animate([{transform:`translateX(${12*dir}px)`},{transform:'none'}],
-      {duration:210,easing:'cubic-bezier(.2,.8,.2,1)'});
+    if(kind==='slide'&&window.glowSlide)window.glowSlide(grid,dir);
     return;
   }
   if(reduce||matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -7842,7 +7842,7 @@ $('#gr').oninput=e=>{phone.style.setProperty('--grain',e.target.value/100);$('#g
 /* старт */
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
-<script src="./glow/glow-navigation.js?v=f14d22a777"></script>
+<script src="./glow/glow-navigation.js?v=58963b3aea"></script>
 <script src="./glow/glow-appearance.js?v=b032232f3b"></script>
 </body>
 </html>

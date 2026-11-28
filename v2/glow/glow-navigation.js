@@ -37,7 +37,7 @@
   const style = document.createElement('style');
   style.textContent = `
     .phone.glow-transitioning:not(.calm) .screen.on { filter: url(#mbx); }
-    .phone:not(.calm) .glow-slide-blur { filter: url(#mbx); }
+    .phone:not(.calm) .glow-motion-card { filter: url(#glow-card-smear); }
   `;
   document.head.append(style);
 
@@ -76,18 +76,60 @@
     phone.classList.remove('glow-transitioning');
   }
 
-  // Keep the content fully drawn. A document-sized animated SVG filter forces
-  // the WebView to raster the active scroll surface again on every frame.
+  // Apply the horizontal kernel only to visible card-sized surfaces. A filter
+  // on the scroll container also re-rasterizes the backdrop and the whole page.
+  function movingCards(surface) {
+    const viewport = phone.getBoundingClientRect();
+    const cards = [];
+    function visit(parent) {
+      for (const node of parent.children) {
+        if (cards.length >= 24) break;
+        const box = node.getBoundingClientRect();
+        if (!box.width || !box.height || box.bottom <= viewport.top || box.top >= viewport.bottom) continue;
+        if (node.matches('canvas, video, iframe, dialog, [hidden]')) continue;
+        if (box.height > Math.min(220, viewport.height * .38)) visit(node);
+        else if (box.width > 14 && box.height > 12) cards.push(node);
+      }
+    }
+    visit(surface);
+    return cards;
+  }
+
   function slideContent(surface, direction) {
     contentSlide?.cancel();
     if (calm() || !direction) return null;
+    const radius = document.getElementById('glow-card-radius');
+    const cards = mbK && radius ? movingCards(surface) : [];
+    const peak = Math.min(16, mbK * 9);
+    const duration = 370;
     const animation = surface.animate(
-      [{ transform: `translateX(${14 * direction}px)` }, { transform: 'none' }],
-      { duration: 230, easing: 'cubic-bezier(.2,.8,.2,1)' });
-    contentSlide = animation;
-    const clear = () => { if (contentSlide === animation) contentSlide = null; };
-    animation.finished.then(clear, clear);
-    return animation;
+      [{ transform: `translateX(${46 * direction}px)` }, { transform: 'none' }],
+      { duration, easing: 'cubic-bezier(.16,.76,.24,1)' });
+    let frame = 0;
+    function clearBlur() {
+      cancelAnimationFrame(frame);
+      for (const card of cards) card.classList.remove('glow-motion-card');
+      radius?.setAttribute('stdDeviation', '0 0');
+    }
+    function finish() {
+      if (contentSlide !== run) return;
+      contentSlide = null;
+      clearBlur();
+    }
+    const run = { cancel() { finish(); animation.cancel(); } };
+    contentSlide = run;
+    if (cards.length) {
+      for (const card of cards) card.classList.add('glow-motion-card');
+      const update = () => {
+        const progress = Math.min(1, Number(animation.currentTime) / 250);
+        if (progress >= 1 || calm() || !mbK) { clearBlur(); return; }
+        radius.setAttribute('stdDeviation', `${(peak * (1 - progress) ** 1.5).toFixed(2)} 0`);
+        frame = requestAnimationFrame(update);
+      };
+      update();
+    }
+    animation.finished.then(finish, finish);
+    return run;
   }
 
   if (stableMotion) {
