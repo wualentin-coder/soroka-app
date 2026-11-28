@@ -551,7 +551,9 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
       if (!record || record.abandon || terminal(view(record).projection.phase)) return;
       this.mountedId = record.id;
       const model = view(record);
-      if (C().sportRunInterruption(model)) this.interruption = { key: phaseSignature(model), elapsed: model.elapsedMs, approximate: model.approximate };
+      if (!this.presentation?.resumeOpenSession && C().sportRunInterruption(model)) {
+        this.interruption = { key: phaseSignature(model), elapsed: model.elapsedMs, approximate: model.approximate };
+      }
       if (model.replay.open || model.replay.rest) {
         this.issue({ type: "interrupt" }, { signature: phaseSignature(model), silent: true }).catch(reason => this.fail(reason));
       }
@@ -2533,6 +2535,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
       if (!this.panel) return "";
       let title, items;
       if (this.panel === "close-menu") {
+        if (this.presentation?.cancelMarkup) return this.presentation.cancelMarkup(this.recordId);
         title = "Тренировка идёт";
         const total = this.read().snapshot.workout.blocks.flatMap(block => block.exercises).reduce((sum, exercise) => sum + exercise.sets, 0);
         const confirmed = model.projection.sets.filter(row => row.status === "confirmed").length;
@@ -2831,6 +2834,12 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
           if (this.confirmId) await this.abandon(this.confirmId);
           return;
         }
+        if (action === "abandon-from-menu") {
+          if (this.presentation?.cancelMarkup && this.panel === "close-menu" && data.sessionId === this.recordId) {
+            await this.abandon(data.sessionId);
+          }
+          return;
+        }
         const record = this.read();
         if (!record || record.abandon) {
           if (action === "open-history") await H().open(this.recordId, this.modal.querySelector('[data-sr="open-history"]'));
@@ -2839,10 +2848,15 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
         if (action === "done" && ["shown", "finishing"].includes(this.inline.status)) { this.finishInline(); return; }
         if (action === "ask-abandon") {
           if (record.id !== this.recordId || record.complete || terminal(model.projection.phase)) return;
+          if (this.presentation?.cancelMarkup) {
+            this.togglePanel("close-menu");
+            return;
+          }
           this.confirmId = record.id;
           this.togglePanel("confirm-abandon");
           return;
         }
+        if (action === "close-menu" && this.presentation?.cancelMarkup && (record.complete || terminal(model.projection.phase))) return;
         if (["menu", "close-menu", "tech", "panel-close"].includes(action)) {
           this.togglePanel(action === "panel-close" ? null : action);
           return;

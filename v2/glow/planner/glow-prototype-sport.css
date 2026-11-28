@@ -33,6 +33,7 @@
 .prototype-sport-run .sr-notices p,
 .prototype-sport-run .sr-notices .sr-undo { --surface-raised: var(--surface); }
 .prototype-sport-run .sr-panel-backdrop { position: absolute; }
+#head [data-glow-run-minimize][hidden] { display: none; }
 .prototype-sport-run .spcam > .sr-inline { width: 100%; height: 100%; }
 .prototype-sport-run .run-preview {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;

@@ -19,7 +19,7 @@ export function prototypeExercise(raw, index) {
 
 export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
   const original = R.sprun;
-  let box, act, withoutCamera = false, leave, finishHTML, islandClock;
+  let box, act, withoutCamera = false, leave, finishHTML, islandClock, minimizeButton;
   function publishRest(next) {
     if (islandClock?.seconds === next?.seconds && islandClock?.paused === next?.paused
       && islandClock?.exercise === next?.exercise) return;
@@ -43,6 +43,15 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
     screen.append(dialog);
     dialog.classList.add('prototype-sport-run');
     dialog.show();
+    minimizeButton = document.createElement('button');
+    minimizeButton.type = 'button';
+    minimizeButton.className = 'ib glass';
+    minimizeButton.dataset.glowRunMinimize = '';
+    minimizeButton.ariaLabel = 'Свернуть тренировку';
+    minimizeButton.innerHTML = spI.shrink;
+    minimizeButton.hidden = true;
+    minimizeButton.onclick = () => act?.('minimize');
+    $('#hAct').before(minimizeButton);
     leave = new MutationObserver(() => {
       if (box && curId() !== 'sprun') void act('minimize');
     });
@@ -50,6 +59,9 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
   }
   function unmount() {
     leave?.disconnect();
+    minimizeButton?.remove();
+    minimizeButton = null;
+    $('#hAct').hidden = false;
     clearFinish();
     if (ownsExerciseSheet()) closeSy();
     restEntry = nextEntry = setLog = null;
@@ -494,25 +506,10 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
       }
     }
   }
-  function finishMarkup({ total, confirmed, openStatus, phase, abandon }) {
-    if (abandon) return `<template data-sr-panel data-prototype-finish><div class="syh">Отменить тренировку?<small>Тренировка не попадёт в историю</small></div>
-      <div class="glass list"><button class="rw" data-sport-finish="confirm-abandon"><span class="ic" style="--tc:#ff6b4a">${spI.x}</span><span><b>Отменить тренировку</b></span></button></div>
-      <button class="btn glass sygo" data-sport-finish="panel-close">Оставить тренировку</button></template>`;
-    const view = document.createElement('template');
-    view.innerHTML = spFinishHTML(confirmed, total);
-    const root = view.content;
-    root.querySelector('.list').insertAdjacentHTML('afterbegin',
-      '<button type="button" class="rw" data-sport-finish="minimize"><span class="ic">' + spI.shrink + '</span><span><b>Свернуть тренировку</b></span></button>');
-    const save = root.querySelector('[data-spq="save"]');
-    save.dataset.sportFinish = 'review';
-    root.querySelector('[data-spq="drop"]').dataset.sportFinish = 'ask-abandon';
-    root.querySelector('[data-spq="back"]').dataset.sportFinish = 'panel-close';
-    if (openStatus === 'blocked' || openStatus === 'empty') {
-      save.dataset.sportFinish = openStatus === 'blocked' ? 'go-to-set' : 'skip-set';
-      save.querySelector('b').textContent = openStatus === 'blocked' ? 'Вернуться к подходу' : 'Закрыть пустой подход';
-      save.querySelector('small').textContent = openStatus === 'blocked' ? 'Сначала завершите текущий подход' : 'Этот подход останется без результата';
-    } else if (phase === 'preparing') save.disabled = true;
-    return `<template data-sr-panel data-prototype-finish>${view.innerHTML}</template>`;
+  function cancelMarkup(sessionId) {
+    return `<template data-sr-panel data-prototype-finish><div class="glass list">
+      <button type="button" class="rw" data-sport-finish="abandon-from-menu" data-session-id="${label(sessionId)}"><span class="ic" style="--tc:#ff6b4a">${spI.x}</span><span><b>Отменить тренировку</b></span></button>
+      </div></template>`;
   }
   let mini, compactAction, compactState;
   function compact(model, dispatch) {
@@ -564,7 +561,7 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
       return key ? spMedia(key, 'Техника: ' + item.n) : '';
     },
     cancelled: pending => toast(pending ? 'Отмена тренировки в очереди' : 'Тренировка отменена'),
-    finishMarkup,
+    cancelMarkup,
     closeMenu: () => act?.('close-menu'),
     paintClock(dialog, model) {
       const seconds = String(Math.max(0, Math.ceil(model.remainingMs / 1000)));
@@ -604,7 +601,8 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
       else if (finishHTML !== finish.innerHTML || syOnClose !== onFinishClose) {
         finishHTML = finish.innerHTML;
         openSy(finishHTML, sheet => {
-          for (const button of sheet.querySelectorAll('[data-sport-finish]')) button.onclick = () => act?.(button.dataset.sportFinish);
+          const button = sheet.querySelector('[data-sport-finish]');
+          button.onclick = () => act?.(button.dataset.sportFinish, { sessionId: button.dataset.sessionId });
         });
         syOnClose = onFinishClose;
       }
@@ -631,8 +629,19 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
           button.setAttribute('aria-expanded', String(open)); button.nextElementSibling.classList.toggle('open', open);
         });
       }
-      const close = $('#hAct');
-      if (curId() === 'sprun' && close) close.hidden = SPR.phase === 'done';
+      if (curId() === 'sprun') {
+        const close = $('#hAct');
+        const active = ['preparing', 'work', 'rest', 'review'].includes(screen?.dataset.phase);
+        minimizeButton.hidden = !active;
+        close.hidden = !active || Boolean(screen.querySelector('[data-sr="seal"]:disabled'));
+        if (!close.hidden) {
+          close.style.visibility = 'visible';
+          if (close.ariaLabel !== 'Отмена тренировки') {
+            close.ariaLabel = 'Отмена тренировки';
+            close.innerHTML = spI.x;
+          }
+        }
+      }
     },
   };
 }
