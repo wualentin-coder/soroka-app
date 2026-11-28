@@ -7,16 +7,17 @@ const shape = { quads: 'legs', hamstrings: 'legs', calves: 'legs', adductors: 'l
 
 export function prototypeExercise(raw, index) {
   const exercise = raw.raw || raw;
-  const code = String(exercise.exercise_id || raw.catalogId || '').replace(/^(bw|db|bb)_/, '');
-  const id = Object.hasOwn(SPGIF, code) ? code : '';
-  const camera = { pushup: 'pushup', squat: 'squat', plank: 'plank', lateral: 'lateral' }[id];
+  const catalogId = exercise.exercise_id || raw.catalogId || '';
+  const code = catalogId.replace(/^(bw|db|bb)_/, '');
+  const id = Object.hasOwn(SPGIF, catalogId) ? catalogId : Object.hasOwn(SPGIF, code) ? code : '';
+  const camera = { pushup: 'pushup', squat: 'squat', plank: 'plank', lateral: 'lateral' }[code];
   return { id, i: index, n: label(exercise.name), s: Number(exercise.sets) || 1,
     r: label(exercise.reps ?? exercise.target ?? '—'), hold: exercise.mode === 'timed' ? Number(exercise.work_seconds) : 0,
-    kg: Number(exercise.load?.kg) || 0, m: label(exercise.muscles?.label || ''), cam: camera,
+    kg: exercise.load?.kg ?? exercise.weight_kg ?? null, m: label(exercise.muscles?.label || ''), cam: camera,
     z: [...(exercise.muscles?.primary || []), ...(exercise.muscles?.secondary || [])].map(key => shape[key]).filter(Boolean) };
 }
 
-export function prototypeWorkout({ request, refresh } = {}) {
+export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
   const original = R.sprun;
   let box, act, withoutCamera = false, leave, finishHTML, islandClock;
   function publishRest(next) {
@@ -43,7 +44,7 @@ export function prototypeWorkout({ request, refresh } = {}) {
     dialog.classList.add('prototype-sport-run');
     dialog.show();
     leave = new MutationObserver(() => {
-      if (box && curId() !== 'sprun') void act('dismiss');
+      if (box && curId() !== 'sprun') void act('minimize');
     });
     leave.observe(screen, { attributes: true, attributeFilter: ['class'] });
   }
@@ -92,13 +93,36 @@ export function prototypeWorkout({ request, refresh } = {}) {
     }
     const bind = (selector, action) => root.querySelectorAll(selector).forEach(node => { node.dataset.sr = action; });
     bind('#spGo', 'start'); bind('#spDone', 'done'); bind('[data-spintro]', 'tech');
-    bind('[data-spl="back"]', 'dismiss'); bind('[data-spl="x"]', 'close-menu');
+    bind('[data-spl="back"]', 'minimize'); bind('[data-spl="x"]', 'close-menu');
     bind('[data-spcam="perm"]', 'camera-coach');
     root.querySelectorAll('[data-spcam="off"]').forEach(node => { node.dataset.prototypeCameraOff = ''; });
     const inlineHost = root.querySelector('.spcam');
     if (inlineHost && inline) {
       inlineHost.innerHTML = inline;
       inlineHost.dataset.srSwipe = '';
+    }
+    const basis = exercise.load?.basis || exercise.weight_basis;
+    const unit = ({ per_dumbbell: 'кг на гантель', additional: 'кг дополнительно', machine: 'кг на тренажёре' })[basis] || 'кг';
+    const planned = exercises[index].kg;
+    const bodyweight = exercise.bodyweight === true;
+    const reference = planned == null && !bodyweight ? lastWeight?.(exercise) : null;
+    const loadLabel = planned != null ? spFmt(planned) + ' ' + unit : bodyweight ? 'Свой вес'
+      : reference ? 'Прошлый вес: ' + spFmt(reference.kg) + (reference.basis === 'per_dumbbell' ? ' кг на гантель' : ' кг') : 'Вес не задан';
+    const chip = root.querySelector('.spich > span:nth-child(2)');
+    if (chip) chip.textContent = loadLabel;
+    const metric = root.querySelector('.sprh .ezt em');
+    if (metric) metric.textContent = spScheme({ ...exercises[index], kg: null }) + ' · ' + loadLabel;
+    if (!bodyweight && exercise.mode !== 'timed') {
+      const controls = root.querySelector('.spctl');
+      let step = controls?.querySelector('[data-spstep="kg"],[data-spstep="lkg"]');
+      if (controls && !step) {
+        controls.insertAdjacentHTML('afterbegin', spStep(rest ? 'lkg' : 'kg', '—', 'кг'));
+        step = controls.firstElementChild;
+      }
+      if (step) {
+        step.title = unit;
+        step.querySelectorAll('button').forEach(button => { button.ariaLabel = button.dataset.d === '1' ? 'Увеличить рабочий вес' : 'Уменьшить рабочий вес'; });
+      }
     }
     const steps = root.querySelector('.spit');
     if (steps) {
@@ -247,6 +271,8 @@ export function prototypeWorkout({ request, refresh } = {}) {
     const view = document.createElement('template');
     view.innerHTML = spFinishHTML(confirmed, total);
     const root = view.content;
+    root.querySelector('.list').insertAdjacentHTML('afterbegin',
+      '<button type="button" class="rw" data-sport-finish="minimize"><span class="ic">' + spI.shrink + '</span><span><b>Свернуть тренировку</b></span></button>');
     const save = root.querySelector('[data-spq="save"]');
     save.dataset.sportFinish = 'review';
     root.querySelector('[data-spq="drop"]').dataset.sportFinish = 'ask-abandon';
@@ -258,7 +284,53 @@ export function prototypeWorkout({ request, refresh } = {}) {
     } else if (phase === 'preparing') save.disabled = true;
     return `<template data-sr-panel data-prototype-finish>${view.innerHTML}</template>`;
   }
-  return { mount, unmount, workout, summary, figure: () => '', workDraft: true,
+  let mini, compactAction, compactState;
+  function compact(model, dispatch) {
+    if (!model) {
+      mini?.remove();
+      mini = compactState = compactAction = null;
+      return;
+    }
+    compactAction = dispatch;
+    if (!mini) {
+      mini = document.createElement('aside');
+      mini.className = 'glass glow-run-mini';
+      mini.ariaLabel = 'Свёрнутая тренировка';
+      mini.innerHTML = '<button type="button" data-mini="open" aria-label="Развернуть тренировку"><span class="mini-copy"><small></small><b></b></span><strong></strong></button><button type="button" data-mini="pause"></button><button type="button" data-mini-step></button>';
+      mini.onclick = event => {
+        const button = event.target.closest('button[data-mini]');
+        if (button) void compactAction(button.dataset.mini);
+      };
+      phone.append(mini);
+    }
+    const phase = model.phase, slot = model.current;
+    const state = [phase, model.paused, slot?.plan_exercise_id, slot?.set_index].join('|');
+    if (state !== compactState) {
+      compactState = state;
+      const title = ({ work: 'Подход', rest: 'Отдых', preparing: 'Подготовка', review: 'Итоги' })[phase] || 'Тренировка';
+      mini.querySelector('small').textContent = model.paused ? title + ' · пауза' : title;
+      mini.querySelector('b').textContent = slot?.exercise.name || 'Открыть тренировку';
+      const pause = mini.querySelector('[data-mini="pause"]');
+      pause.hidden = !['work','rest','preparing'].includes(phase);
+      pause.innerHTML = model.paused ? spI.play : spI.pause;
+      pause.ariaLabel = model.paused ? 'Продолжить отсчёт' : 'Пауза';
+      const step = mini.querySelector('[data-mini-step]');
+      step.hidden = !['work','rest','preparing'].includes(phase);
+      step.dataset.mini = phase === 'rest' ? 'advance' : phase === 'work' ? 'done' : 'start';
+      step.ariaLabel = phase === 'rest' ? 'Закончить отдых' : phase === 'work' ? 'Подход выполнен' : 'Начать подход';
+      step.innerHTML = phase === 'work' ? ic.check : spI.skip;
+    }
+    const clock = mini.querySelector('strong');
+    const seconds = phase === 'work' && !model.timedWork ? Math.floor(model.elapsedMs / 1000) : Math.max(0, Math.ceil(model.remainingMs / 1000));
+    const value = phase === 'review' ? '' : Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+    if (clock.textContent !== value) clock.textContent = value;
+  }
+  return { mount, unmount, workout, summary, compact, workDraft: true,
+    figure(exercise) {
+      const item = prototypeExercise(exercise, 0);
+      const key = spGid(item);
+      return key ? spMedia(key, 'Техника: ' + item.n) : '';
+    },
     cancelled: pending => toast(pending ? 'Отмена тренировки в очереди' : 'Тренировка отменена'),
     finishMarkup,
     closeMenu: () => act?.('close-menu'),
@@ -291,6 +363,12 @@ export function prototypeWorkout({ request, refresh } = {}) {
       const confirmed = prior?.status === 'confirmed';
       const valueFor = (key, actual) => Object.hasOwn(draft, key) ? draft[key] : confirmed ? actual : idea[key];
       const weight = valueFor('weight', prior?.actual_kg);
+      const caption = dialog.querySelector('.sprh .ezt em');
+      if (caption && weight != null && !model.current.exercise.bodyweight) {
+        const unit = dialog.querySelector('[data-prototype-field="weight"]')?.title || 'кг';
+        const next = caption.textContent.split(' · ')[0] + ' · ' + spFmt(weight) + ' ' + unit;
+        if (caption.textContent !== next) caption.textContent = next;
+      }
       const reps = valueFor('reps', prior?.actual_reps);
       const seconds = valueFor('seconds', prior?.actual_seconds);
       for (const step of dialog.querySelectorAll('[data-prototype-field]')) {

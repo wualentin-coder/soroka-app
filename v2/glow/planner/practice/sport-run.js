@@ -433,6 +433,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
 
     async open(option, trigger, restoring = false) {
       if (this.modal?.open) return;
+      this.clearCompact();
       this.option = option;
       this.trigger = trigger;
       this.message = "";
@@ -613,7 +614,46 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
       loadFigures().then(() => this.fillFigures());
     }
 
+    clearCompact() {
+      this.compactId = null;
+      this.presentation?.compact?.(null);
+    }
+
+    minimize() {
+      const record = this.read();
+      if (!this.presentation?.compact || !record || record.abandon || this.conflict || terminal(view(record).projection.phase)) {
+        this.close();
+        return;
+      }
+      this.close();
+      this.compactId = record.id;
+      this.tick();
+    }
+
+    paintCompact(record, model) {
+      if (!this.compactId) return;
+      if (this.compactId !== record.id) { this.clearCompact(); return; }
+      const signature = phaseSignature(model);
+      this.presentation.compact(model, async action => {
+        if (!this.owner.current() || this.compactId !== record.id || this.compactBusy) return;
+        if (action === "open" || record.undo || this.clockFailure === signature) return this.open(null, this.trigger);
+        this.compactBusy = true;
+        try {
+          await this.issue({ type: action }, { recordId: record.id, signature });
+        } catch (reason) {
+          await this.open(null, this.trigger);
+          this.fail(reason);
+        } finally {
+          this.compactBusy = false;
+          this.tick();
+        }
+      });
+    }
+
     close() {
+      this.clearCompact();
+      clearTimeout(this.syncNoticeTimer);
+      this.syncNoticeSince = null;
       if (this.nativeSetOpening) {
         this.nativeSetOpening = this.nativeSetRequested = false;
         this.nativeSetAfterClose = null;
@@ -809,8 +849,11 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
     draftIdeas(model) {
       if (this.presentation?.workDraft && model.phase === "work" && model.replay.open) {
         const { exercise } = model.current;
+        const previous = model.projection.sets.filter(row => row.plan_exercise_id === model.current.plan_exercise_id &&
+          row.set_index < model.current.set_index && row.status === "confirmed" && row.actual_kg != null).at(-1);
+        const previousLoad = previous && (!exercise.load || previous.actual_weight_basis === exercise.load.basis) ? previous : null;
         return { reps: Number(String(exercise.reps ?? "").match(/^\d+/)?.[0]) || null,
-          seconds: exercise.work_seconds, weight: exercise.load?.kg };
+          seconds: exercise.work_seconds, weight: previousLoad?.actual_kg ?? exercise.load?.kg };
       }
       return suggestions(model);
     }
@@ -1229,10 +1272,12 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
       let record;
       try { record = this.read(); } catch { return; }
       if (!record || record.abandon || terminal(view(record).projection.phase)) {
+        this.clearCompact();
         this.stopClock();
         return;
       }
       const model = view(record);
+      this.paintCompact(record, model);
       this.paintClock(model);
       this.paintLoadout(model);
       const ready = record.undo ? Date.now() >= record.undo.until
@@ -2531,8 +2576,19 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
       }
       const pending = record ? record.events.length + Number(!!record.complete) + Number(!!record.abandon) : 0;
       const sync = this.modal.querySelector("[data-sr-sync]");
+      const onlinePending = navigator.onLine && pending && !this.conflict;
+      if (this.presentation?.compact && onlinePending) {
+        if (this.syncNoticeSince == null) {
+          this.syncNoticeSince = Date.now();
+          this.syncNoticeTimer = setTimeout(() => this.refresh(), 1250);
+        }
+      } else {
+        clearTimeout(this.syncNoticeTimer);
+        this.syncNoticeSince = null;
+      }
+      const showPending = onlinePending && (this.syncNoticeSince == null || Date.now() - this.syncNoticeSince >= 1200);
       const syncText = !navigator.onLine ? pending ? `Без сети · не отправлено: ${pending}` : "Без сети"
-        : pending && !this.conflict ? `Не отправлено: ${pending}` : "";
+        : showPending ? `Не отправлено: ${pending}` : "";
       if (sync.textContent !== syncText) sync.textContent = syncText;
       sync.hidden = !syncText;
       const alert = this.modal.querySelector("[data-sr-error]");
@@ -2592,6 +2648,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
     }
 
     async act(action, data = {}) {
+      if (action === "minimize") { this.minimize(); return; }
       if (action === "dismiss") { this.close(); return; }
       if (this.nativeSetOpening && action === "close-menu" && this.nativeSetRequested) {
         this.nativeSetAfterClose = action;

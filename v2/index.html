@@ -6500,6 +6500,26 @@ const spCamHTML=e=>`<div class="glass spcam${SPR.big&&!SPD.land?' big':''}" id="
     :`<div class="spperm"><span class="ic">${spI.eye}</span><b>Глаз тренера</b><small>Посчитает повторы и подскажет по технике. Видео не сохраняется</small><button class="btn main" data-spcam="perm">Включить камеру</button><button class="spquit" data-spcam="off">Без камеры</button></div>`}</div>`;
 const SPGIF=Object.fromEntries(['pushup','squat','row','lateral','plank','bridge','rdl','lunge','press','rear','front','side','ohp','curl','ohext','crunch','ytw','chestst','hipflex'].map(k=>[k,`./glow/assets/technique/${k}.gif`]).concat([['dead','./glow/assets/technique/dead.webp']]));
 /* библиотека и осанка — по названию */
+const catalogTechnique = [
+  'bb_back_squat', 'bb_bench_press', 'bb_deadlift', 'bb_overhead_press',
+  'bb_romanian_deadlift', 'bb_row', 'bw_arm_circles', 'bw_back_steps',
+  'bw_bird_dog', 'bw_calf_raise', 'bw_cat_cow', 'bw_chin_tuck',
+  'bw_chin_up', 'bw_close_grip_pushup', 'bw_dead_bug', 'bw_doorway_stretch',
+  'bw_hanging_leg_raise', 'bw_heel_toe_rock', 'bw_hip_hinge_shift', 'bw_march_in_place',
+  'bw_prone_t_raise', 'bw_pullup', 'bw_pushup', 'bw_pushup_bars',
+  'bw_reverse_lunge', 'bw_scapular_retraction', 'bw_side_lying_hip_abduction', 'bw_side_plank_knee',
+  'bw_split_squat', 'bw_squat', 'bw_step_up', 'bw_thoracic_extension',
+  'bw_thoracic_rotation', 'bw_wall_pushup', 'bw_wall_slides', 'bw_wrist_warmup',
+  'db_arnold_press', 'db_bent_over_row', 'db_bulgarian_split_squat', 'db_concentration_curl',
+  'db_farmer_carry', 'db_floor_fly', 'db_floor_press', 'db_floor_triceps_extension',
+  'db_fly', 'db_front_rack_squat', 'db_glute_bridge', 'db_goblet_squat',
+  'db_good_morning', 'db_gorilla_row', 'db_hammer_curl', 'db_hip_thrust',
+  'db_lateral_lunge', 'db_pullover', 'db_renegade_row', 'db_romanian_deadlift',
+  'db_russian_twist', 'db_shoulder_press', 'db_shrug', 'db_single_leg_rdl',
+  'db_squeeze_press', 'db_step_up', 'db_suitcase_carry', 'db_sumo_squat',
+  'db_upright_row', 'kb_goblet_squat', 'kb_swing',
+];
+for (const id of catalogTechnique) SPGIF[id] = './glow/assets/technique/catalog/' + id + '.webp';
 const SPGN={'Приседания с гантелями':'squat','Ягодичный мост':'bridge','Румынская тяга':'rdl','Выпады назад':'lunge','Отжимания':'pushup','Жим гантелей лёжа':'press','Тяга гантели в наклоне':'row','Разведения в наклоне':'rear','Махи в стороны':'lateral','Подъём перед собой':'front','Жим гантелей стоя':'ohp','Сгибания на бицепс':'curl','Разгибание из-за головы':'ohext','Планка':'plank','Боковая планка':'side','Скручивания':'crunch','Мёртвый жук':'dead','Y-T-W лёжа':'ytw','Растяжка грудных в проёме':'chestst','Растяжка сгибателей бедра':'hipflex'};
 const spGid=e=>SPGIF[e.id]?e.id:SPGN[e.n];
 /* техника: видео в цикле (webm, запасной mp4) — без полос на тёмном фоне, легче гифки */

@@ -113,6 +113,16 @@ export function createGlowSport2({ source, state, today, redraw, presentation = 
   return {
     load, workouts, start, close: () => runner?.close(), request,
     activeWorkout: () => open?.session || runner?.status(),
+    lastLoad(exercise) {
+      let latest;
+      for (const detail of results.values()) {
+        for (const set of detail?.projection?.sets || []) {
+          const same = exercise.exercise_id && set.exercise_id ? exercise.exercise_id === set.exercise_id : exercise.name === set.performed_name;
+          if (same && set.status === 'confirmed' && set.actual_kg != null && (!latest || set.recorded_at > latest.recorded_at)) latest = set;
+        }
+      }
+      return latest && { kg: latest.actual_kg, basis: latest.actual_weight_basis };
+    },
     activePlan: () => plans[0] || null,
     sessions: () => sessions,
     error: () => error,

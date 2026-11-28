@@ -35,6 +35,30 @@
 .prototype-sport-run .sr-panel-backdrop { position: absolute; }
 .prototype-sport-run .spcam > .sr-inline { width: 100%; height: 100%; }
 
+.glow-run-mini {
+  position: absolute;
+  z-index: 31;
+  left: 14px;
+  right: 14px;
+  bottom: calc(var(--safe-bottom, 0px) + 90px);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 7px;
+  border-radius: 19px;
+  background-color: var(--plate, #21142e);
+}
+.glow-run-mini button { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: var(--text); }
+.glow-run-mini [hidden] { display: none; }
+.glow-run-mini [data-mini="open"] { flex: 1; min-width: 0; gap: 8px; justify-content: space-between; padding: 0 6px; text-align: left; }
+.glow-run-mini .mini-copy { min-width: 0; display: grid; }
+.glow-run-mini small { font-size: 11px; color: var(--muted); }
+.glow-run-mini b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.glow-run-mini strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.glow-run-mini svg { width: 18px; height: 18px; }
+.phone:has(.glow-run-mini) .screen.on { padding-bottom: max(166px, calc(var(--safe-bottom, 0px) + 158px)); }
+.phone.kbon .glow-run-mini { display: none; }
+
 .prototype-sport-run .sprun.fin {
   min-height: 100%;
   height: auto;
@@ -65,6 +89,8 @@
   height: auto;
 }
 .prototype-sport-run .sprun.intro .spig img { object-fit: contain; }
+.prototype-sport-run .sr-panel-figure:has(img) { height: auto; }
+.prototype-sport-run .sr-panel-figure img { display: block; max-width: 100%; width: min(100%, 280px); margin: auto; border-radius: 16px; }
 .prototype-sport-run .spich { flex-wrap: wrap; }
 .prototype-sport-run .spich .spready { color: var(--a4); white-space: nowrap; }
 .prototype-sport-run .spwork-clock {

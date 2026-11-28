@@ -32,7 +32,13 @@ const report = task => void Promise.resolve().then(task).catch(error => toast(er
 
 export function connectPrototypeSport() {
   const runner = prototypeWorkout({ request: (op, params) => api.modern.request(op, params),
-    refresh: () => api.modern.load() });
+    refresh: () => api.modern.load(),
+    lastWeight(exercise) {
+      const last = api.modern.lastLoad(exercise);
+      if (last) return last;
+      const entry = api.core()?.latestWeight?.(api.state(), exercise.name);
+      return entry?.kilograms != null ? { kg: entry.kilograms, basis: entry.basis } : null;
+    } });
   const style = document.createElement('link');
   style.rel = 'stylesheet';
   style.href = new URL('./glow-prototype-sport.css', import.meta.url).href;
