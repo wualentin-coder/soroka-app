@@ -2630,7 +2630,8 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
           screen = page;
         }
         screen.dataset.phase = record?.abandon ? "abandon-pending" : model?.phase ?? "idle";
-        screen.innerHTML = html;
+        const patched = this.presentation?.patchScreen?.(screen, html);
+        if (!patched) screen.innerHTML = html;
         screen.inert = !!this.panel;
         this.modal.querySelector(".sr-notices")?.remove();
         this.modal.querySelector(".sr-panel-backdrop, [data-sr-panel]")?.remove();
@@ -2641,14 +2642,16 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
         this.screenKey = screenKey;
         this.signature = signature;
         this.fillFigures();
-        this.presentation?.rendered?.(this.modal);
+        this.presentation?.rendered?.(this.modal, patched);
         this.attachBrowserPreview();
         if (model?.phase === "work" && this.modal.querySelector(".sr-media")) this.fillVideo(model.current.exercise);
         const focus = focusId ? this.modal.querySelector(`#${CSS.escape(focusId)}`) : focusAction
           ? this.modal.querySelector(`[data-sr="${CSS.escape(focusAction)}"]`) : null;
         if (screen.inert && record?.undo && !this.panel) this.modal.querySelector('[data-sr="undo"]')?.focus({ preventScroll: true });
         else if (!this.panel && !this.byPointer && focus?.getClientRects().length) focus.focus({ preventScroll: true });
-        else if (!this.panel && (oldFocus || document.activeElement !== this.modal)) this.modal.focus({ preventScroll: true });
+        else if (!this.panel && (!patched || !oldFocus?.isConnected) && (oldFocus || document.activeElement !== this.modal)) {
+          this.modal.focus({ preventScroll: true });
+        }
       }
       const pending = record ? record.events.length + Number(!!record.complete) + Number(!!record.abandon) : 0;
       const sync = this.modal.querySelector("[data-sr-sync]");

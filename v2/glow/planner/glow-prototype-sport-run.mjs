@@ -52,7 +52,7 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
     leave?.disconnect();
     clearFinish();
     if (ownsExerciseSheet()) closeSy();
-    restEntry = nextEntry = setLog = lastRestKey = null;
+    restEntry = nextEntry = setLog = null;
     box = act = null;
     publishRest(null);
     if (curId() === 'sprun') queueMicrotask(() => { if (!box && curId() === 'sprun') pop(); });
@@ -81,7 +81,7 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
       sheet => { sheet.querySelector('[data-run-return]').onclick = closeSy; });
     syOnClose = closeExerciseSheet;
   }
-  let setLog, lastRestKey;
+  let setLog;
   function logValue(entry, index) {
     const { exercise, rows, prior, measuredSeconds } = entry;
     const row = rows.find(row => row.set_index === index);
@@ -201,7 +201,14 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
         } else return;
         state.version++;
         paintLog(state);
-        card.querySelector('.splc .cur')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        if (action.hasAttribute('data-count')) {
+          const strip = card.querySelector('.splc');
+          const selectedChip = strip.querySelector('.cur');
+          if (selectedChip && strip.scrollWidth > strip.clientWidth) {
+            const viewport = strip.getBoundingClientRect(), chip = selectedChip.getBoundingClientRect();
+            strip.scrollLeft += chip.left < viewport.left ? chip.left - viewport.left : Math.max(0, chip.right - viewport.right);
+          }
+        }
         sfx('tick'); buzz(5);
         storeLog(state);
       };
@@ -296,8 +303,17 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
       preview.dataset.sr = 'tech';
       preview.setAttribute('aria-label', 'Техника упражнения');
       preview.innerHTML = spMedia(currentMedia);
-      if (manual) manual.previousElementSibling.replaceWith(preview);
-      else cameraHeader.prepend(preview);
+      if (manual) {
+        manual.parentElement.classList.add('spman-media');
+        manual.previousElementSibling.replaceWith(preview);
+        manual.classList.add('glass');
+        manual.nextElementSibling.hidden = true;
+        if (!timed) {
+          const unit = document.createElement('small');
+          unit.textContent = 'повт.';
+          manual.append(unit);
+        }
+      } else cameraHeader.prepend(preview);
     }
     root.querySelector('.spnext,.spnx')?.remove();
     if (nextEntry) {
@@ -329,6 +345,13 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
         `<div class="glass spwork-clock"><span>Удержание</span><b>${number}</b></div>`);
       root.querySelector('#spDone').disabled = model.elapsedMs < 1000;
     }
+    const visual = root.querySelector('.sprun:not(.land)');
+    const interval = rest ? model.replay.rest : model.replay.open;
+    if (visual && interval && (rest || visual.querySelector('.spman-media'))) {
+      // Keep the same timer or animated image mounted during updates within a single interval.
+      visual.dataset.runFrame = JSON.stringify([sessionId, phase, exercise.plan_exercise_id,
+        interval.key.set_index, interval.started, groupEnd, model.next?.plan_exercise_id, model.next?.set_index, following?.plan_exercise_id]);
+    }
     const previousGuess = root.querySelector('.spprev');
     previousGuess?.remove();
     root.querySelectorAll('[data-spiswap],[data-spgif]').forEach(button => { button.disabled = true; });
@@ -349,6 +372,24 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
     root.querySelector('canvas#spGif')?.parentElement.querySelector('small')?.remove();
     root.querySelector('canvas#spGif')?.remove();
     return view.innerHTML;
+  }
+  function patchScreen(screen, html) {
+    const current = screen.firstElementChild;
+    if (!current?.dataset.runFrame) return false;
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    const next = template.content.firstElementChild;
+    if (next?.dataset.runFrame !== current.dataset.runFrame) return false;
+    const progress = current.querySelector('.sprtop .cur');
+    const value = next.querySelector('.sprtop .cur').style.getPropertyValue('--p');
+    if (progress.style.getPropertyValue('--p') !== value) progress.style.setProperty('--p', value);
+    const pause = current.querySelector('#tGo');
+    const nextPause = next.querySelector('#tGo');
+    if (pause && pause.ariaLabel !== nextPause.ariaLabel) {
+      pause.ariaLabel = nextPause.ariaLabel;
+      pause.replaceChildren(...nextPause.childNodes);
+    }
+    return true;
   }
   function summary({ completed, saved, workout, seconds, sets, difficultyBlock, recover, actions, sessionId, difficulty }) {
     const exercises = workout.blocks.flatMap(block => block.exercises);
@@ -484,7 +525,7 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
     const value = phase === 'review' ? '' : Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
     if (clock.textContent !== value) clock.textContent = value;
   }
-  return { mount, unmount, workout, summary, compact, workDraft: true,
+  return { mount, unmount, workout, patchScreen, summary, compact, workDraft: true,
     editingRest() { return !!restEntry && !!setLog && (!!setLog.pending || Date.now() - setLog.touched < 3500); },
     commitResults() { return setLog?.pending ?? true; },
     figure(exercise) {
@@ -527,7 +568,7 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
         if (caption.textContent !== value) caption.textContent = value;
       }
     },
-    rendered(dialog) {
+    rendered(dialog, patched) {
       const finish = dialog.querySelector('template[data-prototype-finish]');
       if (!finish) clearFinish();
       else if (finishHTML !== finish.innerHTML || syOnClose !== onFinishClose) {
@@ -549,8 +590,7 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
         dialog.dispatchEvent(new Event('prototype-sport-refresh'));
       };
       const screen = dialog.querySelector('.sr-screen');
-      if (screen && (!setLog || setLog.key !== lastRestKey)) stagger(screen);
-      lastRestKey = setLog?.key;
+      if (screen && !patched) stagger(screen);
       const analysis = dialog.querySelector('[data-sport-analysis]');
       if (analysis) void showAnalysis(analysis);
       const tip = dialog.querySelector('.fin .sptip');

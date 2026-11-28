@@ -42,8 +42,33 @@
 .run-preview > span { min-width: 0; display: grid; gap: 2px; }
 .run-preview > span:not(.run-preview-media) { flex: 1; }
 .run-preview .run-preview-media, .run-current-media { flex: none; width: 48px; aspect-ratio: 1; padding: 0; background: var(--ink); border-radius: 10px; overflow: hidden; }
-.run-current-media { width: clamp(52px, 10dvh, 82px); }
-.sprh .run-current-media { width: 48px; align-self: center; }
+.sprh .run-current-media { align-self: center; }
+.sprun > .spman-media {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  align-self: center;
+  width: min(100%, max(168px, 52dvh));
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+}
+.spman-media .run-current-media { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; }
+.spman-media .run-current-media:focus-visible { outline-offset: -4px; }
+.spman-media > b {
+  position: absolute;
+  inset: auto 10px 10px auto;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 8px 13px;
+  border-radius: 14px;
+  font-size: 30px;
+  background: color-mix(in srgb, var(--ink) 76%, transparent);
+  pointer-events: none;
+}
+.spman-media > b small { color: var(--text); letter-spacing: normal; }
+.phone .screen[data-s="sprun"]:has(.spman-media) { overflow-y: auto; }
 .run-preview-media img, .run-current-media img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .run-preview small { color: var(--muted); font-size: 12px; }
 .run-preview b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -54,7 +79,7 @@
 .splog-count button { display: grid; place-items: center; width: 44px; height: 38px; color: var(--text); border-radius: 13px; }
 .splog-count button svg { width: 15px; height: 15px; }
 .splog button:disabled { opacity: .4; }
-.splog .splc { grid-auto-columns: minmax(52px,1fr); overflow-x: auto; scrollbar-width: thin; }
+.splog .splc { grid-auto-columns: minmax(52px,1fr); overflow-x: auto; scrollbar-width: none; }
 .splog .splc [role="button"]:focus-visible { outline: 2px solid var(--a3); outline-offset: -2px; }
 .sprun:has(.splog) .sprest { min-height: 124px; }
 .prototype-sport-run .sprun:has(.splog) .sprest .plate { padding-block: clamp(7px,4cqh,24px); }
