@@ -222,6 +222,29 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
     }
     paintLog(state);
   }
+  function setProgress(exercises, model) {
+    const active = model.phase === 'rest' ? model.prior : model.current;
+    const upcoming = model.phase === 'rest' ? model.next : model.current;
+    return exercises.map(exercise => {
+      const id = exercise.plan_exercise_id;
+      const rows = new Map(model.projection.sets.filter(row => row.plan_exercise_id === id).map(row => [row.set_index, row.status]));
+      // Omitted planned sets keep their place. Only recorded extra sets extend the group.
+      const slots = Array.from({ length: exercise.sets }, (_, index) => index + 1);
+      for (const [index, status] of rows) if (index > exercise.sets && status === 'confirmed') slots.push(index);
+      const current = id === active?.plan_exercise_id;
+      let remaining = 0;
+      const segments = slots.map(index => {
+        const status = rows.get(index);
+        if (status) return '<span data-set-state="' + status + '"></span>';
+        remaining++;
+        const next = current && id === upcoming?.plan_exercise_id && index === upcoming.set_index;
+        return '<span data-set-state="' + (next ? 'next' : 'pending') + '"></span>';
+      });
+      const description = label(exercise.name) + ' · подходов ' + slots.length + ' · осталось ' + remaining;
+      return '<span class="sprtop-group" role="group" aria-label="' + description + '" data-current="' + current
+        + '" style="--sets:' + slots.length + '">' + segments.join('') + '</span>';
+    }).join('');
+  }
   function workout({ model, sessionId, drafts, workout, technique, inline, camera }) {
     const raw = workout.blocks.flatMap(block => block.exercises);
     const exercises = raw.map(prototypeExercise);
@@ -258,6 +281,13 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
     try { view.innerHTML = original(); }
     finally { SPD.cam = cameraSetting; Object.assign(TM, timer); spDay = previousDay; }
     const root = view.content;
+    const progress = setProgress(raw, model);
+    for (const bar of root.querySelectorAll('.sprtop')) {
+      bar.classList.add('sprtop-sets');
+      bar.setAttribute('role', 'group');
+      bar.setAttribute('aria-label', 'Подходы по упражнениям');
+      bar.innerHTML = progress;
+    }
     if (camera === 'preview') {
       const permission = root.querySelector('.spperm');
       if (permission) {
@@ -380,9 +410,9 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
     template.innerHTML = html;
     const next = template.content.firstElementChild;
     if (next?.dataset.runFrame !== current.dataset.runFrame) return false;
-    const progress = current.querySelector('.sprtop .cur');
-    const value = next.querySelector('.sprtop .cur').style.getPropertyValue('--p');
-    if (progress.style.getPropertyValue('--p') !== value) progress.style.setProperty('--p', value);
+    const progress = current.querySelector('.sprtop-sets');
+    const updated = next.querySelector('.sprtop-sets');
+    if (!progress.isEqualNode(updated)) progress.replaceWith(updated);
     const pause = current.querySelector('#tGo');
     const nextPause = next.querySelector('#tGo');
     if (pause && pause.ariaLabel !== nextPause.ariaLabel) {
@@ -525,7 +555,7 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
     const value = phase === 'review' ? '' : Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
     if (clock.textContent !== value) clock.textContent = value;
   }
-  return { mount, unmount, workout, patchScreen, summary, compact, workDraft: true,
+  return { mount, unmount, workout, patchScreen, summary, compact, resumeOpenSession: true, workDraft: true,
     editingRest() { return !!restEntry && !!setLog && (!!setLog.pending || Date.now() - setLog.touched < 3500); },
     commitResults() { return setLog?.pending ?? true; },
     figure(exercise) {

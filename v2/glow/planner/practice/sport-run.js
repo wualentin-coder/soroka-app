@@ -456,7 +456,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
         this.message = "Часть событий осталась на устройстве.";
       }
       if (record && (!terminal(view(record).projection.phase) || record.start || record.events.length || record.abandon)) {
-        if (option && record.sourceKey !== option.key && !record.abandon && !terminal(view(record).projection.phase)) {
+        if (!this.presentation?.resumeOpenSession && option && record.sourceKey !== option.key && !record.abandon && !terminal(view(record).projection.phase)) {
           this.conflict = { id: record.id, local: true };
         } else if (this.mountedId !== record.id) {
           if (navigator.onLine && !record.start && !record.abandon && !record.complete) {
@@ -479,7 +479,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
         }) : null;
         if (!this.modal?.open || !this.owner.current()) return;
         if (remote?.session) {
-          this.conflict = { id: remote.session.id, reply: remote };
+          await this.resolveOpenSession({ id: remote.session.id, reply: remote });
         } else if (option) {
           await this.start(option);
         }
@@ -540,7 +540,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
       });
       if (!made) {
         const existing = this.read();
-        if (existing?.sourceKey !== option.key) this.conflict = { id: existing.id, local: true };
+        if (existing && existing.sourceKey !== option.key) await this.resolveOpenSession({ id: existing.id, local: true });
       }
       this.mountedId = this.read()?.id;
       refreshSportSurface();
@@ -955,8 +955,12 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
       } catch (reason) { this.fail(reason); }
     }
 
-    async chooseConflict(finish) {
-      const conflict = this.conflict;
+    async resolveOpenSession(conflict) {
+      if (this.presentation?.resumeOpenSession) await this.chooseConflict(false, conflict);
+      else this.conflict = conflict;
+    }
+
+    async chooseConflict(finish, conflict = this.conflict) {
       if (!conflict) return;
       const remote = conflict.reply ?? (conflict.local ? null : await this.request("read_session", { session_id: conflict.id }));
       const record = await this.storage.change(data => {
@@ -966,9 +970,13 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
         return chosen;
       });
       this.conflict = null;
-      this.mountedId = record.id;
       if (finish) await this.issue({ type: "review" }, { recordId: record.id });
-      else this.recover(record);
+      else if (this.modal?.open) this.recover(record);
+      else {
+        if (this.compactId) this.compactId = record.id;
+        this.mountedId = null;
+        refreshSportSurface();
+      }
     }
 
     openEditor(trigger, targetKey = null) {
@@ -1292,7 +1300,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
           if (reason.message === "open_session_exists") {
             const open = await this.request("read_session", { open: true }).catch(() => null);
             if (open?.session) {
-              if (this.read()?.id === record.id) this.conflict = { id: open.session.id, reply: open };
+              if (this.read()?.id === record.id) await this.resolveOpenSession({ id: open.session.id, reply: open });
               this.refresh(true);
               return;
             }

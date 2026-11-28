@@ -73,6 +73,22 @@
 .run-preview small { color: var(--muted); font-size: 12px; }
 .run-preview b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .run-preview svg { width: 16px; height: 16px; flex: none; }
+.sprun .sprtop-sets { gap: clamp(4px, 1.9vw, 8px); }
+.sprtop-group {
+  display: grid;
+  grid-template-columns: repeat(var(--sets), minmax(0, 1fr));
+  gap: min(2px, calc(22% / var(--sets)));
+  flex: 1;
+  min-width: 0;
+}
+.sprtop-group > span { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text) 14%, transparent); }
+.sprtop-group [data-set-state="confirmed"] { background: #5dff9e; box-shadow: 0 0 5px rgba(93,255,158,.45); }
+.sprtop-group[data-current="true"] [data-set-state="confirmed"] { background: var(--a4); box-shadow: 0 0 5px var(--a3); }
+.sprtop-group [data-set-state="next"] { box-shadow: inset 0 0 0 1px var(--a4); }
+.sprtop-group [data-set-state="unconfirmed"] { background: color-mix(in srgb, var(--a4) 45%, transparent); }
+.sprtop-group [data-set-state="skipped"] {
+  background: repeating-linear-gradient(120deg, transparent 0 3px, color-mix(in srgb, var(--text) 28%, transparent) 3px 5px);
+}
 .run-preview-body { padding: 14px; border-radius: 18px; }
 .phone .screen[data-s="sprun"]:has(.splog) { overflow-y: auto; }
 .splog-count { display: flex; align-self: center; margin-left: auto; }
