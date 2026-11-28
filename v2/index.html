@@ -5867,7 +5867,9 @@ function bindChat(el){el.onclick=e=>{const t=e.target;let x;
 let chBarB=0;
 function chBar(){const bar=$('#egBar');if(!chBarB){chBarB=1;
   $('#egMic').innerHTML=eic().mic;$('#egSend').innerHTML=eic().send;
-  $('#egForm').onsubmit=e=>{e.preventDefault();const i=$('#egIn');(S.sub==='spchat'?spChatSend:chSend)(i.value);i.value=''};
+  $('#egForm').onsubmit=e=>{e.preventDefault();const i=$('#egIn');
+    if(S.sub==='spchat'&&(SPC.busy||i.value.trim().length>2500)){if(!SPC.busy)toast('Сократите вопрос до 2500 символов');return}
+    (S.sub==='spchat'?spChatSend:chSend)(i.value);i.value=''};
   $('#egMic').onclick=()=>{if(S.sub==='spchat'){spChatVoice();return}bar.classList.add('live');chLive(true)};
   $('#egStop').onclick=()=>{bar.classList.remove('live');chLive(false)};
   $('#egOrb').onclick=()=>{if(CH.live==='speak'){try{speechSynthesis.cancel()}catch(e){}clearTimeout(chT);CH.live='listen';chLabel();toast('Перебили — слушаю');chT=setTimeout(()=>chLive(true),400)}}}

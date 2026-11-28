@@ -491,18 +491,46 @@ export function connectPrototypeSport() {
     });
   };
   SPC.msgs.splice(0, SPC.msgs.length, { r: 'ai', t: 'Спроси о своей программе или о следующей тренировке.' });
-  spChatSend = async text => {
+  const coachView = R.spchat;
+  const bindCoach = bindSpChat;
+  let failedMessage = null;
+  R.spchat = () => coachView() + (failedMessage
+    ? `<div class="egm ai" role="status"><div class="egbub ai">${label(failedMessage.reason)}</div>
+       <button type="button" class="chip" data-coach-retry>Повторить</button></div>` : '');
+  bindSpChat = el => {
+    bindCoach(el);
+    const retry = $('[data-coach-retry]', el);
+    if (retry) retry.onclick = () => spChatSend(failedMessage?.turn.t, true);
+  };
+  spChatSend = async (text, retry = false) => {
     const message = String(text || '').trim();
     if (!message || SPC.busy) return;
-    SPC.msgs.push({ r: 'me', t: message }); SPC.busy = true;
+    const turn = retry ? failedMessage?.turn : { r: 'me', t: message };
+    if (!turn) return;
+    if (!retry) {
+      if (failedMessage) failedMessage.turn.failed = true;
+      SPC.msgs.push(turn);
+    }
+    failedMessage = null;
+    SPC.busy = true;
     if (curId() === 'spchat') spChatPaint();
     try {
-      const result = await api.request('consult', { ...planPacket(), direction: '',
-        messages: SPC.msgs.slice(1).slice(-30).map(row => ({ role: row.r === 'me' ? 'user' : 'assistant', text: row.t })) });
-      if (typeof result.message !== 'string') throw Error('Тренер не вернул ответ');
+      const { context, start } = planPacket();
+      const next = api.workouts().filter(row => row.date >= start && !row.finished)
+        .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+      context.upcomingWorkouts = next.map(row => ({ title: row.title, date: row.date,
+        exercises: row.exercises.slice(0, 32).map(({ name, sets }) => ({ name, sets })) }));
+      const messages = SPC.msgs.slice(1).filter(row => !row.failed).slice(-12)
+        .map(row => ({ role: row.r === 'me' ? 'user' : 'assistant', text: row.t }));
+      const result = await api.request('consult', { mode: 'coach', direction: 'profile', context, messages });
+      if (typeof result?.message !== 'string' || !result.message.trim()) throw Error('Тренер не вернул ответ');
       SPC.msgs.push({ r: 'ai', t: result.message });
-    } catch (error) { toast(error.message); }
-    finally { SPC.busy = false; if (curId() === 'spchat') spChatPaint(); }
+    } catch (error) {
+      failedMessage = { turn, reason: error?.message || 'Не удалось получить ответ тренера' };
+    } finally {
+      SPC.busy = false;
+      if (curId() === 'spchat') spChatPaint();
+    }
   };
   let voiceState = 'idle';
   const voice = createPracticeVoice((kind, state, message) => {

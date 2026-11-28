@@ -427,7 +427,8 @@ export function connectGlowSport(env) {
   window.addEventListener('pagehide', suspend);
   function resume() {
     if (curId() === 'sprun' && screen) bindRun(screen);
-    if (curId() === 'spchat') planner.bind($('.screen[data-s="spchat"]'));
+    const planForm = $('.screen.on[data-s="spchat"] [data-sport-plan]');
+    if (planForm) planner.bind(planForm.closest('.screen'));
   }
   window.addEventListener('flow:resume', resume);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); });
