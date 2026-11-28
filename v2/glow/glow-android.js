@@ -33,8 +33,10 @@
     }
     .phone .grain { inset: 0; }
     .phone .blob { will-change: auto; }
-    .phone .glow-route-entry.in { animation-name: none; }
-    .phone :is(.screen.mb, .daylamp.mv, .dock .glow.mv, #pracBody):not(.glow-slide-blur) {
+    .phone .screen .in { animation-name: none; }
+    .phone .screen:not(.on) { visibility: hidden; }
+    .phone .glass::after { mix-blend-mode: normal; }
+    .phone :is(.screen.mb, .daylamp.mv, .dock .glow.mv, #pracBody) {
       filter: none !important;
     }
   `;

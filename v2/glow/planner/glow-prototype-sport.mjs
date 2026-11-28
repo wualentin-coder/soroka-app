@@ -329,6 +329,32 @@ export function connectPrototypeSport() {
     button.onclick = () => media?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   };
   spToday = renderToday; spProg = renderProgram; spHist = renderHistory;
+  // Data can arrive after the week is already visible. Reuse stable cards,
+  // including their focus and pressed state, when a sibling changes.
+  const cardSource = new WeakMap();
+  spPaint = (dir = 0) => {
+    const el = $('.screen[data-s="practice"]'), body = $('#spBody', el);
+    if (!body) return;
+    const top = el.scrollTop, next = template(spBody());
+    const previous = new Map();
+    for (const node of body.children) {
+      const key = cardSource.get(node);
+      if (!previous.has(key)) previous.set(key, []);
+      previous.get(key).push(node);
+    }
+    let cursor = body.firstElementChild;
+    for (const candidate of [...next.content.children]) {
+      const key = candidate.outerHTML;
+      const kept = previous.get(key)?.shift();
+      const card = kept || candidate;
+      if (!kept) cardSource.set(card, key);
+      if (card !== cursor) body.insertBefore(card, cursor);
+      cursor = card.nextElementSibling;
+    }
+    while (cursor) { const nextCard = cursor.nextElementSibling; cursor.remove(); cursor = nextCard; }
+    bindSpBody(el);
+    if (!dir) el.scrollTop = top;
+  };
   bindSport = el => {
     original.sport(el);
     $('[data-sptab="today"]', el)?.addEventListener('click', event => {
@@ -341,6 +367,7 @@ export function connectPrototypeSport() {
   };
   bindSpBody = el => {
     const body = $('#spBody', el);
+    for (const card of body.children) if (!cardSource.has(card)) cardSource.set(card, card.outerHTML);
     if (!api.view() && !api.problem()) void sport.open();
     else if (SPD.tab === 'today') refreshSchedule();
     body.onclick = event => {
@@ -348,15 +375,16 @@ export function connectPrototypeSport() {
       if (!button || button.disabled) return;
       const data = button.dataset;
       if (data.spday != null || data.spweek != null) {
-        selectedDate = weekDays[Number(data.spday ?? data.spweek)];
-        selectedWorkoutKey = null; SPD.tab = 'today';
+        const date = weekDays[Number(data.spday ?? data.spweek)];
+        if (SPD.tab === 'today' && selectedDate === date && !selectedWorkoutKey) return;
+        selectedDate = date; selectedWorkoutKey = null;
         sfx('tick'); buzz(6); blurPulse(8, 360);
-        if (data.spweek != null) paint('practice'); else spPaint();
+        if (SPD.tab === 'today') spPaint(); else $('[data-sptab="today"]', el).click();
       } else if (data.sportWorkout != null) {
         const row = api.workouts().find(workout => workout.key === data.sportWorkout);
         if (!row) return;
-        selectedDate = row.date; selectedWorkoutKey = row.key; SPD.tab = 'today';
-        paint('practice');
+        selectedDate = row.date; selectedWorkoutKey = row.key;
+        if (SPD.tab === 'today') spPaint(); else $('[data-sptab="today"]', el).click();
       } else if (data.spready || data.sppain || data.spzone) {
         const state = readiness.get(selectedDate) || {};
         if (data.spready) state.ready = SPD.ready = Number(data.spready);

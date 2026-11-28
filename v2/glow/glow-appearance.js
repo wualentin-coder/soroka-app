@@ -29,6 +29,8 @@
       content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit;
       pointer-events: none; background-image: var(--glow-grain-tile);
     }
+    html[data-glow-release] .screen .in { animation-name: none; }
+    html[data-glow-release] #days.glow-cal-moving { overflow: clip; }
     html[data-glow-release] #cal { --pa: 0; }
     html[data-glow-release] #cal :is(.day.pop b, .daylamp.mv) { animation: none; filter: none; }
     ${release ? '.phone .star svg, .phone .star .rays { animation: none; }' : ''}
@@ -42,7 +44,7 @@
     html[data-glow-release] .screen .sbox::before { inset: -15px; }
     html[data-glow-release] .days.month { --h: 44px; }
     @media (min-width: 320px) and (max-width: 375px) {
-      html[data-glow-release] .spweek { margin-inline: -12px; padding-inline: 2px; }
+      html[data-glow-release] .spweek { margin-inline: 0; padding-inline: 2px; grid-template-columns: repeat(7, minmax(0, 1fr)); }
       html[data-glow-release] .cal { padding-inline: 2px; }
       html[data-glow-release] #days { margin-inline: 0; padding-inline: 0; }
       html[data-glow-release] :is(.cal .days, .cal .wk, .spweek) { column-gap: 0; }

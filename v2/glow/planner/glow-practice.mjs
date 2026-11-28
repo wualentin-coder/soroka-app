@@ -115,6 +115,7 @@ export function connectGlowPractice({ prototypeSport = false } = {}) {
       $('.st', card)?.classList.toggle('ok', model.done === true);
     }
   }
+  const renderedBodies = new WeakMap();
   function redraw(kind) {
     if (curId() !== 'practice') return;
     const screen = home();
@@ -124,6 +125,8 @@ export function connectGlowPractice({ prototypeSport = false } = {}) {
     if (!body || body.dataset.practiceBody !== kind) return;
     const y = screen.scrollTop;
     const html = views[kind].render();
+    if (renderedBodies.get(body) === html) return;
+    renderedBodies.set(body, html);
     body.innerHTML = html;
     views[kind].bind(body);
     screen.scrollTop = y;
@@ -192,6 +195,7 @@ export function connectGlowPractice({ prototypeSport = false } = {}) {
       });
       const show = () => {
         if (!selected(kind) || !body.isConnected) return;
+        renderedBodies.delete(body);
         body.dataset.practiceBody = kind;
         redraw(kind);
         void views[kind].open();

@@ -3,10 +3,12 @@
 
   let transition = null;
   let blurFrame = 0;
-  let androidSlide = null;
+  let contentSlide = null;
   const originalSwap = swap;
   const originalBlur = blurPulse;
   const android = document.documentElement.dataset.glowAndroid === 'true';
+  const stableMotion = android || document.documentElement.dataset.glowRelease === 'true';
+  const calm = () => reduce || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const practiceVisual = document.documentElement.dataset.glowPractice === 'prototype';
   const practiceRoute = id => practiceVisual && (id === 'practice' || SUBS[id] === 'practice');
   let prototypeTransition = false;
@@ -42,7 +44,7 @@
   // The calendar and screen transitions share the same horizontal SVG blur.
   blurPulse = (peak, duration) => {
     cancelAnimationFrame(blurFrame);
-    if (android || reduce || !mbK) {
+    if (stableMotion || reduce || !mbK) {
       mbB.setAttribute('stdDeviation', '0 0');
       return;
     }
@@ -74,49 +76,24 @@
     phone.classList.remove('glow-transitioning');
   }
 
-  // Android filters only the moving surface, for the fast part of its slide.
-  function slideAndroid(surface, direction) {
-    androidSlide?.cancel();
-    if (reduce || !direction) return null;
-
-    const duration = 380;
-    const peak = Math.min(12, 9 * mbK);
+  // Keep the content fully drawn. A document-sized animated SVG filter forces
+  // the WebView to raster the active scroll surface again on every frame.
+  function slideContent(surface, direction) {
+    contentSlide?.cancel();
+    if (calm() || !direction) return null;
     const animation = surface.animate(
-      [{ transform: `translateX(${48 * direction}px)` }, { transform: 'none' }],
-      { duration, easing: 'cubic-bezier(.19,1,.22,1)' });
-    let frame = 0;
-
-    function clearBlur() {
-      cancelAnimationFrame(frame);
-      surface.classList.remove('glow-slide-blur');
-      mbB.setAttribute('stdDeviation', '0 0');
-    }
-    function finishSlide() {
-      if (androidSlide !== run) return;
-      androidSlide = null;
-      if (peak > 0) clearBlur();
-    }
-    const run = { cancel() { finishSlide(); animation.cancel(); } };
-    androidSlide = run;
-    animation.finished.then(finishSlide, finishSlide);
-
-    if (peak > 0) {
-      surface.classList.add('glow-slide-blur');
-      const blur = () => {
-        const progress = Math.min(1, Number(animation.currentTime) / 300);
-        if (progress >= 1 || reduce || !mbK) { clearBlur(); return; }
-        mbB.setAttribute('stdDeviation', `${(peak * (1 - progress) ** 2).toFixed(2)} 0`);
-        frame = requestAnimationFrame(blur);
-      };
-      blur();
-    }
+      [{ transform: `translateX(${14 * direction}px)` }, { transform: 'none' }],
+      { duration: 230, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    contentSlide = animation;
+    const clear = () => { if (contentSlide === animation) contentSlide = null; };
+    animation.finished.then(clear, clear);
     return animation;
   }
 
-  if (android) {
-    window.glowSlide = slideAndroid;
+  if (stableMotion) {
+    window.glowSlide = slideContent;
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) androidSlide?.cancel();
+      if (document.hidden) contentSlide?.cancel();
     });
   }
 
@@ -124,15 +101,14 @@
     const from = document.querySelector(`.screen[data-s="${fromId}"]`);
     const target = document.querySelector(`.screen[data-s="${id}"]`);
     focusScreen(id);
-    if (android) {
-      androidSlide?.cancel();
+    if (stableMotion) {
+      contentSlide?.cancel();
       const to = paint(id);
-      for (const item of to.querySelectorAll('.in')) item.classList.add('glow-route-entry');
       to.scrollTop = 0;
-      setHead(id, direction);
+      setHead(id, 0);
       for (const screen of screens()) if (screen !== to) screen.classList.remove('on');
       to.classList.add('on');
-      if (from !== to) slideAndroid(to, direction);
+      if (from !== to) slideContent(to, direction);
       return;
     }
     if (practiceRoute(fromId) || practiceRoute(id)) {

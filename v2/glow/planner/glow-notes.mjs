@@ -86,7 +86,14 @@ notesList = () => {
 
 bindNotes = screen => {
   const grid = $('#ngrid', screen);
-  const refresh = () => { grid.innerHTML = notesGrid(); stagger(grid); };
+  let shown = notesGrid();
+  const refresh = () => {
+    const next = notesGrid();
+    if (next === shown) return;
+    grid.innerHTML = next;
+    shown = next;
+    stagger(grid);
+  };
   $('#nq', screen).oninput = event => { S.nq = event.target.value; refresh(); };
   grid.onclick = event => {
     const button = event.target.closest('[data-note]');

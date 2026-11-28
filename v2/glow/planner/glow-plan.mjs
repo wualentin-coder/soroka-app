@@ -153,6 +153,7 @@ function adopt(snapshot) {
   adoptSaved(state, dateDistance, validTime, clock);
   adoptFinance(state);
   if (!booting) root.dataset.glowPlan = 'ready';
+  if (previous && !newDay && showingCachedPlan === wasCached && JSON.stringify(previous) === JSON.stringify(state)) return;
   if (previous && !newDay && curId() === 'plan' && showingCachedPlan === wasCached) updateVisibleAgenda(previous, selectedDate);
   else if (!practiceVisual && !previous && curId() === 'practice') {
     paint('practice');

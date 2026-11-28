@@ -3210,7 +3210,7 @@ input[type=range]{width:100%;accent-color:var(--a3)}
 .star .ssh{mix-blend-mode:screen}
 .phone.calm .star svg,.phone.calm .star .rays{animation:none}
 </style>
-<script src="./glow/glow-android.js?v=9b588be3e1"></script>
+<script src="./glow/glow-android.js?v=938c546d2d"></script>
 <script>
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js")
   .then(() => navigator.serviceWorker.ready)
@@ -3219,7 +3219,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js")
 </script>
 </head>
 <body>
-<script src="./glow/glow-plan-boot.js?v=10e19d88e8"></script>
+<script src="./glow/glow-plan-boot.js?v=bc771c463b"></script>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <filter id="mbx" x="-20%" y="-5%" width="140%" height="110%"><feGaussianBlur id="mbxB" stdDeviation="0 0"/></filter>
@@ -6250,6 +6250,7 @@ function spPaint(dir=0){const el=$('.screen[data-s="practice"]'),b=el&&$('#spBod
   const y=el.scrollTop;b.innerHTML=spBody();bindSpBody(el);if(!dir)el.scrollTop=y;stagger(b)}
 function bindSport(el){
   bindCaps(el,'data-sptab',k=>{const o=SPTAB.map(x=>x[0]),dir=o.indexOf(k)>o.indexOf(SPD.tab)?1:-1;SPD.tab=k;const b=$('#spBody',el);blurPulse(12,480);
+    if(window.glowSlide){spPaint(dir);window.glowSlide(b,dir);return}
     b.animate([{opacity:1,transform:'none'},{opacity:0,transform:`translateX(${-40*dir}px)`}],{duration:170,easing:'cubic-bezier(.4,0,1,1)'}).onfinish=()=>{spPaint(dir);
       b.animate([{opacity:0,transform:`translateX(${60*dir}px)`},{opacity:1,transform:'none'}],{duration:520,easing:'cubic-bezier(.19,1,.22,1)'})}});
   $$('[data-spgo]',$('.spcaps',el)).forEach(b=>b.onclick=()=>go(b.dataset.spgo));
@@ -7151,7 +7152,36 @@ function swapDays(el,kind,dir){
   const box=$('#days',el),h0=box.offsetHeight,t=$('#calT',el);
   for(const animation of [...box.getAnimations(),...t.getAnimations()])animation.cancel();
   box.style.removeProperty('filter');
-  if(document.documentElement.hasAttribute('data-glow-release')||reduce||matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(document.documentElement.hasAttribute('data-glow-release')){
+    const still=reduce||matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const outgoing=box.querySelector('.days'), gridTop=outgoing?.offsetTop || 0;
+    box.classList.remove('glow-cal-moving');
+    t.textContent=calTitle();box.innerHTML=daysHTML();bindDays(el);
+    if(still)return;
+    const h1=box.offsetHeight,grid=box.querySelector('.days');
+    if(h0!==h1){
+      // Retain the lower month rows in the shrinking area until the week settles.
+      let tail;
+      if(h0>h1&&outgoing?.classList.contains('month')){
+        tail=document.createElement('div');tail.inert=true;tail.setAttribute('aria-hidden','true');
+        tail.style.cssText='position:absolute;inset-inline:0;overflow:hidden;pointer-events:none';
+        const pad=getComputedStyle(box);
+        tail.style.paddingInline=pad.paddingLeft;tail.style.top=h1+'px';
+        outgoing.style.marginTop=(gridTop-h1)+'px';
+        tail.append(outgoing);box.append(tail);
+      }
+      box.classList.add('glow-cal-moving');
+      const motion=box.animate([{height:h0+'px'},{height:h1+'px'}],
+        {duration:300,easing:'cubic-bezier(.25,.75,.25,1)'});
+      box._glowMotion=motion;
+      const finish=()=>{tail?.remove();if(box._glowMotion===motion)box.classList.remove('glow-cal-moving')};
+      motion.finished.then(finish,finish);
+    }
+    if(kind==='slide')grid.animate([{transform:`translateX(${12*dir}px)`},{transform:'none'}],
+      {duration:210,easing:'cubic-bezier(.2,.8,.2,1)'});
+    return;
+  }
+  if(reduce||matchMedia('(prefers-reduced-motion: reduce)').matches){
     clearTimeout(box._unclip);box.classList.remove('clip');
     t.textContent=calTitle();box.innerHTML=daysHTML();bindDays(el);return;
   }
@@ -7812,7 +7842,7 @@ $('#gr').oninput=e=>{phone.style.setProperty('--grain',e.target.value/100);$('#g
 /* старт */
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
-<script src="./glow/glow-navigation.js?v=7c431cd4ce"></script>
-<script src="./glow/glow-appearance.js?v=e65dbfdfd6"></script>
+<script src="./glow/glow-navigation.js?v=f14d22a777"></script>
+<script src="./glow/glow-appearance.js?v=b032232f3b"></script>
 </body>
 </html>
