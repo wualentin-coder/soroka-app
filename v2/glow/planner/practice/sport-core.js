@@ -1174,6 +1174,7 @@ var SportCore = (() => {
     { id: "plates", label: "Диски", weighed: true, hint: "Максимум на один диск" },
     { id: "band", label: "Резинка" },
     { id: "pullup_bar", label: "Турник" },
+    { id: "parallel_bars", label: "Брусья" },
     { id: "pushup_bars", label: "Упоры для отжиманий", hint: "Глубже отжимания, легче запястьям" },
     { id: "bench", label: "Скамья" },
     { id: "expander", label: "Эспандер", hint: "Кистевой или грудной" },
@@ -1188,6 +1189,7 @@ var SportCore = (() => {
     ["expander", /эспандер/i],
     ["powerball", /повербол/i],
     ["pullup_bar", /турник|подтягивани|вис на перекладине/i],
+    ["parallel_bars", /брусь[яе]|parallel bars|dip bars/i],
     ["pushup_bars", /на упорах|упор(ы|ах) для отжиман/i],
     ["bench", /скамь/i]
   ];
@@ -1474,6 +1476,7 @@ var SportCore = (() => {
     { id: "dumbbells", label: "Гантели" },
     { id: "bench", label: "Скамья" },
     { id: "pullup_bar", label: "Турник" },
+    { id: "parallel_bars", label: "Брусья" },
     { id: "band", label: "Резинка" },
     { id: "barbell", label: "Штанга" },
     { id: "kettlebell", label: "Гиря" }
@@ -1526,7 +1529,7 @@ var SportCore = (() => {
     return result2;
   }
   var SPORT2_LIMIT_PATTERNS = {
-    shoulder: [/жим[^,.;]{0,24}(сидя|над головой|стоя)/i, /арнольд/i, /тяга к лицу/i, /face pull/i, /shoulder_press/i, /overhead_press/i],
+    shoulder: [/жим[^,.;]{0,24}(сидя|над головой|стоя)/i, /арнольд/i, /тяга к лицу/i, /face pull/i, /shoulder_press/i, /overhead_press/i, /отжимания на брусьях/i, /parallel_bar_dip/i],
     back: [/станов(ая|ую|ой)/i, /наклон[^,.;]{0,24}(штанг|гантел)/i, /good morning/i, /румынск[^,.;]{0,12}тяга/i, /deadlift/i, /good_morning/i],
     knee: [
       /выпад/i,
@@ -4395,6 +4398,33 @@ ${JSON.stringify(context, null, 2)}
 
   // sport/core/src/techniqueData.ts
   var TECHNIQUE = {
+    "bw_parallel_bar_dip": {
+      "cues": [
+        "В упоре плечи опущены, локти мягкие",
+        "Опустись плавно до комфортной глубины",
+        "Выдох на подъёме, без рывка"
+      ],
+      "mistake": "Не проваливай плечи и не гонись за глубиной",
+      "progress": "Дойди до верха диапазона с запасом 2–3 повтора"
+    },
+    "bw_parallel_bar_knee_raise": {
+      "cues": [
+        "Упрись руками, опусти плечи",
+        "На выдохе подними колени и подкрути таз",
+        "Опускай ноги плавно, без раскачки"
+      ],
+      "mistake": "Не раскачивайся и не поднимай плечи к ушам",
+      "progress": "Добавляй повторы без раскачивания корпуса"
+    },
+    "bw_parallel_bar_support_hold": {
+      "cues": [
+        "Выйди в упор с устойчивой опоры",
+        "Держи плечи опущенными, локти прямыми",
+        "Сохраняй корпус ровным и дыши"
+      ],
+      "mistake": "Не поднимай плечи к ушам и не задерживай дыхание",
+      "progress": "Начни с коротких удержаний, затем добавляй время"
+    },
     "bb_back_squat": {
       "cues": [
         "Гриф на трапециях, стопы на ширине плеч",

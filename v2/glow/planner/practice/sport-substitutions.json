@@ -5,7 +5,9 @@
   "home_equipment": [
     "bodyweight",
     "dumbbells",
-    "bench"
+    "bench",
+    "parallel_bars",
+    "pullup_bar"
   ],
   "policy": {
     "max_alternatives": 3,
@@ -16,14 +18,86 @@
     "cycles": "канонические рёбра (canonical=true) образуют DAG; обратные ссылки не участвуют в цепочках"
   },
   "summary": {
-    "exercises": 87,
-    "covered": 87,
-    "alternatives": 240,
-    "canonical": 200,
+    "exercises": 90,
+    "covered": 90,
+    "alternatives": 242,
+    "canonical": 202,
     "reverse": 40,
     "canonical_cycle_free": true
   },
   "exercises": [
+    {
+      "id": "bw_parallel_bar_dip",
+      "name": "Отжимания на брусьях",
+      "group": "Грудь",
+      "equipment": [
+        "parallel_bars"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "chest_lower",
+        "triceps"
+      ],
+      "secondary": [
+        "delts_front"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "bw_parallel_bar_knee_raise",
+      "name": "Подъём коленей в упоре на брусьях",
+      "group": "Корпус",
+      "equipment": [
+        "parallel_bars"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "abs_lower"
+      ],
+      "secondary": [
+        "hip_flexors",
+        "triceps"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_hanging_leg_raise",
+          "score": 96,
+          "kind": "equipment",
+          "canonical": true,
+          "equipment": [
+            "pullup_bar"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "abs_lower",
+            "hip_flexors"
+          ],
+          "same_primary": [
+            "abs_lower"
+          ],
+          "why": "Тренировка пресса в висе, если вместо брусьев доступен турник."
+        }
+      ]
+    },
+    {
+      "id": "bw_parallel_bar_support_hold",
+      "name": "Удержание в упоре на брусьях",
+      "group": "Руки",
+      "equipment": [
+        "parallel_bars"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "triceps"
+      ],
+      "secondary": [
+        "delts_front",
+        "abs"
+      ],
+      "alternatives": []
+    },
     {
       "id": "bb_back_squat",
       "name": "Присед со штангой",
@@ -1877,6 +1951,24 @@
         "abs"
       ],
       "alternatives": [
+        {
+          "id": "bw_parallel_bar_dip",
+          "score": 95,
+          "kind": "equipment",
+          "canonical": true,
+          "equipment": [
+            "parallel_bars"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "delts_front",
+            "triceps"
+          ],
+          "same_primary": [],
+          "why": "Вертикальный жим на брусьях с нагрузкой на грудь и трицепс."
+        },
         {
           "id": "bw_wall_pushup",
           "score": 74,

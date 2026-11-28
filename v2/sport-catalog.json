@@ -2,6 +2,231 @@
   "catalog_version": 1,
   "exercises": [
     {
+      "id": "bw_parallel_bar_dip",
+      "status": "active",
+      "names": {
+        "en": "Parallel bar dip",
+        "ru": "Отжимания на брусьях"
+      },
+      "aliases": [
+        {
+          "lang": "en",
+          "value": "Bar dips"
+        },
+        {
+          "lang": "ru",
+          "value": "Брусья отжимания"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "В упоре плечи опущены, локти мягкие",
+            "Опустись плавно до комфортной глубины",
+            "Выдох на подъёме, без рывка"
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Не проваливай плечи и не гонись за глубиной"
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "chest_lower",
+          "triceps"
+        ],
+        "secondary": [
+          "delts_front"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "parallel_bars"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [
+        {
+          "id": "bw_pushup",
+          "kind": "same",
+          "verified": false
+        }
+      ],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_parallel_bar_knee_raise",
+      "status": "active",
+      "names": {
+        "en": "Parallel bar knee raise",
+        "ru": "Подъём коленей в упоре на брусьях"
+      },
+      "aliases": [
+        {
+          "lang": "en",
+          "value": "Supported knee raise on parallel bars"
+        },
+        {
+          "lang": "ru",
+          "value": "Подъём коленей на брусьях"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Упрись руками, опусти плечи",
+            "На выдохе подними колени и подкрути таз",
+            "Опускай ноги плавно, без раскачки"
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Не раскачивайся и не поднимай плечи к ушам"
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "abs_lower"
+        ],
+        "secondary": [
+          "hip_flexors",
+          "triceps"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "parallel_bars"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [
+        {
+          "id": "bw_hanging_leg_raise",
+          "kind": "same",
+          "verified": false
+        }
+      ],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_parallel_bar_support_hold",
+      "status": "active",
+      "names": {
+        "en": "Parallel bar support hold",
+        "ru": "Удержание в упоре на брусьях"
+      },
+      "aliases": [
+        {
+          "lang": "en",
+          "value": "Top support on parallel bars"
+        },
+        {
+          "lang": "ru",
+          "value": "Статический упор на брусьях"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Выйди в упор с устойчивой опоры",
+            "Держи плечи опущенными, локти прямыми",
+            "Сохраняй корпус ровным и дыши"
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Не поднимай плечи к ушам и не задерживай дыхание"
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "triceps"
+        ],
+        "secondary": [
+          "delts_front",
+          "abs"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "parallel_bars"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "time"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
       "id": "band_lateral_walk",
       "status": "merged",
       "names": {

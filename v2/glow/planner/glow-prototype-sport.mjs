@@ -9,7 +9,7 @@ import './practice/sport-extra-core.js';
 const dateFormat = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const dayFormat = new Intl.DateTimeFormat('ru', { weekday: 'short', timeZone: 'UTC' });
 const dayTime = date => new Date(`${date}T12:00:00Z`);
-const equipmentKeys = { db: 'dumbbells', kb: 'kettlebell', bar: 'barbell', pull: 'pullup', bench: 'bench', mat: 'mat' };
+const equipmentKeys = { db: 'dumbbells', kb: 'kettlebell', bar: 'barbell', pull: 'pullup', dip: 'parallel_bars', bench: 'bench', mat: 'mat' };
 const muscleKeys = { Грудь: ['chest'], Спина: ['lats', 'mid_back', 'lower_back'], Плечи: ['delts_front', 'delts_side', 'delts_rear'],
   Руки: ['biceps', 'triceps', 'forearms'], Пресс: ['abs'], Ягодицы: ['glutes'], Ноги: ['quads', 'hamstrings', 'calves'] };
 const targetUnits = { kg: 'кг', reps: 'повт.', seconds: 'с' };
@@ -47,6 +47,10 @@ export function connectPrototypeSport() {
   const sport = connectGlowSport({ active: () => true, selected, presentation: runner,
     redraw() { if (selected()) spPaint(); } });
   const api = sport.prototype;
+  if (!SPEQ.some(([key]) => key === 'dip')) {
+    SPS.eq.dip = [false, '—'];
+    SPEQ.splice(SPEQ.findIndex(([key]) => key === 'pull') + 1, 0, ['dip', 'Брусья']);
+  }
   const original = { today: spToday, program: spProg, history: spHist, ai: spAiSheet,
     settings: R.spset, preferences: R.spsetp, sport: bindSport, exercise: spExSheet };
   const readiness = new Map();
@@ -324,7 +328,34 @@ export function connectPrototypeSport() {
     video.disabled = !media;
     video.onclick = () => media?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
+  const barsInLibrary = new Map();
+  const bindLibrary = bindSpLib;
+  bindSpLib = el => {
+    bindLibrary(el);
+    if (barsInLibrary.size) return;
+    void exerciseCatalog().then(({ catalog }) => {
+      for (const exercise of catalog.filter(row => row.id.startsWith('bw_parallel_bar_'))) {
+        if (barsInLibrary.has(exercise.name)) continue;
+        barsInLibrary.set(exercise.name, exercise);
+        SPLIB.push([exercise.name, exercise.group, { Грудь: 'chest', Руки: 'arms', Корпус: 'abs' }[exercise.group], 0]);
+      }
+      if (curId() === 'splib' && el.isConnected) {
+        $('#spLq', el)?.dispatchEvent(new Event('input'));
+        setHead('splib', 0);
+      }
+    }).catch(error => { if (curId() === 'splib') toast(error.message); });
+  };
   spExSheet = item => {
+    const source = barsInLibrary.get(item?.n);
+    if (source) {
+      const figure = prototypeExercise({ exercise_id: source.id, name: source.name,
+        muscles: { primary: source.primary.map(m => m.id), secondary: source.secondary.map(m => m.id) } }, 0);
+      openSy(`<div class="syh">${label(source.name)}<small>Брусья</small></div>
+        <div class="glass ezhero spexh"><div class="ezh1">${spFig(figure.z.slice(0, 1), figure.z.slice(1))}
+          <span class="ezt"><b>${label(source.group)}</b></span></div>
+          <ul class="sptech">${source.steps.map(step => `<li>${label(step)}</li>`).join('')}</ul></div>`);
+      return;
+    }
     original.exercise(item);
     const sheet = $('#sySheet');
     disabled(sheet, '[data-spsw]');
@@ -788,7 +819,16 @@ export function connectPrototypeSport() {
     }
     bindSyBits(el, (button, on) => {
       const key = equipmentKeys[button.dataset.speq];
-      if (key) submit('saveEquipment', { equipment: { [key]: { has: on } } });
+      if (key === 'parallel_bars') {
+        const equipped = api.core().readSport2Profile(api.state()?.sport2Profile).equipment;
+        const equipment = on ? [...new Set([...equipped, key])] : equipped.filter(item => item !== key);
+        report(async () => {
+          try {
+            await patchSettings([{ path: ['equipment', key], value: { has: on } },
+              { path: ['sport2Profile', 'equipment'], value: equipment }]);
+          } finally { if (curId() === 'spsetp') paint('spsetp'); }
+        });
+      } else if (key) submit('saveEquipment', { equipment: { [key]: { has: on } } });
     }, (field, value) => {
       if (field === 'spplace') submit('saveEquipment', { trainingPlace: { where: value, gymDays: api.state()?.trainingPlace?.gymDays || [] } });
       if (field === 'spsex') submit('saveFields', { sex: value === 'f' ? 'Женский' : 'Мужской' });
