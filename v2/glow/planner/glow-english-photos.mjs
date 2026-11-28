@@ -20,22 +20,32 @@ export function connectEnglishPhotos({ current, command, changed, canSpeak }) {
     .en-photo-trigger svg { width:18px; height:18px; }
     [data-practice-action="photo-practice"] { margin-top:10px; width:100%; min-height:44px; }
     [data-practice-action="photo-practice"][hidden] { display:none; }
+    .phone #sySheet:has(.en-photo-editor) {
+      background-color: color-mix(in srgb, var(--ink) 94%, var(--text));
+    }
+    #syscrim:has(+ #sySheet .en-photo-editor) { background:rgb(0 0 0 / .64); }
     .en-photo-editor, .en-photo-review { display:grid; gap:10px; }
     .en-photo-editor [hidden], .en-photo-review [hidden] { display:none !important; }
-    .en-photo-editor .syh {display:flex; justify-content:space-between; gap:12px; align-items:center;}
-    .en-photo-editor .syh .btn { flex:none; min-height:44px; }
-    .en-photo-editor .en-photo-choices, .en-photo-review .en-photo-choices {display:flex; gap:8px; flex-wrap:wrap;}
-    .en-photo-choices .btn {min-height:44px;}
+    .en-photo-editor .en-photo-head {display:flex; justify-content:space-between; gap:10px; align-items:flex-start;}
+    .en-photo-head h2 {margin:0; font-size:22px; overflow-wrap:anywhere;}
+    .en-photo-head .en-photo-sense {display:block; margin-top:2px; color:var(--muted);}
+    .en-photo-editor .en-photo-close {display:grid; flex:none; place-items:center; width:44px; height:44px; border-radius:16px;}
+    .en-photo-close svg {width:18px; height:18px;}
+    .en-photo-editor .en-photo-choices {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;}
+    .en-photo-choices .btn {height:44px; padding-inline:6px; font-size:13px; border-radius:16px;}
+    .en-photo-choices [data-photo-action="save"],
+    .en-photo-choices [data-photo-action="remove"] {grid-column:1/-1;}
     .en-photo-editor .btn, .en-photo-review .btn { min-height:44px; }
     .en-photo-editor .en-photo-senses {display:flex; flex-wrap:wrap; gap:6px;}
     .en-photo-senses .chip {font-size:13px; min-height:44px; height:auto; white-space:normal; text-align:left;}
     .en-photo-senses .chip[aria-pressed="true"] {color:var(--a4); box-shadow:inset 0 0 0 1px var(--a3);}
-    .en-photo-editor .en-photo-sense {color:var(--muted);}
     .en-photo-review input { font-size:16px; width:100%; color:var(--text); }
     .en-association-image { display:block; width:100%; height:clamp(120px, 34dvh, 360px);
       border-radius:20px; object-fit:contain; background:color-mix(in srgb,var(--ink) 25%,transparent); }
     .en-photo-frame { padding:8px; margin:0; border-radius:28px; }
-    .en-photo-editor .en-association-image { height:clamp(100px, 29dvh, 260px); }
+    .en-photo-editor .en-photo-frame {padding:6px; border-radius:22px;}
+    .en-photo-editor .en-photo-frame:has(img[hidden]) {display:none;}
+    .en-photo-editor .en-association-image { height:clamp(90px, 34dvh, 290px); border-radius:16px; }
     .en-photo-review .en-photo-field {display:grid; gap:7px; padding:10px 14px; border-radius:16px;}
     .en-photo-field input { padding:5px 4px; min-height:32px; border:0; background:none; border-radius:8px; }
     .en-photo-field input:focus-visible { outline:1px solid var(--a4); }
@@ -110,6 +120,7 @@ export function connectEnglishPhotos({ current, command, changed, canSpeak }) {
   }
   function forgetEditor(draft) {
     if (draft.preview) URL.revokeObjectURL(draft.preview);
+    if (draft.sheet.getAttribute('aria-labelledby') === 'enPhotoTitle') draft.sheet.removeAttribute('aria-labelledby');
     if (editor === draft) editor = null;
   }
   function syncEditor() {
@@ -133,11 +144,12 @@ export function connectEnglishPhotos({ current, command, changed, canSpeak }) {
     const translations = senses(word);
     if (!Number.isSafeInteger(Number(word.id)) || !translations.length) throw Error('Для слова нужен перевод');
     closeEditor();
-    openSy(`<div class="en-photo-editor"><div class="syh"><span lang="en">${label(word.en)}</span>${button('Закрыть','close')}</div>
-      ${translations.length === 1 ? `<span class="en-photo-sense">${label(translations[0])}</span>` :
-        `<div class="en-photo-senses" role="group" aria-label="Значение">${translations.map((sense, index) =>
-          `<button type="button" class="chip" data-sense="${index}">${label(sense)}</button>`).join('')}</div>`}
-      <img class="en-association-image" alt="Фото для этого значения" hidden>
+    openSy(`<div class="en-photo-editor"><header class="en-photo-head"><div><h2 lang="en" id="enPhotoTitle">${label(word.en)}</h2>
+      ${translations.length === 1 ? `<span class="en-photo-sense">${label(translations[0])}</span>` : ''}</div>
+      <button type="button" class="glass en-photo-close" data-photo-action="close" aria-label="Закрыть">${eic().x}</button></header>
+      ${translations.length > 1 ? `<div class="en-photo-senses" role="group" aria-label="Значение">${translations.map((sense, index) =>
+          `<button type="button" class="chip" data-sense="${index}">${label(sense)}</button>`).join('')}</div>` : ''}
+      <figure class="glass en-photo-frame"><img class="en-association-image" alt="Фото для этого значения" hidden></figure>
       <div class="en-photo-choices">${button('Снять фото','camera')}${button('Из галереи','gallery')}${button('Убрать фото','remove')}${button('Сохранить','save','main')}</div>
       <input type="file" data-photo-picker="camera" accept="image/*" capture="environment" hidden>
       <input type="file" data-photo-picker="gallery" accept="image/*" hidden>
@@ -147,6 +159,7 @@ export function connectEnglishPhotos({ current, command, changed, canSpeak }) {
         sense: translations.includes(lastSense) ? lastSense : translations[0],
         form: $('.en-photo-editor',sheet), sheet, busy: false, message: '' };
       editor = draft;
+      sheet.setAttribute('aria-labelledby', 'enPhotoTitle');
       syOnClose = () => forgetEditor(draft);
       for (const picker of $$('input[type="file"]', draft.form)) picker.onchange = async () => {
         const file = picker.files?.[0];

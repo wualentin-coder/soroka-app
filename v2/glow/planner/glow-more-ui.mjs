@@ -55,8 +55,11 @@ export async function copyMore(value) {
 }
 
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && $('#sySheet')?.classList.contains('on')) closeSy();
-});
+  if (event.key !== 'Escape' || event.defaultPrevented || !$('#sySheet')?.classList.contains('on')) return;
+  event.preventDefault();
+  event.stopPropagation();
+  closeSy();
+}, { capture: true });
 
 const style = document.createElement('style');
 style.textContent = `
