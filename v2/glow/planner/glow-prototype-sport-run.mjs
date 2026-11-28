@@ -81,11 +81,27 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
       sheet => { sheet.querySelector('[data-run-return]').onclick = closeSy; });
     syOnClose = closeExerciseSheet;
   }
-  function editResult(button) {
-    const index = Number(button.dataset.runSet);
-    const entry = restEntry, row = entry?.rows.find(item => item.set_index === index);
+  function showResults(event) {
+    const entry = restEntry;
+    if (!entry) return;
+    sheetTrigger = event.currentTarget;
+    const timed = entry.exercise.mode === 'timed';
+    const buttons = entry.rows.map(row => {
+      const amount = timed ? row.actual_seconds : row.actual_reps;
+      const actual = [amount == null ? '' : spFmt(amount) + (timed ? ' с' : ' повт.'), row.actual_kg == null ? '' : spFmt(row.actual_kg) + ' кг'].filter(Boolean).join(' · ');
+      const skipped = row.status === 'skipped';
+      return '<button type="button" data-run-set="' + row.set_index + '"' + (skipped ? ' disabled' : '') + '><b>Подход ' + row.set_index + '</b><span>'
+        + (skipped ? 'Пропущен' : row.status === 'confirmed' ? label(actual) : 'Внести результат') + '</span></button>';
+    });
+    openSy('<div class="syh">Результаты подходов<small>' + label(entry.exercise.name) + '</small></div>'
+      + '<div class="run-result-list">' + buttons.join('') + '</div>', sheet => {
+        sheet.querySelectorAll('[data-run-set]').forEach(button => { button.onclick = () => editResult(entry, Number(button.dataset.runSet)); });
+      });
+    syOnClose = closeExerciseSheet;
+  }
+  function editResult(entry, index) {
+    const row = entry.rows.find(item => item.set_index === index);
     if (!row || !row.work_ended_at || row.status === 'skipped') return;
-    sheetTrigger = button;
     const { exercise, sessionId, drafts } = entry, timed = exercise.mode === 'timed';
     const draft = drafts[JSON.stringify([row.plan_exercise_id, index])] || {};
     const amount = timed ? draft.seconds ?? row.actual_seconds ?? (row === entry.prior ? entry.measuredSeconds : null) ?? row.planned?.seconds
@@ -211,17 +227,13 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
       host.insertAdjacentHTML('beforeend', '<button type="button" class="glass run-preview" data-run-preview>' + thumbnail + '<span><small>Далее</small><b>'
         + label(following.name) + '</b></span>' + ic.chev + '</button>');
     }
-    const card = root.querySelector('.splog');
-    if (card && !groupEnd) card.remove();
-    if (card && groupEnd) {
-      card.innerHTML = '<div class="splh"><b>Подходы упражнения</b></div><div class="run-result-list">'
-        + restEntry.rows.map(row => {
-          const recorded = row.status === 'confirmed', skipped = row.status === 'skipped';
-          const amount = timed ? row.actual_seconds : row.actual_reps;
-          const actual = [amount == null ? '' : spFmt(amount) + (timed ? ' с' : ' повт.'), row.actual_kg == null ? '' : spFmt(row.actual_kg) + ' кг'].filter(Boolean).join(' · ');
-          return '<button type="button" data-run-set="' + row.set_index + '"' + (skipped ? ' disabled' : '') + '><b>Подход ' + row.set_index + '</b><span>'
-            + (skipped ? 'Пропущен' : recorded ? label(actual) : 'Внести результат') + '</span></button>';
-        }).join('') + '</div>';
+    root.querySelector('.splog')?.remove();
+    if (groupEnd) {
+      const header = root.querySelector('.sprh') || root.querySelector('.splh2');
+      const pencil = '<button type="button" class="ib run-edit-results" data-run-edit-results aria-label="Изменить результаты подходов" aria-haspopup="dialog">'
+        + eic().pen + '</button>';
+      if (header?.classList.contains('splh2')) header.lastElementChild.insertAdjacentHTML('beforebegin', pencil);
+      else header?.insertAdjacentHTML('beforeend', pencil);
     }
     const steps = root.querySelector('.spit');
     if (steps) {
@@ -259,9 +271,7 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
       for (const button of root.querySelectorAll('[data-sprt="15"],[data-sprt="-15"]')) {
         button.dataset.sr = 'adjust'; button.dataset.value = button.dataset.sprt;
       }
-      for (const button of root.querySelectorAll('[data-sprir]')) {
-        button.dataset.sr = 'rir'; button.dataset.value = button.dataset.sprir;
-      }
+      root.querySelector('.sprir')?.remove();
     }
     root.querySelector('canvas#spGif')?.parentElement.querySelector('small')?.remove();
     root.querySelector('canvas#spGif')?.remove();
@@ -444,17 +454,12 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
       const fill = model.limit ? Math.max(0, Math.min(1, model.remainingMs / model.limit)).toFixed(3) : '0';
       if (clock.style.getPropertyValue('--lvl') !== fill) clock.style.setProperty('--lvl', fill);
     },
-    paintDraft(dialog, draft, idea, model) {
+    paintDraft(dialog, _draft, idea, model) {
       const exercise = model.current.exercise;
       const caption = dialog.querySelector('.sprh .ezt em');
       if (model.phase === 'work' && idea.weight != null && !exercise.bodyweight && caption) {
         const value = dose(exercise) + ' · ' + spFmt(idea.weight) + ' ' + loadUnit(exercise.load?.basis);
         if (caption.textContent !== value) caption.textContent = value;
-      }
-      for (const button of dialog.querySelectorAll('[data-sprir]')) {
-        const active = Number(button.dataset.value) === draft.rir;
-        button.classList.toggle('on', active);
-        if (button.ariaPressed !== String(active)) button.ariaPressed = String(active);
       }
     },
     rendered(dialog) {
@@ -469,7 +474,8 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
       }
       const preview = dialog.querySelector('[data-run-preview]');
       if (preview) preview.onclick = showNext;
-      for (const button of dialog.querySelectorAll('[data-run-set]')) button.onclick = () => editResult(button);
+      const results = dialog.querySelector('[data-run-edit-results]');
+      if (results) results.onclick = showResults;
       const start = dialog.querySelector('#spGo');
       if (start) start.onclick = () => { sfx('ok'); buzz(10); blurPulse(8, 400); };
       for (const button of dialog.querySelectorAll('[data-prototype-camera-off]')) button.onclick = () => {

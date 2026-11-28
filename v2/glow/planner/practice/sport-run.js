@@ -272,8 +272,8 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
     const units = draft.units ?? idea.units;
     const count = idea.basis === "per_dumbbell" ? control("units", units ? `×${units}` : "×—", "sr-count",
       `aria-label="Гантелей: ${units ?? "не указано"}" aria-pressed="${draft.units != null}"`) : "";
-    const rir = current.exercise.mode === "timed" ? "" : `<div class="${glow ? "glass sprir" : "sr-field"}">
-      <span id="sr-rir-label">${glow ? "Запас повторов" : "Запас"}</span><div class="sr-rir${glow ? " ezmini" : ""}" role="group" aria-labelledby="sr-rir-label">
+    const rir = glow || current.exercise.mode === "timed" ? "" : `<div class="sr-field">
+      <span id="sr-rir-label">Запас</span><div class="sr-rir" role="group" aria-labelledby="sr-rir-label">
       ${[0, 1, 2, 3].map(value => control("rir", value === 3 ? "3+" : value, "", `data-value="${value}" aria-pressed="${draft.rir === value}"`)).join("")}</div></div>`;
     const status = `<div class="sr-result-state"><span class="sr-status" data-confirmed="false"><i></i><span class="sr-vh">не подтверждён</span></span>
       ${control("draft-reset", "↺", "sr-reset", 'aria-label="Вернуть как в плане" hidden')}</div>`;
@@ -615,6 +615,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
     }
 
     clearCompact() {
+      this.compactOpenAfterAction = false;
       this.compactId = null;
       this.presentation?.compact?.(null);
     }
@@ -635,7 +636,11 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
       if (this.compactId !== record.id) { this.clearCompact(); return; }
       const signature = phaseSignature(model);
       this.presentation.compact(model, async action => {
-        if (!this.owner.current() || this.compactId !== record.id || this.compactBusy) return;
+        if (!this.owner.current() || this.compactId !== record.id) return;
+        if (this.compactBusy) {
+          if (action === "open") this.compactOpenAfterAction = true;
+          return;
+        }
         if (action === "open" || record.undo || this.clockFailure === signature) return this.open(null, this.trigger);
         this.compactBusy = true;
         try {
@@ -645,7 +650,10 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
           this.fail(reason);
         } finally {
           this.compactBusy = false;
-          this.tick();
+          if (this.compactOpenAfterAction && this.compactId === record.id && this.owner.current()) {
+            this.compactOpenAfterAction = false;
+            await this.open(null, this.trigger);
+          } else this.tick();
         }
       });
     }

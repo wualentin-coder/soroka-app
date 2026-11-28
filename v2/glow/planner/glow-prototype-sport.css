@@ -48,7 +48,9 @@
 .run-preview small, .run-result-list span, .run-result-fields > small { color: var(--muted); font-size: 12px; }
 .run-preview b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .run-preview svg { width: 16px; height: 16px; flex: none; }
-.run-result-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; max-height: max(90px,16dvh); overflow: auto; }
+.prototype-sport-run .run-edit-results { flex: none; align-self: center; width: 44px; height: 44px; margin-inline-start: auto; color: var(--muted); background: transparent; }
+.run-edit-results svg { width: 19px; height: 19px; }
+.run-result-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
 .run-result-list button { min-height: 44px; align-content: center; padding: 3px 8px; border-radius: 11px; color: var(--text); background: color-mix(in srgb,var(--text) 5%,transparent); text-align: left; }
 .run-result-list b { font-size: 13px; }
 .run-result-list button:disabled { opacity: .55; }
@@ -69,7 +71,13 @@
   gap: 3px;
   padding: 4px 7px;
   border-radius: 19px;
-  background-color: var(--plate, #21142e);
+}
+#phone .glass.glow-run-mini {
+  background: linear-gradient(150deg, rgba(255,255,255,.13), transparent 54%, rgba(255,255,255,.045)), var(--plate);
+  background-color: color-mix(in srgb, var(--plate) 69%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.22) !important;
+  backdrop-filter: blur(20px) saturate(1.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.19), inset 0 0 0 1px rgba(255,255,255,.07), 0 9px 22px rgba(0,0,0,.28);
 }
 .glow-run-mini button { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: var(--text); }
 .glow-run-mini [hidden] { display: none; }
