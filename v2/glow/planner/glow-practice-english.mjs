@@ -25,6 +25,7 @@ const situations = [
   { unitKey:'support', title:'Поддержка', label:'Позвонить в поддержку', opener:'Hello, support here. How can I help?' },
   { unitKey:'interview', title:'Собеседование', label:'Собеседование', opener:'Welcome! Tell me a little about yourself.' },
 ];
+const bookLevels = new Set(['A1', 'A2', 'B1', 'B2']);
 let runtime;
 function loadEnglishRuntime() {
   runtime ||= Promise.all([
@@ -168,17 +169,28 @@ export function connectGlowEnglish(env) {
     const today = data().today;
     if (!today) return practiceMessage(model?.error ? 'Не удалось загрузить урок' : 'Загружаем занятие…', !!model?.error);
     const u = today.unit || {}, plan = today.plan || {}, streak = today.streak;
+    const assigned = today.rules?.assigned?.[0], studied = today.rules?.studied?.[0];
+    const ruleAction = assigned && model.capabilities.lesson && model.capabilities.actions?.rules;
+    const theoryAction = u.key && model.capabilities.lesson;
+    const activeStep = plan.newWords > 0 ? 'words' : plan.phraseReviews > 0 ? 'retry' : 'learn';
+    const lessonInfo = [u.number ? 'Урок ' + u.number : '', u.grammar || u.title].filter(Boolean).join(' · ');
     return `<div class="glass ezhero"><div class="ezh1">${ezRing(plan.doneToday ? 1 : 0, null, `<b>${numberOrDash(streak)}</b><small>дней</small>`)}
       <span class="ezt"><small>${label([u.level, Number.isFinite(plan.minutes) ? `≈ ${plan.minutes} мин` : ''].filter(Boolean).join(' · '))}</small>
       <b>${label(u.topic?.title || (plan.doneToday ? 'Занятие пройдено' : 'Занятие на сегодня'))}</b>
-      <em>${label(u.title || (u.number ? 'Урок ' + u.number : ''))}</em></span></div>
+      <em>${label(lessonInfo)}</em></span></div>
       <div class="ezsteps">${[['words', plan.newWords, 'слов'], ['retry', plan.phraseReviews, 'фраз'], ['learn', u.number, 'урок'], ['mic', null, 'разговор']].map(([icon, value, title]) =>
-        `<span class="${plan.doneToday ? 'ok' : ''}">${eic()[icon]}<b>${Number.isFinite(value) ? value : ''}</b><small>${title}</small></span>`).join('')}</div>
+        `<span class="${plan.doneToday ? 'ok' : icon === activeStep ? 'cur' : ''}">${eic()[icon]}${Number.isFinite(value) ? `<b>${value}</b>` : ''}<small>${title}</small></span>`).join('')}</div>
       ${model?.capabilities.lesson ? `<button class="btn main sygo" data-practice-action="lesson">${eic().play}${model.taskKind === 'lesson' && !model.confirmed ? 'Продолжить занятие' : plan.doneToday ? 'Ещё занятие' : 'Начать занятие'}</button>`
         : practiceButton('course', 'К курсу', eic().learn)}</div>
       <div class="ezrow"><button class="glass ezstat" data-practice-action="learn"><b>${numberOrDash(words()?.known)}</b><small>слов</small></button>
       <button class="glass ezstat" data-practice-action="course"><b>${numberOrDash(u.number)}<i>${u.total ? '/' + u.total : ''}</i></b><small>урок</small></button>
       <button class="glass ezstat" data-practice-action="progress">${eic().chart}<small>Прогресс</small></button></div>
+      ${ruleAction ? `<button type="button" class="glass ezemma" data-practice-action="assigned-rule" data-rule="${Number(assigned.id)}">
+        <span class="egav sm">Э<i></i></span><span class="ezt"><small>Задано Эммой</small><b>${label(assigned.title)}</b></span>
+        <span class="btn sm main">Разобрать</span></button>` : ''}
+      ${studied || theoryAction ? `<div class="ezchips">
+        ${studied ? `<span class="chip ezok">${ic.check}${label(studied.title)}${Number.isFinite(studied.uses) && studied.need ? ` · ${studied.uses}/${studied.need}` : ''}</span>` : ''}
+        ${theoryAction ? `<button type="button" class="chip" data-practice-action="theory">${eic().learn}Правило</button>` : ''}</div>` : ''}
       <div class="sylab">Разговор</div><div class="glass ezhero ezchat"><div class="ezh1"><span class="egav">Э<i></i></span>
       <span class="ezt"><b>Эмма</b><small>${label(u.topic?.title)}</small></span></div>
       <div class="ezbtns">${practiceButton('chat', 'Написать', eic().chat)}
@@ -201,13 +213,20 @@ export function connectGlowEnglish(env) {
   }
   function learn() {
     const word = words(), level = unit(), fraction = progress(word?.known, word?.total);
-    return `<div class="glass ezhero"><div class="ezh1">${ezRing(fraction, '#6cb6ff', `<b>${word?.total ? Math.round(fraction * 100) + '%' : '—'}</b>`)}
+    const courseFraction = progress((level?.number ?? 1) - 1, level?.total);
+    const coursePosition = level?.number && level?.total ? `урок ${level.number} из ${level.total}` : '';
+    const bands = Array.isArray(word?.bands) ? word.bands : [];
+    return `<div class="glass ezhero ezvocab"><div class="ezh1">${ezRing(fraction, '#6cb6ff', `<b>${word?.total ? Math.round(fraction * 100) + '%' : '—'}</b>`)}
       <span class="ezt"><small>Словарь</small><b>${numberOrDash(word?.known)} <i>${word?.total ? 'из ' + numberOrDash(word.total) : ''}</i></b>
-      <em>${Number.isFinite(word?.learning) ? 'Учу сейчас ' + word.learning : ''}</em></span></div>
-      <div class="ezbtns">${model?.capabilities.deck ? practiceButton('deck', 'Учить слова', eic().words) : ''}${practiceButton('phrases', 'Фразы', eic().msg)}</div>
+      <em>${Number.isFinite(word?.learning) ? 'Учу сейчас ' + word.learning : ''}</em></span>
+      ${bands.length ? `<span class="ezbands" aria-hidden="true">${bands.map(band =>
+        `<span style="--v:${progress(band.known, band.size || band.to - band.from + 1)}"><i></i><small>${Math.ceil(band.to / 1000)}к</small></span>`).join('')}</span>` : ''}</div>
+      <div class="ezbtns">${model?.capabilities.deck ? `<button class="btn main" type="button" data-practice-action="deck">${eic().words}Учить слова</button>` : ''}${practiceButton('phrases', 'Фразы', eic().msg)}</div>
       ${practiceButton('photo-practice','Фото → слово',fic().camera, photos.available() ? '' : 'hidden')}</div>
-      <div class="sylab">Курс</div><button class="glass ezhero ezcourse" data-practice-action="course"><div class="ezh1"><span class="ezt">
-      <small>${label(level?.level || 'Курс английского')}</small><b>${label(level?.title || level?.topic?.title || 'Программа')}</b></span>${eic().learn}</div></button>
+      <div class="sylab">Курс</div><button class="glass ezhero ezcourse" type="button" data-practice-action="course"><span class="ezh1"><span class="ezt">
+      <small>${label([level?.level, coursePosition].filter(Boolean).join(' · '))}</small>
+      <b>${label(level?.grammar || level?.title || 'Программа')}</b><em>${label(level?.topic?.title)}</em></span>
+      ${ezRing(courseFraction, '#a78bff', `<b>${level?.total ? Math.round(courseFraction * 100) + '%' : '—'}</b>`)}</span></button>
       ${model.capabilities.authoredPractice ? '<div class="sylab">По ситуациям</div><div class="ezgrid">'
         + practiceKinds.map(([kind, title, detail, icon, color]) => '<button class="glass eztile" data-practice-action="authored-catalog" data-kind="'
           + kind + '" style="--c:' + color + '"><span class="ic">' + eic()[icon] + '</span><b>' + title + '</b><small>' + detail + '</small></button>').join('') + '</div>' : ''}
@@ -221,11 +240,19 @@ export function connectGlowEnglish(env) {
   }
   function media() {
     const books = data().books?.items || [];
-    return `<div class="sylab">Книги</div>${books.length ? `<div class="egshelf">${books.map(book => `<button class="ezbook" data-practice-action="book" data-book="${Number(book.id)}">
-      <span class="egcov">${label(book.level || '')}</span><b>${label(book.title)}</b><small>${numberOrDash(book.pages)} стр.</small></button>`).join('')}</div>`
+    const current = books.filter(book => book.opened_at && Number.isFinite(book.page) && book.pages > 0)
+      .reduce((latest, book) => !latest || book.opened_at > latest.opened_at ? book : latest, null);
+    const shelf = books.filter(book => book !== current);
+    const cover = book => `<span class="egcov${bookLevels.has(book.level) ? ' lv-' + book.level : ''}">${label(book.level || '')}</span>`;
+    return `${current ? `<button type="button" class="glass ezcont" data-practice-action="book" data-book="${Number(current.id)}">
+      ${cover(current)}<span class="ezt"><small>Продолжить · стр. ${current.page + 1} из ${current.pages}</small><b>${label(current.title)}</b>
+      ${eBar(current.page + 1, current.pages)}</span><span class="ezplay">${eic().play}</span></button>` : ''}
+      <div class="sylab">Книги<button type="button" class="ezup" data-practice-action="reader" aria-label="Открыть медиатеку">${eic().book}Медиатека</button></div>
+      ${shelf.length ? `<div class="egshelf">${shelf.map(book => `<button class="ezbook" type="button" data-practice-action="book" data-book="${Number(book.id)}">
+      ${cover(book)}<b>${label(book.title)}</b>${Number.isFinite(book.pages) ? `<small>${numberOrDash(book.pages)} стр.</small>` : ''}</button>`).join('')}</div>`
+      : current ? ''
       : moreEmpty(data().books ? 'Книг пока нет' : 'Загружаем книги…')}
-      ${practiceButton('reader', 'Открыть медиатеку', eic().book)}
-      <div class="sylab"><span>Песни</span><button type="button" class="glass ib" data-practice-action="add-song" aria-label="Добавить песню">${ic.plus}</button></div>
+      <div class="sylab"><span>Песни</span><button type="button" class="ezup" data-practice-action="add-song" aria-label="Добавить песню">${ic.plus}Добавить</button></div>
       <label class="glass syq ezsq2">${eic().search}<input id="egSq" placeholder="Найти в песнях" aria-label="Найти в песнях"></label>
       ${songError === 'Сетевая медиатека недоступна' ? '<p role="status">Сетевая медиатека недоступна</p>' : ''}
       <div class="glass ezsongs" id="egSongs">${songRows('')}</div>
@@ -233,14 +260,15 @@ export function connectGlowEnglish(env) {
   }
   function songRows(query) {
     const rows = (songs || []).filter(item => norm(String(item.title || '') + ' ' + String(item.artist || '')).includes(norm(query)));
-    return rows.length ? rows.map(item => moreRow(eic().music, item.title || 'Песня', item.artist,
-      `data-practice-action="song" data-song="${slug(item.id)}"`)).join('')
+    return rows.length ? rows.map(item => `<button type="button" class="ezsong" data-practice-action="song" data-song="${slug(item.id)}">
+      <span class="ic" style="--c:#ff7aa8">${eic().music}</span><span><b>${label(item.title || 'Песня')}</b>
+      ${item.artist ? `<small>${label(item.artist)}</small>` : ''}</span></button>`).join('')
       : moreEmpty(songError || (query ? 'Ничего не найдено' : 'Песен пока нет'));
   }
   function render() {
     const header = `<div class="srow egcaps">${capsHTML(ETAB, tab, 'data-etab', eic())}</div>`;
     return header + (!owner || model?.status !== 'ready' ? practiceMessage(error || 'Подключаем английский…', !!error)
-      : `<div id="egBody">${tab === 'today' ? lesson() : tab === 'learn' ? learn() : media()}</div>`);
+      : `<div id="egBody" data-english-tab="${tab}">${tab === 'today' ? lesson() : tab === 'learn' ? learn() : media()}</div>`);
   }
   async function to(route, operation, args) {
     const domain = await open();
@@ -296,6 +324,8 @@ export function connectGlowEnglish(env) {
     if (songsFilter) songsFilter.oninput = () => { $('#egSongs', el).innerHTML = songRows(songsFilter.value); };
     delegatePractice(el, {
       retry: refresh, lesson: () => to('enrun', 'lesson.start'), course: () => to('encourse'),
+      theory: () => to('encourse', 'theory.open', { unit: unit()?.key }),
+      'assigned-rule': button => to('enrun', 'rule.start', { id: Number(button.dataset.rule) }),
       'authored-catalog': button => authoredCatalog(button.dataset.kind),
       'word-filter': button => {
         wordFilter = button.dataset.filter;
@@ -453,8 +483,8 @@ export function connectGlowEnglish(env) {
         await domain.command(name, args, options);
         if (element.isConnected && curId() === id) {
           element.settle(requestId, { ok: true });
-          if (['lesson.close', 'rule.close', 'exercise.close', 'deck.quit', 'reader.close', 'chat.close'].includes(name) &&
-            ['enrun', 'endeck', 'enread', 'enchat'].includes(id)) pop();
+          const closed = ['lesson.close', 'rule.close', 'exercise.close', 'deck.quit', 'reader.close', 'chat.close'].includes(name);
+          if (name === 'close' && id === 'endeck' || closed && ['enrun', 'endeck', 'enread', 'enchat'].includes(id)) pop();
         }
       } catch (failure) { if (element.isConnected) element.settle(requestId, { ok: false, error: failure.message }); }
     });
@@ -489,6 +519,7 @@ export function connectGlowEnglish(env) {
         photos.finish();
         for (const resource of ['today', 'words', 'wordlist']) requested.delete(resource);
       }
+      if (from === 'enread') requested.delete('books');
       voice.cancel();
       music.stop(true);
       if (to === 'practice' || tabsByRoute[to]) { audio?.stop(); speakStop(); }

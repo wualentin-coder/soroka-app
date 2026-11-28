@@ -33,7 +33,8 @@ export function connectEnglishPhotos({ current, command, changed, canSpeak }) {
     .en-photo-editor .en-photo-sense {color:var(--muted);}
     .en-photo-review input { font-size:16px; width:100%; color:var(--text); }
     .en-association-image { display:block; width:100%; height:clamp(120px, 34dvh, 360px);
-      border-radius:20px; object-fit:contain; background:var(--plate); }
+      border-radius:20px; object-fit:contain; background:color-mix(in srgb,var(--ink) 25%,transparent); }
+    .en-photo-frame { padding:8px; margin:0; border-radius:28px; }
     .en-photo-editor .en-association-image { height:clamp(100px, 29dvh, 260px); }
     .en-photo-review .en-photo-field {display:grid; gap:7px; padding:10px 14px; border-radius:16px;}
     .en-photo-field input { padding:5px 4px; min-height:32px; border:0; background:none; border-radius:8px; }
@@ -41,7 +42,12 @@ export function connectEnglishPhotos({ current, command, changed, canSpeak }) {
     .en-photo-review .en-photo-result {display:grid; gap:6px; padding:14px; border-radius:20px;}
     .en-photo-result b {font-size:26px; overflow-wrap:anywhere;}
     .en-photo-review form {display:grid; gap:8px;}
-    .en-photo-prompt {display:flex; align-items:center; justify-content:space-between; gap:8px;}
+    .en-photo-prompt {display:grid; gap:6px; padding:2px 4px;}
+    .en-photo-prompt > span {display:flex; justify-content:space-between; gap:8px; align-items:baseline;}
+    .en-photo-prompt small {color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap;}
+    .en-photo-progress {height:3px; border-radius:4px; background:color-mix(in srgb,var(--text) 12%,transparent); overflow:hidden;}
+    .en-photo-progress::after {content:''; display:block; height:100%; width:var(--progress); border-radius:inherit;
+      background:linear-gradient(90deg,var(--a3),var(--a4));}
     .en-photo-editor [role=status]:empty, .en-photo-review [role=status]:empty { display:none; }
     @media(max-height:560px) { .en-photo-review .en-association-image { height:clamp(96px, 27dvh, 150px); } }
   `;
@@ -225,8 +231,10 @@ export function connectEnglishPhotos({ current, command, changed, canSpeak }) {
       return;
     }
     const result = session.result;
-    review.innerHTML = `<div class="en-photo-prompt"><span>${session.index + 1} / ${session.cards.length}</span><span>Напиши слово по-английски</span></div>
-      ${photoImage(urlFor(photo),'Твоя фотоассоциация')}
+    review.innerHTML = `<div class="en-photo-prompt"><span><b>Напиши слово по-английски</b>
+      <small>${session.index + 1} / ${session.cards.length}</small></span>
+      <i class="en-photo-progress" aria-hidden="true" style="--progress:${session.index * 100 / session.cards.length}%"></i></div>
+      <figure class="glass en-photo-frame">${photoImage(urlFor(photo),'Твоя фотоассоциация')}</figure>
       ${result ? `<div class="en-photo-result glass"><span role="status">${result.correct ? 'Верно' : result.revealed ? 'Ответ' : 'Неверно'}</span>
         <b lang="en">${label(photo.en)}</b><span>${label(photo.sense)}</span>
         ${canSpeak() ? button('Послушать','speak') : ''}</div>${button('Дальше','next','main')}` : `

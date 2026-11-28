@@ -53,6 +53,19 @@ export function connectGlowPractice({ prototypeSport = false } = {}) {
       background: color-mix(in srgb, var(--a3) 19%, transparent);
     }
     .screen[data-s="ensong"] audio { max-width: 100%; width: 100%; }
+    #egBody :is(.ezhero, .ezcourse) .ezt > :is(b, small) { white-space: normal; overflow-wrap: anywhere; }
+    #egBody .ezsteps > span { justify-content: center; }
+    #egBody :is(.ezfind .syq, .ezmini button, .ezsay, .ezchips button) { min-height: 44px; }
+    #egBody .ezwr :is(b, span) { white-space: normal; overflow-wrap: anywhere; }
+    #egBody[data-english-tab="media"] .sylab { margin-block: 8px 4px; }
+    #egBody .ezup { min-height: 44px; padding-inline: 8px; border-radius: 12px; color: var(--a4); }
+    #egBody .ezsong > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+    @media (max-width:360px) {
+      #egBody .ezvocab .ezh1 { gap: 10px; }
+      #egBody .ezbands { display: none; }
+      #egBody .ezfind { flex-wrap: wrap; }
+      #egBody .ezfind .syq { flex-basis: 135px; }
+    }
     .phone :is(.glow-sport2-run:not(.prototype-sport-run), .glow-sport2-camera, .glow-sport2-history) {
       --page: var(--ink); --surface: var(--plate); --accent: var(--a4); --accent-ink: var(--ink);
       --line: color-mix(in srgb, var(--text) 17%, transparent);
