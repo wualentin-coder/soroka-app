@@ -735,6 +735,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
 
     restResult(model, draft, explicit = false) {
       const row = model.prior;
+      if (row?.status === "skipped") return null;
       const confirmed = row?.status === "confirmed";
       if (confirmed && !Object.keys(draft).length) return null;
       const values = confirmed ? { weight: row.actual_kg, units: row.actual_units, reps: row.actual_reps,
@@ -750,30 +751,49 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
       return result;
     }
 
-    async correctExerciseSet({ sessionId, row: baseline, amount, weight }) {
+    exerciseResultChanges(record, model, { exerciseId, baseline, values }) {
+      const rows = model.projection.sets.filter(row => row.plan_exercise_id === exerciseId);
+      const exercise = record.snapshot.workout.blocks.flatMap(block => block.exercises).find(item => item.plan_exercise_id === exerciseId);
+      if (!exercise || (model.phase !== "completed" && model.phase !== "review" && !rows.some(row => row.set_index === exercise.sets)) || model.projection.open_set?.plan_exercise_id === exerciseId) throw error("invalid_transition");
+      if (rows.length !== baseline.length || rows.some(row => {
+        const previous = baseline.find(item => item.set_index === row.set_index);
+        return !previous || !H().equal(H().result(row), H().result(previous));
+      })) throw error("stale_active_result");
+      const selected = new Map(values.map(value => [value.index, value]));
+      if (selected.size !== values.length || values.length > 100) throw error("invalid_measurement");
+      const timed = exercise.mode === "timed";
+      const end = Math.max(exercise.sets, ...rows.map(row => row.set_index), ...selected.keys());
+      if (!Number.isInteger(end) || end > 100 || values.some(v => !Number.isInteger(v.index) || v.index < 1)) throw error("invalid_measurement");
+      const steps = [];
+      for (let index = 1; index <= end; index++) {
+        const row = rows.find(item => item.set_index === index);
+        const value = selected.get(index);
+        if (!value && !row || (value?.keep && row && row.status !== "skipped")) continue;
+        if (value && (!Number.isInteger(value.amount) || value.amount < 1 || value.amount > (timed ? 86400 : 1000)
+          || (value.weight != null && (exercise.bodyweight || !Number.isFinite(value.weight) || value.weight < 0 || value.weight > 2000)))) throw error("invalid_measurement");
+        const kg = value?.weight ?? null;
+        const basis = kg == null ? null : row?.actual_weight_basis ?? exercise.load?.basis ?? null;
+        const payload = { status: value ? "confirmed" : "skipped", actual_reps: value && !timed ? value.amount : null,
+          actual_seconds: value && timed ? value.amount : null, actual_kg: kg, actual_weight_basis: basis,
+          actual_units: basis === "per_dumbbell" ? row?.actual_units ?? exercise.load?.units ?? null : null,
+          rir: value ? row?.rir ?? null : null, note: row?.note ?? null };
+        if (!row || !H().equal(H().result(row), payload)) steps.push({ type: "set_corrected", key: { plan_exercise_id: exerciseId, set_index: index }, payload });
+      }
+      return steps;
+    }
+
+    async correctExerciseResults(input) {
+      const { sessionId } = input;
       if (!this.owner.current() || sessionId !== this.recordId) throw error("invalid_transition");
       await this.storage.change(data => {
         const record = data.records[data.active];
         if (record?.id !== sessionId || record.complete || record.abandon || record.undo) throw error("invalid_transition");
-        const current = view(record);
-        const row = current.projection.sets.find(set => keyOf(set) === keyOf(baseline));
-        if (!row?.work_ended_at || row.status === "skipped" || terminal(current.projection.phase)) throw error("invalid_transition");
-        const exercise = record.snapshot.workout.blocks.flatMap(block => block.exercises)
-          .find(item => item.plan_exercise_id === row.plan_exercise_id);
-        if (!exercise || !H().equal(H().result(row), H().result(baseline))) throw error("stale_active_result");
-        const timed = exercise.mode === "timed";
-        if (!Number.isInteger(amount) || amount < 1 || amount > (timed ? 86400 : 1000)) throw error("invalid_measurement");
-        if (weight != null && (!Number.isFinite(weight) || weight < 0 || weight > 2000 || exercise.bodyweight)) throw error("invalid_measurement");
-        const draft = record.drafts[keyOf(row)] || {};
-        const payload = { ...H().result(row), status: "confirmed", actual_reps: timed ? null : amount,
-          actual_seconds: timed ? amount : null, actual_kg: weight,
-          actual_weight_basis: weight == null ? null : row.actual_weight_basis ?? row.planned?.basis ?? null,
-          actual_units: null, rir: timed ? null : draft.rir ?? row.rir };
-        if (payload.actual_weight_basis === "per_dumbbell") payload.actual_units = row.actual_units ?? row.planned?.units ?? null;
-        if (!H().equal(H().result(row), payload)) {
-          this.append(record, [{ type: "set_confirmed", key: { plan_exercise_id: row.plan_exercise_id, set_index: row.set_index }, payload }], Date.now());
-        }
-        delete record.drafts[keyOf(row)];
+        const model = view(record);
+        if (model.phase !== "rest" || model.prior?.plan_exercise_id !== input.exerciseId
+          || model.next?.plan_exercise_id === input.exerciseId) throw error("invalid_transition");
+        const steps = this.exerciseResultChanges(record, model, input);
+        for (const step of steps) delete record.drafts[keyOf(step.key)];
+        if (steps.length) this.append(record, steps, Date.now());
         return true;
       });
       this.syncSoon();
@@ -792,7 +812,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
         this.append(record, steps, model.deadline);
         if (key) {
           delete record.drafts[key];
-          if (!result && model.prior.status !== "confirmed") notice = `Подход ${model.prior.set_index} не подтверждён · Дополнить`;
+          if (!result && model.prior.status === "unconfirmed") notice = `Подход ${model.prior.set_index} не подтверждён · Дополнить`;
         }
         changed = true;
       }
@@ -1335,6 +1355,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
       this.paintCompact(record, model);
       this.paintClock(model);
       this.paintLoadout(model);
+      if (model.phase === "rest" && this.presentation?.editingRest?.()) return;
       const ready = record.undo ? Date.now() >= record.undo.until
         : !record.complete && !model.paused && model.deadline != null && model.deadline <= Date.now();
       if (ready && !this.ticking && this.clockFailure !== phaseSignature(model)) {
@@ -2703,7 +2724,9 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
     }
 
     async act(action, data = {}) {
-      if (action === "correct-exercise-set") return this.correctExerciseSet(data);
+      if (action === "correct-exercise-results") return this.correctExerciseResults(data);
+      if (["advance", "minimize", "review", "seal", "dismiss", "return", "close-menu", "skip"].includes(action)
+        && this.presentation?.commitResults && !(await this.presentation.commitResults())) return;
       if (action === "minimize") { this.minimize(); return; }
       if (action === "dismiss") { this.close(); return; }
       if (this.nativeSetOpening && action === "close-menu" && this.nativeSetRequested) {

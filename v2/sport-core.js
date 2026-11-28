@@ -2761,6 +2761,7 @@ ${JSON.stringify(context, null, 2)}
     return { status, actual_kg, actual_weight_basis, actual_units, actual_reps, actual_seconds, rir, note };
   }
   var setTypes = /* @__PURE__ */ new Set([
+    "set_corrected",
     "set_started",
     "set_ended",
     "set_skipped",
@@ -2793,6 +2794,10 @@ ${JSON.stringify(context, null, 2)}
     if (Object.keys(value).some((key) => !allowedFields.includes(key))) invalid("event");
     let clean = {};
     switch (eventType) {
+      case "set_corrected":
+        clean = result(payload);
+        if (clean.status !== "confirmed" && clean.status !== "skipped") invalid("status", "invalid_result");
+        break;
       case "set_confirmed":
         clean = result(payload);
         if (clean.status !== "confirmed") invalid("status", "invalid_result");
@@ -2998,7 +3003,8 @@ ${JSON.stringify(context, null, 2)}
       sets.set(rest.id, { ...prior, rest_seconds_actual: seconds(Math.max(0, Date.parse(at) - Date.parse(rest.started) - rest.paused)) });
     }
     function apply(e) {
-      if (!validTarget(index, e) || phase === "completed" || phase === "abandoned" || Date.parse(e.occurred_at) < Date.parse(startedAt)) return false;
+      const targetOK = e.type === "set_corrected" ? e.plan_exercise_id != null && index.has(e.plan_exercise_id) && Number.isInteger(e.set_index) && e.set_index >= 1 && e.set_index <= 100 : validTarget(index, e);
+      if (!targetOK || phase === "completed" || phase === "abandoned" || Date.parse(e.occurred_at) < Date.parse(startedAt)) return false;
       const at = e.occurred_at;
       const exercise2 = e.plan_exercise_id;
       const key = exercise2 !== null && e.set_index !== null ? { plan_exercise_id: exercise2, set_index: e.set_index } : null;
@@ -3069,6 +3075,21 @@ ${JSON.stringify(context, null, 2)}
               note: notes.get(skipKey) ?? null
             });
           }
+          return true;
+        }
+        case "set_corrected": {
+          if (!key || open?.id === id2) return false;
+          const slot = index.get(key.plan_exercise_id);
+          const extra = key.set_index > slot.exercise.sets;
+          if (!row && !extra && phase !== "review") return false;
+          if (extra && (!sets.has(setKey(key.plan_exercise_id, slot.exercise.sets)) || !row && !sets.has(setKey(key.plan_exercise_id, key.set_index - 1)))) return false;
+          const base2 = row ?? blank(key);
+          sets.set(id2, {
+            ...base2,
+            planned: extra ? null : base2.planned,
+            ...e.payload,
+            recorded_at: e.payload.status === "confirmed" ? at : null
+          });
           return true;
         }
         case "set_confirmed":
@@ -3657,7 +3678,7 @@ ${JSON.stringify(context, null, 2)}
     const move2 = transition(inventory, source, target);
     if (!move2 || !move2.changed) return { status: "same", text: "Без пересборки" };
     const parts = [];
-    if (target.units === 1) parts.push("одна гантель");
+    if (target.units === 1 && move2.identical) parts.push("одна гантель");
     if (Math.abs(target.kg - to.kg) > EPSILON) parts.push(`${kgText(target.kg)} вместо ${kgText(to.kg)} кг`);
     if (move2.identical) {
       if (move2.removed.length) parts.push(`сними ${plateList(move2.removed)}`);
