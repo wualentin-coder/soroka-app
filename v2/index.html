@@ -96,8 +96,9 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .screen.mb{filter:url(#mbx)}
 
 /* ── Материалы ── */
+.glass,.agc{--glass-fill:linear-gradient(160deg,rgba(255,255,255,.085),rgba(255,255,255,.02) 40%,rgba(255,255,255,.035))}
 .glass{position:relative;border-radius:28px;
-  background:linear-gradient(160deg,rgba(255,255,255,.085),rgba(255,255,255,.02) 40%,rgba(255,255,255,.035));
+  background:var(--glass-fill);
   backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 24px 60px rgba(0,0,0,.4)}
 /* жидкое стекло: грань света медленно обходит контур, блик дрейфует, касание подсвечивает */
@@ -174,25 +175,24 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 
 /* ── План ── */
 .cal{padding:12px 12px 14px}
-.cal .top{display:flex;align-items:center;gap:4px;padding:0 0 12px 4px}
-.cal .ttl{flex:1;min-width:0;font-size:16px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.cal .nav{width:32px;height:32px;border-radius:11px;display:grid;place-items:center;color:var(--muted);transition:color .2s,background .2s,transform .2s var(--ease)}
+.cal .top{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;align-items:center;gap:4px;padding:0 0 12px}
+.cal .ttl{min-width:0;font-size:16px;font-weight:700;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.cal .nav{width:44px;height:44px;border-radius:11px;display:grid;place-items:center;color:var(--muted);transition:color .2s,background .2s,transform .2s var(--ease)}
 .cal .nav svg{width:17px;height:17px}
 .cal .nav:active{background:rgba(255,255,255,.07);color:var(--text);transform:scale(.92)}
-.cal .top .seg{width:136px;margin-left:4px}
-/* сетка расширена до краёв плашки (поля = внутренний отступ карточки), чтобы во время анимации
-   края растворялись мягкой маской, а не резались по коробке */
-#days{position:relative;touch-action:pan-y;margin:-10px -12px -14px;padding:10px 12px 14px}
+.cal .top .seg{grid-column:1/-1}
+/* Сетка и переключатель делят внутреннюю ширину карточки. Поля сверху и снизу оставляют место для свечения. */
+#days{position:relative;touch-action:pan-y;overflow-x:clip;margin:-10px 0 -14px;padding:10px 0 14px}
 #days.clip{
   -webkit-mask:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 12px),transparent),linear-gradient(180deg,transparent,#000 10px,#000 calc(100% - 14px),transparent);
   -webkit-mask-composite:source-in;
   mask:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 12px),transparent),linear-gradient(180deg,transparent,#000 10px,#000 calc(100% - 14px),transparent);
   mask-composite:intersect}
 /* строка дней недели (месяц) — те же 7 колонок, что и сетка */
-.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:4px}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin-bottom:4px}
 .wk span{height:18px;line-height:18px;text-align:center;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
 .wk .we{color:color-mix(in srgb,var(--a3) 70%,transparent)}
-.days{--h:66px;position:relative;display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.days{--h:66px;position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
 .days.month{--h:40px}
 /* ячейка: число всегда по центру, подпись и точка не сдвигают его */
 .day{height:var(--h);display:grid;grid-template-rows:1fr;place-items:center;border-radius:16px;position:relative;z-index:1;transition:box-shadow .3s}
@@ -234,11 +234,12 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .focus .big b{font-size:86px;font-weight:700;letter-spacing:-.06em;line-height:.8}
 .focus .big span{font-size:14.5px;color:rgba(255,255,255,.82);padding-bottom:6px;line-height:1.25}
 
-/* плашка повестки */
+/* Стекло повестки: блики растянуты на всю карточку, без масок и размытия. */
 .agc{position:relative;margin-top:12px;padding:4px 0 8px;border-radius:30px;
-  background:var(--glow-grain-tile, none) repeat,linear-gradient(152deg,rgba(255,255,255,.095),transparent) top/100% 160px no-repeat,
-    color-mix(in srgb,var(--ink) 88%,var(--a1));
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.10),0 18px 42px rgba(0,0,0,.32)}
+  background:var(--glow-grain-tile, none) repeat,
+    radial-gradient(88% 62% at 12% 0%,rgba(255,255,255,.075),transparent),
+    linear-gradient(115deg,transparent 35%,rgba(255,255,255,.035) 48%,transparent 64%),var(--glass-fill);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 1px rgba(255,255,255,.08),0 24px 60px rgba(0,0,0,.4)}
 /* ближайшее: дата — светящаяся плитка, справа «через N дней» */
 .near{margin-top:12px;padding:4px 8px;border-radius:30px}
 /* строки «Ближайшего» стоят на той же сетке, что и повестка (42 · 50 · текст): кружок, дата вместо времени, название на одной вертикали */
@@ -3582,7 +3583,7 @@ function placeNow(el){
 function calTitle(){
   if(S.cal==='month')return MONN[S.anchor.getMonth()]+(S.anchor.getFullYear()!==TODAY.getFullYear()?' '+S.anchor.getFullYear():'');
   const a=S.anchor,b=addD(a,6);
-  return a.getMonth()===b.getMonth()?`${a.getDate()}–${b.getDate()} ${MON[b.getMonth()]}`:`${a.getDate()} ${MONS[a.getMonth()]} – ${b.getDate()} ${MONS[b.getMonth()]}`;
+  return `${a.getDate()}–${b.getDate()} ${MON[b.getMonth()]}`;
 }
 /* сетка: неделя — 7 ячеек с подписями; месяц — строка дней недели + 5–6 рядов */
 function calRange(){
@@ -7896,6 +7897,6 @@ $('#gr').oninput=e=>{phone.style.setProperty('--grain',e.target.value/100);$('#g
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
 <script src="./glow/glow-navigation.js?v=58963b3aea"></script>
-<script src="./glow/glow-appearance.js?v=505158e593"></script>
+<script src="./glow/glow-appearance.js?v=0047da9017"></script>
 </body>
 </html>
