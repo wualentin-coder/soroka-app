@@ -235,7 +235,10 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .focus .big span{font-size:14.5px;color:rgba(255,255,255,.82);padding-bottom:6px;line-height:1.25}
 
 /* плашка повестки */
-.agc{margin-top:12px;padding:4px 0 8px;border-radius:30px}
+.agc{position:relative;margin-top:12px;padding:4px 0 8px;border-radius:30px;
+  background:var(--glow-grain-tile, none) repeat,linear-gradient(152deg,rgba(255,255,255,.095),transparent) top/100% 160px no-repeat,
+    color-mix(in srgb,var(--ink) 88%,var(--a1));
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.10),0 18px 42px rgba(0,0,0,.32)}
 /* ближайшее: дата — светящаяся плитка, справа «через N дней» */
 .near{margin-top:12px;padding:4px 8px;border-radius:30px}
 /* строки «Ближайшего» стоят на той же сетке, что и повестка (42 · 50 · текст): кружок, дата вместо времени, название на одной вертикали */
@@ -283,7 +286,7 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .ev:focus-visible{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--a3) 60%,transparent)}
 .ev:active::before{opacity:.6}
 .ev time{font-size:13.5px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;transition:color .3s}
-.ev .evt{display:block;min-width:0}
+.ev .evt{display:block;min-width:0;overflow-wrap:anywhere}
 .ev b{position:relative;display:inline-block;max-width:100%;font-size:15.5px;font-weight:600;transition:color .4s}
 /* зачёркивание рисуется слева направо */
 .ev b::after{content:"";position:absolute;left:0;right:0;top:55%;height:1.5px;border-radius:2px;background:rgba(255,255,255,.4);transform:scaleX(0);transform-origin:left;transition:transform .45s cubic-bezier(.65,0,.35,1)}
@@ -298,8 +301,7 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 /* выделение текущего и раскрытого дела: от левого края карточки до правого, без скруглений; уходит в прозрачность вправо,
    сверху и снизу мягко растушёвано */
 .ev::before{content:"";position:absolute;inset:0 -8px;z-index:-1;pointer-events:none;opacity:0;transition:opacity .45s var(--ease);
-  background:linear-gradient(90deg,color-mix(in srgb,var(--a2) 30%,transparent),color-mix(in srgb,var(--a2) 10%,transparent) 45%,transparent 80%);
-  -webkit-mask:linear-gradient(180deg,transparent,#000 22%,#000 78%,transparent);mask:linear-gradient(180deg,transparent,#000 22%,#000 78%,transparent)}
+  background:radial-gradient(ellipse 104% 75% at 0 50%,color-mix(in srgb,var(--a2) 24%,transparent),transparent 82%)}
 .ev.now::before,.ev.open::before{opacity:1}
 .ev.now time{color:var(--text)}
 .chk{justify-self:center;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;position:relative;z-index:1;
@@ -314,7 +316,7 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 @keyframes nowpulse{50%{box-shadow:inset 0 0 0 1.5px var(--c),0 0 22px var(--c)}}
 /* раскрытие: высота через grid-rows 0fr → 1fr */
 .ev .more{grid-column:2/-1;display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s var(--ease)}
-.ev .more>div{overflow:hidden;min-height:0}
+.ev .more>div{overflow:clip;min-height:0;min-width:0}
 /* счётчик подзадач в строке */
 .ev small{display:flex;align-items:center;gap:8px}
 .ev small .ss{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -329,7 +331,7 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .ev .more>div::before{content:"";position:absolute;left:20px;top:28px;bottom:68px;width:1.5px;border-radius:2px;pointer-events:none;
   background:linear-gradient(180deg,color-mix(in srgb,var(--c) 55%,transparent),color-mix(in srgb,var(--c) 15%,transparent))}
 .st-i{position:relative;display:flex;align-items:center;gap:14px;min-height:34px;font-size:14px;font-weight:500;color:rgba(255,255,255,.78)}
-.st-i span{position:relative;transition:color .35s}
+.st-i span{position:relative;min-width:0;overflow-wrap:anywhere;transition:color .35s}
 .st-i span::after{content:"";position:absolute;left:0;right:0;top:55%;height:1.5px;background:rgba(255,255,255,.35);transform:scaleX(0);transform-origin:left;transition:transform .4s cubic-bezier(.65,0,.35,1)}
 .st-i.done span{color:var(--faint)}
 .st-i.done span::after{transform:scaleX(1)}
@@ -2507,7 +2509,10 @@ input[type=range]{width:100%;accent-color:var(--a3)}
 .islring .fg{stroke:var(--a3);stroke-linecap:round;filter:drop-shadow(0 0 3px var(--a3));transition:stroke-dasharray .8s var(--ease)}
 .isln{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--a4)}
 .isll{font-size:12.5px;font-weight:700}
-.isl.open{border-radius:30px}.isl.panel{border-radius:34px;cursor:default}
+.isl.open{border-radius:30px}.isl.panel{border-radius:34px;cursor:default;touch-action:pan-y}
+.isl:is(.panel,.closing) #islX:has(>.ipan){position:absolute;top:0;left:50%;width:var(--isl-panel-width);height:var(--isl-panel-height);
+  margin-left:calc(var(--isl-panel-width) / -2);
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;touch-action:pan-y}
 .islx{display:flex;align-items:center;gap:12px;height:84px;padding:0 14px 0 16px}
 @keyframes islin{from{opacity:0;filter:blur(6px)}to{opacity:1;filter:none}}
 .islbig{flex:none;display:grid;place-items:center;width:44px;height:44px;color:var(--a4)}
@@ -2587,19 +2592,20 @@ input[type=range]{width:100%;accent-color:var(--a3)}
 @keyframes happin{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
 
 /* панель «Сейчас в Flow» из пассивного островка */
-.ipan{width:372px;padding:14px 12px 12px}
-.iask{display:grid;grid-template-columns:34px 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;width:100%;padding:10px 12px;border-radius:20px;text-align:left;color:#fff;background:linear-gradient(120deg,color-mix(in srgb,var(--a2) 30%,transparent),color-mix(in srgb,var(--a3) 14%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a3) 30%,transparent)}
+.ipan{width:100%;min-width:0;padding:14px 12px 12px}
+.iask{display:grid;grid-template-columns:34px minmax(0,1fr);grid-template-rows:auto auto;column-gap:10px;align-items:center;width:100%;padding:10px 12px;border-radius:20px;text-align:left;color:#fff;background:linear-gradient(120deg,color-mix(in srgb,var(--a2) 30%,transparent),color-mix(in srgb,var(--a3) 14%,transparent));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a3) 30%,transparent)}
 .iaskst{grid-row:1/3;display:grid;place-items:center;color:var(--a4);filter:drop-shadow(0 0 8px var(--a3))}.iaskst svg{width:24px;height:24px}
 .iask b{font-size:15px}.iask small{font-size:11.5px;color:rgba(255,255,255,.55)}
 .ipl{margin:12px 6px 4px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.4)}
-.irow{display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:10px;width:100%;padding:7px 6px;border-radius:14px;text-align:left;color:#fff}
+.irow{display:grid;grid-template-columns:40px minmax(0,1fr) 15px;align-items:center;gap:10px;width:100%;padding:7px 6px;border-radius:14px;text-align:left;color:#fff}
 .irow:active{background:rgba(255,255,255,.06)}
 .irow>svg{width:15px;height:15px;color:rgba(255,255,255,.35)}
 .irow time{font-size:13px;font-weight:800;color:var(--a4);font-variant-numeric:tabular-nums;text-align:center}
-.irow b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.irow small{display:block;font-size:11.5px;color:rgba(255,255,255,.5)}
+.irow b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:14px;overflow:hidden;overflow-wrap:anywhere}
+.irow small{display:block;font-size:11.5px;color:rgba(255,255,255,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .irc{display:grid;place-items:center}.irc .islring{width:24px;height:24px}.irc svg{width:18px;height:18px}.irc.ok{color:#5dff9e}
 .ichk{justify-self:center;width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4)}.ichk.late{box-shadow:inset 0 0 0 1.5px #ff8a5c}
-.iqa{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.iqa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:12px}
 .iqa button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;border-radius:16px;font-size:11.5px;font-weight:600;color:rgba(255,255,255,.8);background:rgba(255,255,255,.07)}
 .iqa span{display:grid;place-items:center;color:var(--a4)}.iqa svg{width:20px;height:20px}
 .iqa button:active{background:rgba(255,255,255,.14)}
@@ -3554,14 +3560,14 @@ function subsHTML(k){return `<div class="subs">${(S.subs[k]||[]).map(([t,dn],i)=
 const subItem=(t,dn,i)=>`<div class="st-i${dn?' done':''}" data-si="${i}"><button class="sbox" aria-label="${dn?'Вернуть':'Готово'}: ${esc2(t)}">${ic.check}</button><span>${esc2(t)}</span></div>`;
 function agendaHTML(d,list,key){
   const add=`<button class="ib glass add" data-add aria-label="Новое дело">${ic.plus}</button>`;
-  if(!list.length)return `<div class="glass agc in"><div class="hd"><span class="free">Свободный день</span>${add}</div></div>`;
+  if(!list.length)return `<div class="agc in"><div class="hd"><span class="free">Свободный день</span>${add}</div></div>`;
   const doneN=list.filter((_,k)=>S.done.has(key(k))).length,cur=nowIndex(d,list);
   const rows=agendaOrder(d,list,key).map((k,j)=>{const[t,n,s,c]=list[k],done=S.done.has(key(k)),nw=k===cur&&!done;
     return `<div class="ev in${done?' done':''}${nw?' now':''}" style="--c:var(${c});animation-delay:${80+j*60}ms" data-ev="${k}" data-t="${tkey(t)}" tabindex="0" role="button" aria-expanded="false">
       <button class="chk" aria-label="${done?'Вернуть':'Выполнено'}: ${esc2(n)}">${ic.check}</button><time>${t||'—'}</time>
       <span class="evt"><b>${esc2(n)}</b><small><span class="ss">${nw?'Сейчас · ':''}${esc2(s)}</span>${subChip(key(k))}</small></span>
       <div class="more"><div>${subsHTML(key(k))}<span class="acts"><button class="btn sm glass" data-act="move">Перенести</button><button class="btn sm glass" data-act="remind">За 10 мин</button></span></div></div></div>`}).join('');
-  return `<div class="glass agc in" id="agc">
+  return `<div class="agc in" id="agc">
     <div class="hd"><div class="prog" role="progressbar" aria-label="Выполнено ${doneN} из ${list.length}" id="agN"><i id="agP" style="--p:${doneN/list.length}"></i></div>${add}</div>
     <div class="list" id="agenda"><i class="rail"></i>${rows}</div></div>`;
 }
@@ -5989,11 +5995,20 @@ function islPanel(){const late=TASKS.filter(t=>!t.done&&t.d!=null&&t.d<=0).slice
     <button class="irow" data-isl="plan"><time>16:00</time><span><b>Рендер титров</b><small>Render Manager</small></span>${ic.chev}</button>
     ${late.length?`<div class="ipl">Важные дела</div>${late.map(t=>`<button class="irow" data-isl="tasks"><i class="ichk ${t.d<0?'late':''}"></i><span><b>${esc2(t.t)}</b><small>${t.d<0?'просрочено':'сегодня'}</small></span>${ic.chev}</button>`).join('')}`:''}
     <div class="iqa">${[[ic.plus,'Дело','add'],[ic.note,'Заметка','note'],[ic.wallet,'Расход','spend'],[ic.dumbbell,'Таймер','timer']].map(([g,l,a])=>`<button data-isl="q-${a}"><span>${g}</span>${l}</button>`).join('')}</div></div>`}
+function islSizeOpen(el,x){
+  const panel=ISL.open==='panel',width=Math.min(panel?372:360,phone.clientWidth-18);
+  el.style.width=width+'px';
+  if(!panel){el.style.height='84px';return}
+  const room=Math.max(0,Math.min(600,phone.clientHeight-72));
+  el.style.setProperty('--isl-panel-width',width+'px');
+  const height=Math.min(room,x.firstElementChild.offsetHeight)+'px';
+  el.style.setProperty('--isl-panel-height',height);
+  el.style.height=height;
+}
 function islOpen(kind){const el=$('#isl'),x=$('#islX');ISL.open=kind;x.innerHTML=kind==='panel'?islPanel():islExpanded(ISL.st);
   el.classList.remove('closing');el.classList.add('open');el.classList.toggle('panel',kind==='panel');el.setAttribute('aria-expanded','true');
-  const w=Math.min(kind==='panel'?372:360,phone.clientWidth-18);
-  el.style.width=w+'px';
-  el.style.height=(kind==='panel'?Math.min(600,phone.clientHeight-72,x.firstElementChild.scrollHeight):84)+'px';sfx('tick');buzz(6)}
+  islSizeOpen(el,x);x.scrollTop=0;sfx('tick');buzz(6)}
+window.addEventListener('resize',()=>{if(ISL.open)islSizeOpen($('#isl'),$('#islX'))});
 function islClose(){const el=$('#isl');if(!ISL.open)return;ISL.open=0;el.classList.add('closing');el.classList.remove('open','panel');el.setAttribute('aria-expanded','false');islFit();
   setTimeout(()=>{if(!ISL.open){el.classList.remove('closing');$('#islX').innerHTML=''}},460)}
 function islToggle(){if(ISL.open){islClose();return}if(ISL.st==='success'||ISL.st==='error')return;islOpen(ISL.st==='idle'?'panel':'act')}
@@ -7881,6 +7896,6 @@ $('#gr').oninput=e=>{phone.style.setProperty('--grain',e.target.value/100);$('#g
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
 <script src="./glow/glow-navigation.js?v=58963b3aea"></script>
-<script src="./glow/glow-appearance.js?v=92d56a5e62"></script>
+<script src="./glow/glow-appearance.js?v=505158e593"></script>
 </body>
 </html>

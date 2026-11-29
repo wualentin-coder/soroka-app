@@ -71,7 +71,7 @@
         0 0 15px color-mix(in srgb, var(--a2) 68%, transparent);
     }
 
-    .phone:has(#env[data-bg="caustic"]) .screen.on :is(.cal, .agc, .near, .cat, .search) {
+    .phone:has(#env[data-bg="caustic"]) .screen.on :is(.cal, .near, .cat, .search) {
       background: linear-gradient(152deg, rgba(255,255,255,.115), rgba(12,10,19,.11) 58%, rgba(12,10,19,.24));
     }
     .phone:has(#env[data-bg="caustic"]) ${causticScreen} .glass:not(.glass .glass) {

@@ -64,7 +64,6 @@ export function connectGlowAssistant({ upcoming, openRecord, openDocument, openN
     '#isl[data-st="listen"] .islbars i:nth-child(2n){--gain:.63}',
     '#isl[data-st="listen"] .islbars i:nth-child(3){--gain:.85}',
     '.phone .isl.open{max-width:calc(100% - 18px)}',
-    '.phone .isl.panel #islX{max-height:calc(100dvh - 80px);overflow:auto}',
   ].join('\n');
   document.head.append(style);
   overlay.classList.add('glow-assistant');
