@@ -64,13 +64,18 @@ export function connectPrototypeSport() {
   const substitutions = new Map();
   const dismissedTips = new Set(), dismissedShifts = new Set();
   let selectedDate, weekDays, history = [], generationId, openedSheet = 0, measurementId;
+  let calendarDay, calendarTimer;
   let selectedWorkoutKey;
   let schedule, scheduleKey, tipSourcesOpen = false;
   let inventorySettings, inventoryLoading, inventoryEpoch, inventoryError, inventorySaving = false;
 
   function calendar() {
     const today = api.today();
-    selectedDate ||= today;
+    if (!selectedDate || (selectedDate === calendarDay && today !== calendarDay)) {
+      selectedDate = today;
+      selectedWorkoutKey = null;
+    }
+    calendarDay = today;
     const core = api.core();
     const first = core.offsetDateKey(today, -((dayTime(today).getUTCDay() + 6) % 7));
     const workouts = api.workouts();
@@ -433,11 +438,24 @@ export function connectPrototypeSport() {
       sfx('tick'); buzz(6); blurPulse(8, 360); spPaint();
     }, { capture: true });
   };
+  function refreshSportDate() {
+    clearTimeout(calendarTimer);
+    if (document.hidden || !selected() || SPD.tab !== 'today' || !api.view() || !calendarDay) return;
+    if (api.today() !== calendarDay) {
+      spPaint();
+      return;
+    }
+    calendarTimer = setTimeout(refreshSportDate, 60_000 - (Date.now() % 60_000));
+  }
+  document.addEventListener('visibilitychange', refreshSportDate);
+  window.addEventListener('flow:resume', refreshSportDate);
+
   bindSpBody = el => {
     const body = $('#spBody', el);
     for (const card of body.children) if (!cardSource.has(card)) cardSource.set(card, card.outerHTML);
     if (!api.view() && !api.problem()) void sport.open();
     else if (SPD.tab === 'today') refreshSchedule();
+    refreshSportDate();
     body.onclick = event => {
       const button = event.target.closest('button,[data-spex]');
       if (!button || button.disabled) return;
