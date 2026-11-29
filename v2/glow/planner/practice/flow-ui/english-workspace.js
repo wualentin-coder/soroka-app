@@ -104,11 +104,139 @@ const glowComposition=new CSSStyleSheet();glowComposition.replaceSync(`
 :host(.glow-practice-workspace) .deck-actions flow-button::part(control) { min-height: 49px; }
 :host(.glow-practice-workspace) .deck-actions flow-button[icon="speaker"]::part(control) { background: var(--en-control); }
 :host(.glow-practice-workspace) .deck-flip:focus-visible { outline-offset: 3px; }
+:host(.glow-practice-workspace) .deck-flip[data-deck-swipe] { touch-action: pan-y; cursor: grab; }
+:host(.glow-practice-workspace) .deck.is-swiping {
+  transform: translateX(var(--deck-shift)) rotate(var(--deck-tilt)); transition: none;
+}
+:host(.glow-practice-workspace) .deck .deck-swipe-mark {
+  position: absolute; top: 16px; inset-inline: 0; text-align: center;
+  color: var(--fu-accent); font-size: 13px; font-weight: 750; pointer-events: none;
+}
 :host(.glow-practice-workspace) .deck-association img { border: 1px solid var(--fu-line); }
+:host(.glow-practice-workspace) .lyrics-dots { color:var(--fu-muted); letter-spacing:.12em; }
+:host(.glow-practice-workspace) .glow-lyrics-practice { min-width: 0; }
+:host(.glow-practice-workspace) .glow-lyrics-toolbar {
+  display: grid; grid-template-columns: minmax(48px,1fr) auto; gap: 12px; align-items: center;
+  padding: 4px 5px 4px 12px; border-radius: 20px; border: 1px solid var(--en-rim);
+  background: var(--en-glass); backdrop-filter: blur(14px) saturate(1.3);
+}
+:host(.glow-practice-workspace) .glow-lyrics-progress { min-width: 0; display: grid; gap: 4px; }
+:host(.glow-practice-workspace) .glow-lyrics-progress small { color: var(--fu-text); font-size: 12px; font-variant-numeric: tabular-nums; }
+:host(.glow-practice-workspace) .glow-lyrics-progress .bar { margin: 0; }
+:host(.glow-practice-workspace) .glow-lyrics-progress .bar i { transition: width 320ms var(--ease); }
+:host(.glow-practice-workspace) .glow-lyrics-controls { display: flex; gap: 1px; }
+:host(.glow-practice-workspace) .glow-lyrics-controls button {
+  display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  border: 0; border-radius: 13px; background: transparent;
+  color: var(--fu-text); font: 700 12px var(--fu-font); cursor: pointer;
+  transition: color 180ms ease, background-color 240ms ease, transform 200ms var(--ease);
+}
+:host(.glow-practice-workspace) .glow-lyrics-controls button[aria-pressed="true"] {
+  color: var(--a4); background: color-mix(in srgb,var(--a4) 13%,transparent);
+}
+:host(.glow-practice-workspace) .glow-lyrics-controls button:active { transform: scale(.92); }
+:host(.glow-practice-workspace) .glow-lyrics-controls button:disabled { opacity: .4; cursor: default; }
+:host(.glow-practice-workspace) .glow-lyrics-controls svg { width: 18px; height: 18px; }
+:host(.glow-practice-workspace) .glow-lyrics-task { position: relative; margin: 14px 0 4px; }
+:host(.glow-practice-workspace) .glow-lyrics-task .lyrics-line {
+  margin: 0; min-height: 44px; overflow-wrap: anywhere; text-align: center;
+  font-size: clamp(22px, 5.5vw, 28px); line-height: 1.64;
+}
+:host(.glow-practice-workspace) .glow-lyrics-task .lyrics-gap {
+  display: inline-flex; align-items: center; justify-content: center; gap: .12em;
+  min-height: 1.32em; min-width: min(var(--gap-width,2em),100%); max-width: 100%;
+  padding: 0 .30em; margin: 0 2px; vertical-align: middle; line-height: 1.16;
+  border: 1px solid color-mix(in srgb,var(--fu-text) 16%,transparent); border-radius: .44em;
+  background: var(--en-control); color: var(--fu-text);
+  transition: color 180ms ease, background-color 260ms ease, box-shadow 280ms ease, border-color 260ms ease;
+}
+:host(.glow-practice-workspace) .glow-lyrics-task .lyrics-gap[data-current="true"] {
+  border-color: color-mix(in srgb,var(--a4) 56%,transparent);
+  background: linear-gradient(145deg,rgb(255 255 255 / .14),transparent),
+    color-mix(in srgb,var(--a3) 16%,transparent);
+  backdrop-filter: blur(7px) saturate(1.2);
+  box-shadow: inset 0 1px rgb(255 255 255 / .2), 0 0 12px color-mix(in srgb,var(--a3) 12%,transparent);
+}
+:host(.glow-practice-workspace) .glow-lyrics-task .lyrics-gap[data-filled="true"] { color: var(--a4); }
+:host(.glow-practice-workspace) .glow-lyrics-task .lyrics-dots {
+  display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .19em;
+}
+:host(.glow-practice-workspace) .glow-lyrics-task .lyrics-dots i {
+  flex: none; width: .14em; height: .14em; border-radius: 50%;
+  background: color-mix(in srgb,var(--fu-text) 52%,transparent);
+}
+:host(.glow-practice-workspace) .glow-lyrics-task .lyrics-gap[data-current="true"] .lyrics-dots i {
+  background: var(--a4); box-shadow: 0 0 5px color-mix(in srgb,var(--a3) 58%,transparent);
+}
+:host(.glow-practice-workspace) .glow-lyrics-task > flow-field { position: absolute; inset: 0; opacity: 0; }
+:host(.glow-practice-workspace) .glow-lyrics-task > flow-field::part(input) { min-height: 44px; font-size: 18px; }
+:host(.glow-practice-workspace) .glow-lyrics-task:focus-within .lyrics-gap[data-current="true"] { border-color: var(--a4); }
+:host(.glow-practice-workspace) .glow-lyrics-translation { margin: 0 0 8px; text-align: center; }
+:host-context(html[data-reduce="true"]) .glow-lyrics-practice *,
+:host-context(html[data-motion="off"]) .glow-lyrics-practice * { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  :host-context(html:not([data-motion="on"])) .glow-lyrics-practice * { transition: none; }
+}
 `);
 
 export class FlowEnglishWorkspace extends FlowControl{
- constructor(){super();this.shadowRoot.adoptedStyleSheets=[...this.shadowRoot.adoptedStyleSheets,sheet,nativeComposition,lessonComposition,glowComposition];this._model={version:1,status:'starting',revision:0,data:{},capabilities:{},catalog:[]};this._tab='today';this._course='hub';this._filters={words:'learning',q:'',phraseQ:''};this._pending=new Map();this._drafts=new Map();this._sequence=0;this._epoch=0;this._notice='';this._openUnit=null;}
+ constructor(){super();this.shadowRoot.adoptedStyleSheets=[...this.shadowRoot.adoptedStyleSheets,sheet,nativeComposition,lessonComposition,glowComposition];this._model={version:1,status:'starting',revision:0,data:{},capabilities:{},catalog:[]};this._tab='today';this._course='hub';this._filters={words:'learning',q:'',phraseQ:''};this._pending=new Map();this._drafts=new Map();this._sequence=0;this._epoch=0;this._notice='';this._openUnit=null;this.bindDeckSwipe();}
+ bindDeckSwipe(){
+  const root=this.shadowRoot;
+  let gesture=null, suppressClick=false;
+  const reset=()=>{
+   if(!gesture)return;
+   const {card,mark}=gesture;
+   card.classList.remove('is-swiping');
+   card.style.removeProperty('--deck-shift');
+   card.style.removeProperty('--deck-tilt');
+   mark.textContent='';
+   gesture=null;
+  };
+  root.addEventListener('pointerdown',event=>{
+   if(!event.isPrimary)return;
+   reset();
+   suppressClick=false;
+   const hit=event.target.closest?.('[data-deck-swipe]');
+   if(!hit||event.button!==0||hit.disabled)return;
+   const card=hit.closest('.deck');
+   gesture={hit,card,mark:card.querySelector('.deck-swipe-mark'),owner:this._model.owner,id:event.pointerId,x:event.clientX,y:event.clientY};
+   hit.setPointerCapture(event.pointerId);
+  });
+  const horizontal=(dx,dy)=>Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.3;
+  root.addEventListener('pointermove',event=>{
+   if(gesture?.id!==event.pointerId)return;
+   const {card,mark,x,y}=gesture,dx=event.clientX-x;
+   if(!horizontal(dx,event.clientY-y)){
+    card.classList.remove('is-swiping');
+    mark.textContent='';
+    return;
+   }
+   suppressClick=true;
+   mark.textContent=dx>0?'Знаю':'Не знаю';
+   if(document.documentElement.dataset.reduce==='true'||document.documentElement.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+   const shift=Math.max(-120,Math.min(120,dx));
+   card.style.setProperty('--deck-shift',shift+'px');
+   card.style.setProperty('--deck-tilt',shift/18+'deg');
+   card.classList.add('is-swiping');
+  });
+  root.addEventListener('pointerup',event=>{
+   if(gesture?.id!==event.pointerId)return;
+   const {hit,card,owner,x,y}=gesture,dx=event.clientX-x,dy=event.clientY-y;
+   const accepted=hit.isConnected&&hit.hasAttribute('data-deck-swipe')&&this.ready&&this._model.owner===owner
+    &&horizontal(dx,dy)&&Math.abs(dx)>=Math.max(52,card.clientWidth*.2);
+   suppressClick ||= Math.hypot(dx,dy)>10;
+   reset();
+   if(accepted)this.request('deck.answer',{know:dx>0});
+  });
+  for(const event of ['pointercancel','lostpointercapture'])root.addEventListener(event,e=>{if(gesture?.id===e.pointerId)reset();});
+  root.addEventListener('click',event=>{
+   if(!suppressClick||!event.detail||!event.target.closest?.('.deck-flip'))return;
+   suppressClick=false;
+   event.preventDefault();
+   event.stopImmediatePropagation();
+  },true);
+ }
  get model(){return clone(this._model);}set model(value){const next=clone(value),old=this._model,oldKey=this.taskKey;this._model=next;if(oldKey!==this.taskKey){clearTimeout(this._draftTimer);for(const key of this._drafts.keys())if(key.startsWith(oldKey+':'))this._drafts.delete(key);}if(next.rawStep?.result||next.task?.answer){for(const key of[this.taskKey+':answer',this.taskKey+':lyrics',this.taskKey+':lesson-answer']){const row=this._drafts.get(key);if(row)row.dirty=false;}}if(old.owner!==undefined&&old.owner!==next.owner){this.closeWindows();this._course='hub';this._openUnit=null;this._theoryReturn=null;}this.render();if(old.nativeView?.kind==='theory'&&!next.nativeView&&this._theoryReturn?.key===this.taskKey){const restore=this._theoryReturn;this._theoryReturn=null;queueMicrotask(()=>{const field=this._root?.querySelector('[data-input=lesson-answer]')?.shadowRoot?.querySelector('input');if(this.taskKey===restore.key&&field){field.focus({preventScroll:true});field.setSelectionRange?.(restore.start,restore.end);}});}}
  get tab(){return this._tab;}set tab(value){if(tabs.some(([key])=>key===value)){this._tab=value;this.render();}}
  get hasOpenEditor(){return !!this._readerImport;}get dirty(){return [...this._drafts.values()].some(row=>row.dirty);}
@@ -138,7 +266,17 @@ export class FlowEnglishWorkspace extends FlowControl{
  unavailable(title,reason,icon='book'){return `<section class="panel empty">${mapIcon(icon)}<h3>${esc(title)}</h3><p class="muted">${esc(reason)}</p></section>`;}
  selectTab(tab){this._tab=tab;this._notice='';this.render();if(this._model.task){this.request('close',{}, {afterTab:tab});return;}if(tab==='read'&&this._model.reader?.capabilities?.reader&&!this._model.reader.catalog&&!this._model.reader.book)this.request('reader.catalog');if(tab==='chat'&&this._model.chat)this.request('chat.restore');const resources={today:['today'],words:['words','wordlist'],course:['course','practiceprogress'],read:[],chat:[],progress:['progress']}[tab]||[];for(const resource of resources)if((resource!=='practiceprogress'||this.cap.authoredPractice)&&!this._model.data?.[resource])this.request('load',{resource,args:resource==='wordlist'?{filter:this._filters.words,q:this._filters.q}:{}});}
  render(){if(!this._root)return;this._tabs.value=this._tab;const s=this._model;this.shadowRoot.querySelector('.module-tabs').hidden=!!s.task||!!s.nativeView;let html;if(s.status!=='ready')html=this.unavailable(s.status==='starting'?'Подключаем обучение':'Английский недоступен',s.error||'Нужен владелец учебной сессии');else if(s.nativeView?.kind==='theory')html=this.nativeTheory(s.nativeView.theory);else if(s.task?.deck)html=this.deck(s.task.deck,true);else if(s.taskKind==='deck'&&s.task)html=this.deck();else if(['lesson','exercise','rule'].includes(s.taskKind)&&s.task)html=this.nativeLesson();else if(s.taskKind==='practice'&&s.task)html=this.practice();else html=this[this._tab]();const template=document.createElement('template');template.innerHTML=html;patch(this._root,template.content);this.syncInputs();const signature=[this.taskKey,this._tab,this._course,s.taskKind,s.nativeView?.theory?.key||''].join('|');if(this._sceneSignature&&this._sceneSignature!==signature&&!document.hidden&&document.documentElement.dataset.motion!=='off'&&document.documentElement.dataset.reduce!=='true'&&!(matchMedia('(prefers-reduced-motion:reduce)').matches&&document.documentElement.dataset.motion!=='on')){const pose=getComputedStyle(this._root),from={opacity:pose.opacity,transform:pose.transform==='none'?'translateY(5px)':pose.transform};this._sceneMotion?.cancel();this._sceneMotion=trackMotion(this._root.animate([from,{opacity:1,transform:'translateY(0)'}],{duration:480,easing:'cubic-bezier(.22,.75,.2,1)'}));}this._sceneSignature=signature;const sync=this.shadowRoot.querySelector('.sync'),pending=s.sync?.pending||0,failed=(s.sync?.failed||0)+(s.sync?.quarantined||0);sync.innerHTML=failed?`<span class="copy error">Не доставлено: ${failed}</span>${this.button('Повторить','retry',{}, {key:'retry'})}`:pending?`<span class="copy">На устройстве · ждут подтверждения: ${pending}</span>${s.error?this.button('Повторить','retry',{}, {key:'retry'}):''}`:'';sync.hidden=!failed&&!pending;this.shadowRoot.querySelector('.notice').textContent=this._notice||s.error||s.reader?.error||s.chat?.error||'';}
- syncInputs(){for(const node of this._root.querySelectorAll('[data-input]')){const kind=node.dataset.input,key=this.inputKey(kind),local=this._drafts.get(key);const value=local?.dirty?local.value:kind==='answer'?(this._model.rawStep?.result&&typeof this._model.rawStep?.answer==='string'?this._model.rawStep.answer:this._model.task?.draft||''):kind==='lesson-answer'?this._model.task?.draft||'':kind==='lyrics'?this._model.rawStep?.typed||'':kind==='search'?this._filters.q:kind==='chat'?this._model.chat?.chat?.draft||'':this._drafts.get(kind)?.value||'';if(node.value!==value)node.value=value;}}
+ syncInputs(){for(const node of this._root.querySelectorAll('[data-input]')){const kind=node.dataset.input,key=this.inputKey(kind),local=this._drafts.get(key);const value=local?.dirty?local.value:kind==='answer'?(this._model.rawStep?.result&&typeof this._model.rawStep?.answer==='string'?this._model.rawStep.answer:this._model.task?.draft||''):kind==='lesson-answer'?this._model.task?.draft||'':kind==='lyrics'?this._model.rawStep?.typed||'':kind==='search'?this._filters.q:kind==='chat'?this._model.chat?.chat?.draft||'':this._drafts.get(kind)?.value||'';if(node.value!==value)node.value=value;
+  if(kind==='lyrics'&&node.closest('.glow-lyrics-task')){
+   const input=node.shadowRoot?.querySelector('input');
+   if(input&&input.autocomplete!=='off'){
+    input.autocomplete='off';
+    input.autocapitalize='none';
+    input.spellcheck=false;
+    input.lang='en';
+   }
+  }
+ }}
  today(){
  const t=this._model.data?.today;if(!t)return this.loadEmpty('today','Занятие на сегодня');
  const plan=t.plan||{},unit=t.unit||{},words=t.words||{};
@@ -173,11 +311,13 @@ export class FlowEnglishWorkspace extends FlowControl{
     this.button('Знаю','deck.answer',{know:true},{disabled:!this.ready});
   return `${embedded?this.nativeTop():`<section class="panel"><div class="task-top">${this.button('Закончить','close',{}, {icon:'close',variant:'icon'})}
     ${this.bar(d.i,d.queue?.length)}<small>${number(d.i+1)} / ${number(d.queue?.length)}</small></div></section>`}
-    <section class="panel deck" data-key="deck:${esc(this.taskKey)}"><button class="deck-flip" type="button" data-command="deck.flip"
+    <section class="panel deck" data-key="deck:${esc(this.taskKey)}:${d.i}"><button class="deck-flip" type="button" data-command="deck.flip"
+    ${glow&&this.ready&&!d.answer?'data-deck-swipe':''}
     aria-label="Перевернуть карточку" ${!this.ready?'disabled':''}></button><div><p class="kicker">${word.again?'Ещё раз':word.isNew?'Новое слово':'Повторить'}${word.level?' · '+esc(word.level):''}</p>
     <h2 class="deck-word" lang="en">${esc(word.en)}</h2><small>${esc([word.ipa?'/'+word.ipa+'/':'',word.pos].filter(Boolean).join(' · '))}</small>
     ${back?`${this.deckTranslation(word)}${word.ex?`<div class="example"><strong lang="en">${esc(word.ex)}</strong><small>${esc(word.exRu)}</small></div>`:''}`:
-    glow?'<small class="flip-hint">Нажмите, чтобы перевернуть</small>':''}</div></section>
+    glow?'<small class="flip-hint">Нажмите, чтобы перевернуть</small>':''}</div>
+    ${glow?'<span class="deck-swipe-mark" aria-hidden="true"></span>':''}</section>
     <section class="panel flat deck-actions"><flow-actions>${actions}</flow-actions>
     <p class="muted">${finite(d.newGoal)?'Новых к изучению: '+number(d.newUnknown)+' / '+number(d.newGoal):''}</p></section>`;
  }
@@ -247,7 +387,8 @@ export class FlowEnglishWorkspace extends FlowControl{
    return `<div class="native-run">${top}<section class="panel" data-key="native-step:${esc(this.taskKey)}">${body}${voice}</section></div>`;
  }
 
- practice(){const s=this._model,task=s.task,q=s.resolvedStep||s.step,raw=s.rawStep||{},readiness=s.readiness||{},isLyrics=task.mediaStyle==='lyrics';if(task.blockedReason)return this.unavailable('Материал обновился','Прежние ответы сохранены на устройстве. Выбери другое занятие.');if(!q||task.index>=task.items.length)return `<section class="panel empty">${mapIcon(s.confirmed?'check':'study')}<h2>${s.confirmed?'Занятие завершено':'Ответы на устройстве'}</h2><p class="lead">${esc(task.title)}</p>${task.result?.summary?this.summary(task.result.summary):''}${!s.confirmed?'<p class="muted">Подтверждение завершения ещё не получено.</p>':''}<flow-actions>${this.button('К практике','close')}</flow-actions></section>`;
+ practice(){const s=this._model,task=s.task,q=s.resolvedStep||s.step,raw=s.rawStep||{},readiness=s.readiness||{},isLyrics=task.items?.[0]?.stage==='lyrics';if(task.blockedReason)return this.unavailable('Материал обновился','Прежние ответы сохранены на устройстве. Выбери другое занятие.');if(!q||task.index>=task.items.length)return `<section class="panel empty">${mapIcon(s.confirmed?'check':'study')}<h2>${s.confirmed?'Занятие завершено':'Ответы на устройстве'}</h2><p class="lead">${esc(task.title)}</p>${task.result?.summary?this.summary(task.result.summary):''}${!s.confirmed?'<p class="muted">Подтверждение завершения ещё не получено.</p>':''}<flow-actions>${this.button('К практике','close')}</flow-actions></section>`;
+ if(isLyrics&&this.classList.contains('glow-practice-workspace'))return this.glowLyricsPractice(task,q,raw,readiness);
  const top=`<section class="panel"><div class="task-top">${this.button('Закончить','close',{}, {icon:'close',variant:'icon'})}${this.bar(task.index,task.items.length)}<small>${number(task.index+1)} / ${number(task.items.length)}</small></div><div class="source-meta"><span>${esc(task.title)}</span>${q.section?`<span>${esc(q.section)}</span>`:''}</div></section>`;
  let body=`<p class="kicker">${esc(q.section||task.level||'Практика')}</p>${q.title?`<h2>${esc(q.title)}</h2>`:''}<p class="question">${esc(q.prompt)}</p>${q.text?`<p class="lead transcript">${esc(q.text)}</p>`:''}${q.dialogue?`<p class="lead transcript" lang="en">${esc(q.dialogue)}</p>`:''}${q.preparation?`<p class="muted">${esc(q.preparation)}</p>`:''}${q.formula?`<p class="formula">${esc(q.formula)}</p>`:''}`;
  if(q.examples?.length)body+=`<div class="examples">${q.examples.map((row,index)=>(q.phonetics?row:[row]).map((example,part)=>`<div class="example"><strong lang="en">${esc(Array.isArray(example)?example[0]:example.word)}</strong><small>${esc(Array.isArray(example)?example[1]:example.ru)}</small>${this.cap.actions?.practicePreview?`<div class="actions">${this.button('Послушать','practice.preview',{example:index,part},{variant:'ghost',disabled:!this.ready})}</div>`:''}</div>`).join('')).join('')}</div>`;
@@ -264,7 +405,49 @@ export class FlowEnglishWorkspace extends FlowControl{
  body+=`<div class="actions"><flow-actions>${raw.result||['info','decision','speak'].includes(q.kind)||isLyrics?this.button(task.index===task.items.length-1?'Завершить':'Дальше','practice.next',{}, {disabled:!canNext}):this.button('Проверить','ui.answer',{}, {disabled:!canSubmit})}</flow-actions></div>${!raw.result?`<div class="actions"><flow-actions>${this.button('Открыть текст','practice.hint',{}, {variant:'ghost',disabled:!this.ready})}${this.button('Пропустить','practice.skip',{}, {variant:'ghost',disabled:!readiness.canSkip||!this.ready})}</flow-actions></div>`:''}`;
  const terms=raw.result?[...(q.target?[q.target]:[]),...(q.pairs||[])].filter(term=>typeof term.word==='string'&&typeof term.ru==='string'&&term.word.trim()&&term.ru.trim()):[];
  return top+`<section class="panel" data-key="practice:${esc(this.taskKey)}">${body}</section>`+(terms.length?`<section class="panel"><h3>В мой словарь</h3>${terms.map((term,index)=>`<div class="row"><div class="copy"><strong>${esc(term.word)}</strong><small>${esc(term.ru)}</small></div>${this.button(raw.wordSaves?.[index]?.ok?'В словаре':raw.wordSaves?.[index]==='pending'?'Ждёт подтверждения':'Добавить','practice.word',{index:task.index,term:index},{disabled:!!raw.wordSaves?.[index]})}</div>`).join('')}</section>`:'');}
- lyrics(q,raw){const answered=raw.answers||[];let at=0,line='';for(const [i,gap]of(q.gaps||[]).entries()){line+=esc(q.en?.slice(at,gap.start)||'')+`<span class="lyrics-gap" data-current="${i===answered.length}">${esc(answered[i]||'…')}</span>`;at=gap.end;}line+=esc(q.en?.slice(at)||'');return `<p class="lyrics-line" lang="en">${line}</p>${answered.length<(q.gaps?.length||0)?`<div class="field"><flow-field data-key="lyrics:${esc(this.taskKey)}" data-input="lyrics" placeholder="Пропущенное слово" aria-label="Пропущенное слово" maxlength="200" ${raw.result||!this.ready?'disabled':''}></flow-field></div>`:''}${raw.showTranslation?`<p class="muted">${esc(q.explain)}</p>`:''}`;}
+ glowLyricsPractice(task,q,raw,readiness){
+  const busy=!this.ready,playBlocked=busy||!this.cap.audio?.play||!q.clips?.length||!!raw.result;
+  const icon=body=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  const control=(title,action,body,args={},disabled=busy,pressed=null)=>`<button type="button" data-command="${action}"
+    data-args="${esc(JSON.stringify(args))}" aria-label="${title}" title="${title}"${disabled?' disabled':''}
+    ${pressed===null?'':` aria-pressed="${pressed}"`}>${body}</button>`;
+  const heard=readiness.needs?.length&&readiness.needs.every(key=>readiness.heard?.includes(key));
+  return `<section class="glow-lyrics-practice" data-key="lyrics-practice:${esc(task.sessionId)}">
+    <div class="glow-lyrics-toolbar"><div class="glow-lyrics-progress"><small>${number(task.index+1)} / ${number(task.items.length)}</small>
+      ${this.bar(task.index,task.items.length)}</div>
+      <div class="glow-lyrics-controls" role="group" aria-label="Управление строкой">
+        ${control('Послушать','practice.play',icon('<path d="M8 5.5v13l10.5-6.5Z"/>'),{key:'clip:0'},playBlocked)}
+        ${control('Медленнее','practice.play','0,75×',{key:'clip:0',slow:true},playBlocked)}
+        ${control('Перевод','practice.translation','EN/RU',{},busy,!!raw.showTranslation)}
+        ${control('Открыть текст','practice.hint',icon('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>'),{},busy||!!raw.result)}
+      </div></div>
+    ${this.lyrics(q,raw,true)}
+    ${raw.assistance?.shown&&!raw.result?`<aside class="formula transcript" lang="en">${esc(q.en||q.transcript)}</aside>`:''}
+    ${heard?`<p class="muted" role="status">Запись прослушана</p>`:''}
+    ${raw.result?this.result(q,raw):''}
+    </section>`;
+ }
+ lyrics(q,raw,inline=false){
+  const answered=raw.answers||[],glow=this.classList.contains('glow-practice-workspace');
+  let at=0,line='';
+  for(const [i,gap] of (q.gaps||[]).entries()){
+   const active=i===answered.length,typed=active?raw.typed||'':'';
+   const count=Math.max(0,gap.text.length-typed.length);
+   const empty=inline?esc(typed)+`<span class="lyrics-dots" aria-hidden="true">${'<i></i>'.repeat(count)}</span>`
+     :glow?esc(typed)+`<span class="lyrics-dots">${'·'.repeat(count)}</span>`:'…';
+   line+=esc(q.en?.slice(at,gap.start)||'')+`<span class="lyrics-gap" data-current="${active}" data-filled="${!!answered[i]}"
+     ${inline?`style="--gap-width:${Math.min(8,gap.text.length*.49+.58)}em"`:''}>${answered[i]?esc(answered[i]):empty}</span>`;
+   at=gap.end;
+  }
+  line+=esc(q.en?.slice(at)||'');
+  const field=inline||answered.length<(q.gaps?.length||0)?`<flow-field
+   data-key="lyrics:${esc(inline?this._model.task?.sessionId:this.taskKey)}" data-input="lyrics" placeholder="Пропущенное слово" aria-label="Пропущенное слово"
+   maxlength="200" ${raw.result||!this.ready?'disabled':''}></flow-field>`:'';
+  const text=`<p class="lyrics-line" lang="en">${line}</p>`;
+  const translation=raw.showTranslation?`<p class="muted glow-lyrics-translation" lang="ru">${esc(q.explain)}</p>`:'';
+  return inline?`<div class="glow-lyrics-task">${text}${field}</div>${translation}`
+    :text+(field?`<div class="field">${field}</div>`:'')+translation;
+ }
  result(q,raw){const r=raw.result;let expected=r.expected;if(Array.isArray(expected))expected=q.kind==='order'?expected.map(id=>q.parts?.find(part=>part.id===id)?.text||id).join(' '):q.kind==='match'?null:expected.join(' · ');return `<section class="result" role="status" aria-live="polite" data-correct="${r.correct}"><h3>${r.correct===null?'Сравни с образцом':r.correct?'Верно'+(raw.assisted||raw.hinted||raw.assistance?.shown?' с поддержкой':''):'Разберём ответ'}</h3>${expected?`<p class="lead">${esc(expected)}</p>`:''}${q.explain?`<p class="muted">${esc(q.explain)}</p>`:''}${r.correct===null&&q.kind==='write'&&!raw.selfcheck?`<p class="muted">Самопроверка по смыслу</p><div class="actions"><flow-actions>${this.button('Смысл передан','practice.self',{value:'ready'},{disabled:!this._model.readiness?.canSelfCheck})}${this.button('Нужна практика','practice.self',{value:'need-practice'},{variant:'ghost',disabled:!this._model.readiness?.canSelfCheck})}</flow-actions></div>`:''}</section>`;}
  summary(summary){return `<p class="muted">${[['independent','Самостоятельно'],['aided','С поддержкой'],['selfcheck','Самопроверка'],['skipped','Пропущено']].filter(([key])=>finite(summary[key])).map(([key,label])=>`${label}: ${number(summary[key])}`).join(' · ')}</p>`;}
  input(event){const node=event.composedPath().find(node=>node?.dataset?.input);if(!node)return;const kind=node.dataset.input,key=this.inputKey(kind),previous=this._drafts.get(key);this._drafts.set(key,{value:node.value,dirty:true,generation:(previous?.generation||0)+1});clearTimeout(this._draftTimer);if(kind.startsWith('book-'))return;this._draftTimer=setTimeout(()=>this.flushDraft(kind,key),180);}

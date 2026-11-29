@@ -167,7 +167,19 @@ export function createPracticeSongs({ host, active, onOpen }) {
       }
     }
   }
-  function add() {
+  const lookup = (track, word, line) => track.local
+    ? Promise.resolve(track.marks?.[word] || {})
+    : request(owner(), 'songlookup', { id: track.id, word, sentence: line.en });
+  async function learnWord(track, args) {
+    const binding = owner();
+    if (!track.local) return (await request(binding, 'songmark', { id: track.id, ...args })).marks;
+    await request(binding, 'songlearn', args);
+    const marks = { ...track.marks, [args.word]: { ru: args.ru } };
+    await localStore(binding.lease.scope, 'put', { ...track, marks });
+    if (!valid(binding)) throw Error('Подключение Английского изменилось');
+    return marks;
+  }
+  function add(query = '') {
     closeEditor();
     const binding = owner();
     openSy(`<form data-song-add><div class="syh">Добавить песню</div>
@@ -175,7 +187,7 @@ export function createPracticeSongs({ host, active, onOpen }) {
       <div class="glow-practice-form" data-song-fields></div><p role="status" data-song-add-status></p>
       <button type="submit" class="btn main sygo">Найти</button><div data-song-results></div></form>`, sheet => {
       const form = $('[data-song-add]', sheet);
-      const value = editor = { binding, form, sheet, serial: 0, query: {},
+      const value = editor = { binding, form, sheet, serial: 0, query: { youtube: query },
         note: $('[data-song-add-status]', form), fields: $('[data-song-fields]', form),
         results: $('[data-song-results]', form), submit: $('button[type="submit"]', form) };
       syOnClose = () => { if (editor === value) closeEditor(); };
@@ -195,6 +207,7 @@ export function createPracticeSongs({ host, active, onOpen }) {
         }
       };
       renderFields(value, 'youtube');
+      if (query) void submit(value);
     });
   }
   function haltImport() { importing?.abort(); importing = null; }
@@ -223,5 +236,5 @@ export function createPracticeSongs({ host, active, onOpen }) {
       return validTrack() ? saved : null;
     } finally { if (importing === controller) importing = null; }
   }
-  return { add, list, track, importLyrics, stop(hide = false) { closeEditor(hide); haltImport(); } };
+  return { add, list, track, lookup, learnWord, importLyrics, stop(hide = false) { closeEditor(hide); haltImport(); } };
 }

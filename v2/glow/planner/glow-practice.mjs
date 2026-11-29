@@ -8,7 +8,7 @@ const practiceScreens = {
   english: ['enrun', 'endeck', 'enphoto', 'encourse', 'enphr', 'enprog', 'enlist', 'enchat', 'enread', 'ensong'],
   piano: ['pnrun'],
 };
-const focusRoutes = ['sprun', 'enrun', 'endeck', 'enphoto', 'enread', 'enchat', 'pnrun'];
+const focusRoutes = ['sprun', 'enrun', 'endeck', 'enphoto', 'enread', 'ensong', 'enchat', 'pnrun'];
 
 export function connectGlowPractice({ prototypeSport = false } = {}) {
   SUBS.enphoto = 'practice';
@@ -46,20 +46,70 @@ export function connectGlowPractice({ prototypeSport = false } = {}) {
     .glow-camera-preview { aspect-ratio: 4 / 3; border-radius: 22px; overflow: hidden; position: relative; }
     .glow-camera-preview video { width: 100%; height: 100%; object-fit: cover; display: block; }
     #sySheet [data-practice-camera] [hidden], .screen[data-s="ensong"] [hidden] { display: none !important; }
-    [data-practice-camera] :is(.glow-practice-actions, [data-camera-measurement]), .screen[data-s="ensong"] [data-song-lyrics] { margin-top: 10px; }
+    [data-practice-camera] :is(.glow-practice-actions, [data-camera-measurement]) { margin-top: 10px; }
     [data-practice-camera] .syq { margin-bottom: 8px; }
     [data-song-add] [data-song-results] { margin-top: 12px; }
-    .glow-song-source[aria-pressed="true"], [data-song-line][aria-current="true"] {
-      background: color-mix(in srgb, var(--a3) 19%, transparent);
+    .glow-song-source[aria-pressed="true"] { background: color-mix(in srgb, var(--a3) 19%, transparent); }
+    [data-song-search] button { flex: none; display: grid; place-items: center; width: 32px; height: 44px; color: var(--muted); }
+    [data-song-search] button svg { width: 17px; height: 17px; }
+    [data-song-search] input { min-width: 0; }
+    .phone:has(.screen.on[data-s="enrun"]) .dock { visibility: hidden; }
+    .eg-song-view > [data-song-status] { grid-row: 2; padding-inline: 6px; margin: 0; }
+    .eg-song-view [data-song-fallback] { display: inline-block; margin-inline-start: 6px; color: var(--a4); }
+    .screen[data-s="ensong"] [data-song-video] { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+    .screen[data-s="ensong"] [data-song-video] iframe { display: block; width: 100%; height: 100%; border: 0; }
+    .screen[data-s="ensong"] .eg-song-options {
+      position: absolute; inset: 10px 10px auto auto; z-index: 6; display: grid; place-items: center;
+      width: 44px; height: 44px; border-radius: 16px; color: var(--text);
     }
-    .screen[data-s="ensong"] audio { max-width: 100%; width: 100%; }
+    .screen[data-s="ensong"] .eg-song-options svg { width: 19px; height: 19px; }
+    .screen[data-s="ensong"] .eglyr {
+      --lyric-tint: color-mix(in srgb, var(--a2) 76%, var(--a3));
+      --lyric-glass: linear-gradient(145deg, rgba(255,255,255,.21), transparent 57%),
+        linear-gradient(16deg, color-mix(in srgb, var(--lyric-tint) 60%, transparent), color-mix(in srgb, var(--lyric-tint) 24%, transparent));
+    }
+    .screen[data-s="ensong"] .eglyr :is(p, .egw, small) { user-select: text; -webkit-user-select: text; }
+    .screen[data-s="ensong"] .eglyr .eg-lyric-selection i {
+      background: var(--lyric-glass);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.24), inset 0 0 0 1px rgba(255,255,255,.11);
+    }
+    .screen[data-s="ensong"] .eglyr .eg-lyric-selection i {
+      backdrop-filter: blur(7px) saturate(1.24);
+      -webkit-backdrop-filter: blur(7px) saturate(1.24);
+    }
+    .screen[data-s="ensong"] .eg-lyric-selection { position: absolute; inset: 0; pointer-events: none; }
+    .screen[data-s="ensong"] .eg-lyric-selection i { position: absolute; border-radius: 7px; }
+    .screen[data-s="ensong"] .eglyr .is-selecting .egl { opacity: 1; color: var(--muted); }
+    .screen[data-s="ensong"] .eglyr .is-selecting .egl p { color: var(--muted); }
+    .screen[data-s="ensong"] .eglyr .is-selecting ::selection { color: var(--text); background: transparent; }
+    .screen[data-s="ensong"] :is(.egw, .egl, .eg-song-options):focus-visible { outline: 2px solid var(--a4); outline-offset: 2px; }
+    [data-song-exercise-picker] [hidden] { display: none !important; }
+    .screen[data-s="ensong"] .egpop { max-width: calc(100% - 16px); }
+    .screen[data-s="ensong"] .egpop form { display: grid; gap: 4px; }
+    .screen[data-s="ensong"] .egpop input { width: 100%; font-size: 16px; }
+    .screen[data-s="enrun"]:has(.glow-song-exercise-video) { padding-bottom: 30px; }
+    .glow-song-exercise-video[hidden] { display: none; }
+    .glow-song-exercise-video {
+      position: relative; margin: 0 auto 10px; width: min(100%, 56dvh); aspect-ratio: 16/9;
+      overflow: hidden; border-radius: 22px; background: #09090d;
+    }
+    .phone.kbon .glow-song-exercise-video {
+      width: min(100%, clamp(196px, calc((100dvh - var(--kb, 0px)) * .61), 350px));
+    }
+    .glow-song-exercise-video :is(video, iframe) { display: block; width: 100%; height: 100%; border: 0; object-fit: contain; }
+    .glow-song-exercise-error {
+      position: absolute; inset: 0; display: grid; place-content: center; gap: 8px; padding: 12px;
+      text-align: center; font-size: 13px; color: var(--text); background: rgb(9 9 13 / .86);
+    }
+    .glow-song-exercise-error[hidden] { display: none; }
+    .glow-song-exercise-error a { color: var(--a4); }
     #egBody :is(.ezhero, .ezcourse) .ezt > :is(b, small) { white-space: normal; overflow-wrap: anywhere; }
     #egBody .ezsteps > span { justify-content: center; }
     #egBody :is(.ezfind .syq, .ezmini button, .ezsay, .ezchips button) { min-height: 44px; }
     #egBody .ezwr :is(b, span) { white-space: normal; overflow-wrap: anywhere; }
     #egBody[data-english-tab="media"] .sylab { margin-block: 8px 4px; }
     #egBody .ezup { min-height: 44px; padding-inline: 8px; border-radius: 12px; color: var(--a4); }
-    #egBody .ezsong > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+    #egBody .ezsong > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
     @media (max-width:360px) {
       #egBody .ezvocab .ezh1 { gap: 10px; }
       #egBody .ezbands { display: none; }

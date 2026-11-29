@@ -3227,9 +3227,11 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js")
   .then(registration => { if (navigator.onLine) registration.active?.postMessage("flow-warm-classic"); })
   .catch(() => {});
 </script>
+<link href="./glow/assets/lyric-lens.css?v=5ea6eec582" rel="stylesheet">
+<script src="./glow/assets/lyric-lens.js?v=985cc95c79" defer></script>
 </head>
 <body>
-<script src="./glow/glow-plan-boot.js?v=bc771c463b"></script>
+<script src="./glow/glow-plan-boot.js?v=82e0eafeef"></script>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <filter id="glow-card-smear" x="-45%" y="-8%" width="190%" height="116%" color-interpolation-filters="sRGB"><feGaussianBlur id="glow-card-radius" stdDeviation="0 0"/></filter>
