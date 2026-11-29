@@ -542,20 +542,32 @@ export function connectGlowEnglish(env) {
     const media = exercisePlayer;
     if (!media || signal.aborted || !isCurrent()) return;
     const key = work?.taskKey;
-    let entered = false;
+    let entered = false, clock, previousTime, previousPaused;
     finishedLyric = '';
     const listeners = new AbortController();
-    const stop = () => { listeners.abort(); signal.removeEventListener('abort', stop); media.pause(); };
+    const stop = () => {
+      clearInterval(clock);
+      listeners.abort();
+      signal.removeEventListener('abort', stop);
+      media.pause();
+    };
     const sample = (ended = false) => {
       if (signal.aborted || !isCurrent()) return stop();
       const time = media.currentTime;
+      const paused = media.paused;
+      const atBoundary = time >= clip.end;
       // YouTube can still report the previous position while seeking to the new clip.
       if (!entered) {
-        if (media.paused || time < clip.start - .15 || time >= clip.end) return;
+        if (paused || time < clip.start - .15 || atBoundary) return;
         entered = true;
       }
-      onSample({ time, paused: media.paused, rate: media.playbackRate, ended });
-      if (ended || time >= clip.end) {
+      // Forward only a new clock position or play state. A repeated YouTube value
+      // must not shorten the measured interval before the next genuine sample.
+      if (!ended && !atBoundary && time === previousTime && paused === previousPaused) return;
+      previousTime = time;
+      previousPaused = paused;
+      onSample({ time: Math.min(time, clip.end), paused, rate: media.playbackRate, ended: atBoundary });
+      if (ended || atBoundary) {
         finishedLyric = key;
         stop();
         onEnded();
@@ -566,6 +578,10 @@ export function connectGlowEnglish(env) {
     for (const event of ['timeupdate', 'play', 'pause', 'ratechange', 'ended']) {
       media.addEventListener(event, () => sample(event === 'ended'), { signal: listeners.signal });
     }
+    for (const event of ['error', 'autoplayblocked']) {
+      media.addEventListener(event, stop, { signal: listeners.signal, once: true });
+    }
+    clock = setInterval(sample, 50);
     media.playbackRate = slow ? .75 : 1;
     try {
       await media.playRange(clip.start, clip.end, { signal, maxDuration: 120 });
