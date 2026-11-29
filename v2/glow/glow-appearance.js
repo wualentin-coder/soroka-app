@@ -96,9 +96,19 @@
     if (!group) continue;
 
     const buttons = Array.from(group.querySelectorAll('button[data-v]'));
+    const applyMotion = button => {
+      if (id === 'motion') {
+        // An explicit Flow setting takes precedence over the system fallback.
+        document.documentElement.dataset.motion = button.dataset.v === 'calm' ? 'off' : 'on';
+      }
+    };
     try {
       const stored = localStorage.getItem(key);
-      buttons.find(button => button.dataset.v === stored)?.click();
+      const selected = buttons.find(button => button.dataset.v === stored);
+      if (selected) {
+        selected.click();
+        applyMotion(selected);
+      }
     } catch {
       // The prototype's controls also work when device storage is unavailable.
     }
@@ -106,6 +116,7 @@
     group.addEventListener('click', event => {
       const button = event.target.closest('button[data-v]');
       if (!buttons.includes(button)) return;
+      applyMotion(button);
       try {
         localStorage.setItem(key, button.dataset.v);
       } catch {
