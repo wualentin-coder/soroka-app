@@ -62,6 +62,7 @@ export function connectPrototypeSport() {
     settings: R.spset, preferences: R.spsetp, sport: bindSport, exercise: spExSheet };
   const readiness = new Map();
   const substitutions = new Map();
+  const openWeeks = new Map();
   const dismissedTips = new Set(), dismissedShifts = new Set();
   let selectedDate, weekDays, history = [], generationId, openedSheet = 0, measurementId;
   let calendarDay, calendarTimer;
@@ -77,7 +78,7 @@ export function connectPrototypeSport() {
     }
     calendarDay = today;
     const core = api.core();
-    const first = core.offsetDateKey(today, -((dayTime(today).getUTCDay() + 6) % 7));
+    const first = core.offsetDateKey(selectedDate, -((dayTime(selectedDate).getUTCDay() + 6) % 7));
     const workouts = api.workouts();
     weekDays = SPW.map((day, index) => core.offsetDateKey(first, index));
     for (const [index, key] of weekDays.entries()) {
@@ -184,17 +185,30 @@ export function connectPrototypeSport() {
     SPR.on = current && current === first?.key ? 1 : 0;
     SPR.phase = 'intro';
     // Render the same training-day card when looking back at an unstarted day.
-    if (first && !first.readOnly && !first.finished) SPW[selectedIndex] = { ...day, t: label(first.title), st: 'today' };
+    if (first) SPW[selectedIndex] = { ...day, t: label(first.title),
+      st: first.finished ? 'done' : first.readOnly ? 'plan' : 'today' };
     spDay = () => exerciseList;
     let view;
-    try { view = template(original.today()); }
-    finally { spDay = previousDay; SPR.on = oldOn; SPR.phase = previousPhase; SPW[selectedIndex] = day; }
+    const preview = first?.readOnly || first?.finished;
+    try {
+      view = template(original.today());
+      if (preview) {
+        SPW[selectedIndex] = { ...SPW[selectedIndex], st: 'today' };
+        const details = template(original.today()).content;
+        for (const card of details.querySelectorAll('.spcomp:has([data-spex])')) {
+          const heading = card.previousElementSibling;
+          if (heading?.matches('.sylab')) view.content.append(heading);
+          view.content.append(card);
+        }
+      }
+    } finally { spDay = previousDay; SPR.on = oldOn; SPR.phase = previousPhase; SPW[selectedIndex] = day; }
     const root = view.content;
     // The sample tips, posture block and streak were storyboard data.
     remove(root, '.spmot,.sptip,.sprec,.spwarm,.spwarmr');
     const post = root.querySelector('.sppost');
     post?.previousElementSibling?.remove();
     post?.remove();
+    if (preview) remove(root, '[data-spnow],.spcomp .spsw');
     const title = root.querySelector('.sphero .ezh1 .ezt small');
     if (title) title.textContent = dateFormat.format(dayTime(selectedDate)) + (first?.finished ? ' · сделано' : '');
     const meta = root.querySelector('.sphero .ezh1 .ezt > em');
@@ -231,39 +245,54 @@ export function connectPrototypeSport() {
     return view.innerHTML;
   }
   function renderProgram() {
-    if (!api.view() || !api.today()) return availability();
-    calendar();
+    const today = api.today();
+    if (!api.view() || !today) return availability();
     const plan = api.modern.activePlan();
-    const workouts = api.workouts();
+    const workouts = [...api.workouts()].sort((a, b) => a.date.localeCompare(b.date));
+    const start = workouts[0]?.date;
+    const weekFor = date => Math.max(0, Math.floor((dayTime(date) - dayTime(start)) / 604800000));
+    const currentWeek = start ? weekFor(today) : 0;
+    const weekCount = start ? weekFor(workouts.at(-1).date) + 1 : 0;
     const weeks = new Map();
-    const start = workouts.map(row => row.date).sort()[0];
-    const first = start && dayTime(start).getTime();
-    const currentWeek = start ? Math.max(0, Math.floor((dayTime(api.today()).getTime() - first) / 604800000)) : 0;
     for (const row of workouts) {
-      const week = Math.max(0, Math.floor((dayTime(row.date).getTime() - first) / 604800000));
-      const days = weeks.get(week) || [];
-      days.push(row.finished ? 1 : row.date === api.today() ? 't' : 0);
-      weeks.set(week, days);
+      const week = weekFor(row.date);
+      if (!weeks.has(week)) weeks.set(week, []);
+      weeks.get(week).push(row);
     }
-    SPWEEKS.splice(0, SPWEEKS.length, ...Array.from({ length: weeks.size ? Math.max(...weeks.keys()) + 1 : 0 }, (_, index) => weeks.get(index) || []));
-    SPV.splice(0, SPV.length, ...(plan ? [{ t: label(plan.title), s: `Версия ${Number(plan.current_version) || 1}`, d: dateFormat.format(dayTime(start || api.today())) }] : []));
+    SPV.splice(0, SPV.length, ...(plan ? [{ t: label(plan.title), s: `Версия ${Number(plan.current_version) || 1}`, d: dateFormat.format(dayTime(start || today)) }] : []));
     const view = template(original.program());
     const root = view.content;
     const done = workouts.filter(row => row.finished).length;
     const heading = root.querySelector('.ezh1');
     heading.firstElementChild.outerHTML = ezRing(workouts.length ? done / workouts.length : 0, null, `<b>${done}</b><small>из ${workouts.length}</small>`);
-    setText(root, '.ezh1 .ezt small', start ? `Неделя ${Math.min(currentWeek + 1, SPWEEKS.length)} из ${SPWEEKS.length} · с ${dateFormat.format(dayTime(start))}` : 'Программа');
+    setText(root, '.ezh1 .ezt small', start ? `Неделя ${Math.min(currentWeek + 1, weekCount)} из ${weekCount} · с ${dateFormat.format(dayTime(start))}` : 'Программа');
     setText(root, '.ezh1 .ezt b', plan?.title || 'Активной программы нет');
     setText(root, '.ezh1 .ezt em', workouts.length ? `Тренировок в плане: ${workouts.length}` : 'Можно составить новую программу');
-    root.querySelectorAll('.spwks > span').forEach((node, index) => {
-      node.className = index === currentWeek ? 'cur' : '';
-      node.removeAttribute('title'); node.firstElementChild.textContent = index + 1;
-    });
+    const strip = root.querySelector('.spwks');
+    strip.innerHTML = [...weeks].map(([week, rows]) => {
+      const dots = rows.map(row => `<i class="${row.finished ? 'ok' : row.date === today ? 'now' : ''}"></i>`).join('');
+      return `<span class="${week === currentWeek ? 'cur' : ''}"><small>${week + 1}</small>${dots}</span>`;
+    }).join('');
+    if (!weeks.size) strip.remove();
     remove(root, '.spdl');
     const list = root.querySelector('.sylab + .list');
-    if (list) list.innerHTML = workouts.filter(row => weekDays.includes(row.date)).map(row => {
-      const day = SPW[weekDays.indexOf(row.date)];
-      return `<button class="rw" data-sport-workout="${label(row.key)}"><span class="ic"><b>${day.n}</b></span><span><b>${label(row.title)}</b><small>${day.d} · ${row.finished ? 'сделано' : row.date === api.today() ? 'сегодня' : 'по плану'}</small></span>${row.finished ? `<span class="spdone">${ic.check}</span>` : ic.chev.replace('<svg','<svg class="chev"')}</button>`;
+    list.previousElementSibling.remove();
+    list.outerHTML = [...weeks].map(([week, rows]) => {
+      const key = `${plan?.id || ''}:${week}`;
+      const current = week === currentWeek;
+      const open = openWeeks.get(key) ?? current;
+      const firstDay = api.core().offsetDateKey(start, week * 7);
+      const period = dateFormat.formatRange(dayTime(firstDay), dayTime(api.core().offsetDateKey(firstDay, 6)));
+      const count = `${rows.length} ${fnPl(rows.length, 'тренировка', 'тренировки', 'тренировок')}`;
+      const cards = rows.map(row => {
+        const date = dayTime(row.date);
+        const status = row.finished ? 'сделано' : row.date === today ? 'сегодня' : 'по плану';
+        return `<button type="button" class="rw" data-sport-workout="${label(row.key)}"><span class="ic"><b>${date.getUTCDate()}</b></span><span><b>${label(row.title)}</b><small>${dayFormat.format(date)} · ${status}</small></span>${row.finished ? `<span class="spdone">${ic.check}</span>` : ic.chev.replace('<svg','<svg class="chev"')}</button>`;
+      }).join('');
+      return `<details class="glass list sport-plan-week" data-sport-plan-week="${label(key)}" data-current="${current}"${open ? ' open' : ''}>
+        <summary><span class="ezt"><b>Неделя ${week + 1}</b><small>${period}</small></span>
+          <span class="sport-plan-week-count" aria-label="${count}">${rows.length}</span>${ic.chev}</summary>
+        <div class="sport-plan-week-rows">${cards}</div></details>`;
     }).join('');
     disabled(root, '[data-spgo="sparch"]');
     return view.innerHTML;
@@ -359,7 +388,8 @@ export function connectPrototypeSport() {
       await api.modern.load();
     } finally { button.disabled = false; }
   }
-  function exerciseDetail(raw, index) {
+  function exerciseDetail(workout, index) {
+    const raw = workout?.exercises[index];
     if (!raw) return;
     const item = prototypeExercise(raw, index);
     original.exercise(item);
@@ -367,7 +397,9 @@ export function connectPrototypeSport() {
     const instructions = String(raw.technique || '').split(/\r?\n/).filter(Boolean);
     if (instructions.length) $('.sptech', sheet).innerHTML = instructions.map(step => `<li>${label(step)}</li>`).join('');
     else $('.sptech', sheet).remove();
-    $('[data-spsw]', sheet).onclick = () => report(() => swapExercise(api.workouts().find(row => row.key === selectedWorkoutKey), index));
+    const swap = $('[data-spsw]', sheet);
+    if (workout.readOnly || workout.finished) swap.remove();
+    else swap.onclick = () => report(() => swapExercise(workout, index));
     const video = $('[data-spv]', sheet);
     const media = $('.spexg img', sheet);
     video.disabled = !media;
@@ -459,7 +491,8 @@ export function connectPrototypeSport() {
     }
     while (cursor) { const nextCard = cursor.nextElementSibling; cursor.remove(); cursor = nextCard; }
     bindSpBody(el);
-    if (!dir) el.scrollTop = top;
+    if (dir && SPD.tab === 'today') el.scrollTop = 0;
+    else if (!dir) el.scrollTop = top;
   };
   bindSport = el => {
     original.sport(el);
@@ -488,6 +521,11 @@ export function connectPrototypeSport() {
   bindSpBody = el => {
     const body = $('#spBody', el);
     for (const card of body.children) if (!cardSource.has(card)) cardSource.set(card, card.outerHTML);
+    for (const week of body.querySelectorAll('[data-sport-plan-week]')) {
+      week.ontoggle = () => {
+        if (week.isConnected) openWeeks.set(week.dataset.sportPlanWeek, week.open);
+      };
+    }
     if (!api.view() && !api.problem()) void sport.open();
     refreshSportDate();
     body.onclick = event => {
@@ -524,7 +562,7 @@ export function connectPrototypeSport() {
       else if (data.sportRetry != null) report(() => api.view() ? api.modern.load() : api.retry());
       else if (data.spswap != null) report(() => swapExercise(api.workouts().find(row => row.key === selectedWorkoutKey), Number(data.spswap)));
       else if (data.sportUndoSwap != null) report(() => undoSwap(api.workouts().find(row => row.key === selectedWorkoutKey), button));
-      else if (data.spex != null) exerciseDetail(api.workouts().find(row => row.key === selectedWorkoutKey)?.exercises[Number(data.spex)], Number(data.spex));
+      else if (data.spex != null) exerciseDetail(api.workouts().find(row => row.key === selectedWorkoutKey), Number(data.spex));
       else if (data.sphist != null) report(() => readHistory(history[Number(data.sphist)], button));
       else if (data.spai) spAiSheet();
     };

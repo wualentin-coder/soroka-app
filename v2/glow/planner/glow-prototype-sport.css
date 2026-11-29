@@ -215,3 +215,28 @@
   border-radius: 16px;
   background: linear-gradient(140deg, color-mix(in srgb, #5dff9e 10%, transparent), transparent);
 }
+
+.sport-plan-week[data-current="true"] {
+  outline: 1px solid color-mix(in srgb, var(--a3) 50%, transparent);
+  outline-offset: -1px;
+}
+.sport-plan-week > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 18px;
+  align-items: center;
+  gap: 12px;
+  min-height: 55px;
+  padding: 8px 12px;
+  border-radius: 22px;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.sport-plan-week > summary b { font-size: 16px; }
+.sport-plan-week > summary small { color: var(--muted); font-size: 12px; }
+.sport-plan-week > summary::-webkit-details-marker { display: none; }
+.sport-plan-week > summary:focus-visible { outline: 2px solid var(--a3); outline-offset: -2px; }
+.sport-plan-week > summary > svg { width: 18px; height: 18px; color: var(--muted); rotate: 90deg; }
+.sport-plan-week[open] > summary > svg { rotate: -90deg; }
+.sport-plan-week-count { color: var(--muted); font-size: 12px; font-weight: 700; }
+.sport-plan-week-rows { border-top: 1px solid color-mix(in srgb, var(--text) 9%, transparent); }
