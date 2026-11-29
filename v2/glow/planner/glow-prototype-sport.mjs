@@ -66,7 +66,7 @@ export function connectPrototypeSport() {
   let selectedDate, weekDays, history = [], generationId, openedSheet = 0, measurementId;
   let calendarDay, calendarTimer;
   let selectedWorkoutKey;
-  let schedule, scheduleKey, tipSourcesOpen = false;
+  let schedule, scheduleKey, schedulePending = false, scheduleRetryAt = 0, tipSourcesOpen = false;
   let inventorySettings, inventoryLoading, inventoryEpoch, inventoryError, inventorySaving = false;
 
   function calendar() {
@@ -97,17 +97,50 @@ export function connectPrototypeSport() {
     const date = new Date(shift.created_at);
     return Number.isFinite(+date) && api.core().todayKey(date) === api.today() && Number(shift.days) > 0 ? shift : null;
   }
-  function refreshSchedule() {
-    const plan = api.modern.activePlan();
-    if (!plan?.id || !api.today()) return;
-    const key = JSON.stringify([plan.id, plan.current_version, api.today()]);
-    if (key === scheduleKey) return;
-    scheduleKey = key; schedule = null;
-    void api.modern.request('schedule_status', { plan_id: plan.id }).then(value => {
-      if (scheduleKey !== key) return;
-      schedule = value;
-      if (selected() && SPD.tab === 'today') spPaint();
-    }).catch(() => {});
+  async function reloadSchedulePlan(plan) {
+    const stillCurrent = () => {
+      const current = api.modern.activePlan();
+      return current?.id === plan.id && current.current_version === plan.current_version;
+    };
+    await api.modern.load();
+    // An existing load can finish with the version it read before the shift.
+    if (stillCurrent() && !api.modern.error()) await api.modern.load();
+    if (stillCurrent()) throw Error('Не удалось обновить расписание');
+  }
+  async function refreshSchedule() {
+    const plan = api.modern.activePlan(), today = api.today();
+    if (!plan?.id || !today || !navigator.onLine || schedulePending || activeKey()) return;
+    const key = JSON.stringify([plan.id, plan.current_version, today]);
+    if (key === scheduleKey && Date.now() < scheduleRetryAt) return;
+    scheduleKey = key;
+    schedulePending = true;
+    scheduleRetryAt = Infinity;
+    try {
+      const status = await api.modern.request('schedule_status', { plan_id: plan.id });
+      if (!selected() || SPD.tab !== 'today' || document.hidden || api.today() !== today
+          || api.modern.activePlan() !== plan || activeKey()) {
+        scheduleRetryAt = 0;
+        return;
+      }
+      schedule = status;
+      if (status.plan_version !== plan.current_version) {
+        await reloadSchedulePlan(plan);
+      } else if (status.today === today && status.missed > 0 && !status.blocked) {
+        const reply = await api.modern.request('schedule_shift', {
+          plan_id: plan.id, expected_version: status.plan_version,
+        });
+        if (reply.shifted || reply.duplicate) await reloadSchedulePlan(plan);
+        else if (reply.blocked) schedule = reply;
+      }
+    } catch (error) {
+      scheduleRetryAt = Date.now() + 60_000;
+      if (error.message === 'schedule_stale') {
+        try { await reloadSchedulePlan(plan); } catch { /* Retry on the next minute tick. */ }
+      }
+    } finally {
+      schedulePending = false;
+      if (selected() && SPD.tab === 'today' && scheduleRetryAt !== 0) spPaint();
+    }
   }
   function coachTip(shift) {
     const workout = api.workouts().filter(row => row.date === api.today()).map(row => ({ ...row, kind: row.raw?.kind, workout: row.raw }));
@@ -445,16 +478,17 @@ export function connectPrototypeSport() {
       spPaint();
       return;
     }
+    void refreshSchedule();
     calendarTimer = setTimeout(refreshSportDate, 60_000 - (Date.now() % 60_000));
   }
   document.addEventListener('visibilitychange', refreshSportDate);
   window.addEventListener('flow:resume', refreshSportDate);
+  window.addEventListener('online', refreshSportDate);
 
   bindSpBody = el => {
     const body = $('#spBody', el);
     for (const card of body.children) if (!cardSource.has(card)) cardSource.set(card, card.outerHTML);
     if (!api.view() && !api.problem()) void sport.open();
-    else if (SPD.tab === 'today') refreshSchedule();
     refreshSportDate();
     body.onclick = event => {
       const button = event.target.closest('button,[data-spex]');
