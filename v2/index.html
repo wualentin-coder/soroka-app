@@ -6473,17 +6473,20 @@ function bindSpSetp(el){const k0=S.spp,re=()=>{const y=el.scrollTop;el.innerHTML
   const hx=$('[data-sphcx]',el);hx&&(hx.onclick=()=>toast('Часы отключены · данные останутся'))}
 
 /* ── Библиотека ── */
-const spLibRows=()=>SPLIB.filter(([n,,g,c])=>(SPD.lf==='all'||g===SPD.lf)&&(!SPD.lcam||c)&&(!SPD.lq||norm(n).includes(norm(SPD.lq))));
-const spLibRow=([n,m,g,c])=>`<button class="rw" data-splib="${esc2(n)}"><span class="ic">${c?spI.eye:spI.lib}</span><span><b>${n}</b><small>${m}${c?' · камера':''}</small></span>${ic.chev.replace('<svg','<svg class="chev"')}</button>`;
+function spLibRows(){return SPLIB.filter(([n,,g,c])=>(SPD.lf==='all'||g===SPD.lf)&&(!SPD.lcam||c)&&(!SPD.lq||norm(n).includes(norm(SPD.lq))))}
+function spLibEmpty(){return 'Ничего не нашлось'}
+const spLibKey=([n,,,,id])=>id||n;
+const spLibRow=([n,m,,c,id])=>`<button class="rw" data-splib="${esc2(id||n)}"><span class="ic">${c?spI.eye:spI.lib}</span><span><b>${esc2(n)}</b><small>${esc2(m)}${c?' · камера':''}</small></span>${ic.chev.replace('<svg','<svg class="chev"')}</button>`;
+const spLibList=()=>spLibRows().map(spLibRow).join('')||`<div class="empty">${esc2(spLibEmpty())}</div>`;
 R.splib=()=>`<div class="ezfind"><label class="glass syq">${eic().search}<input id="spLq" value="${esc2(SPD.lq)}" placeholder="Упражнение" autocomplete="off"></label>
     <div class="ezmini"><button class="${SPD.lcam?'on':''}" data-splcam="1">${spI.eye}</button></div></div>
   <div class="spzones spfil">${SPLF.map(([k,l])=>`<button class="chip${SPD.lf===k?' on':''}" data-splf="${k}">${l}</button>`).join('')}</div>
-  <div class="glass list" id="spLl">${spLibRows().map(spLibRow).join('')||'<div class="empty">Ничего не нашлось</div>'}</div>`;
-function bindSpLib(el){const re=()=>flipSwap($('#spLl',el),spLibRows().map(spLibRow).join('')||'<div class="empty">Ничего не нашлось</div>','data-splib');
+  <div class="glass list" id="spLl">${spLibList()}</div>`;
+function bindSpLib(el){const re=()=>flipSwap($('#spLl',el),spLibList(),'data-splib');
   $('#spLq',el).oninput=e=>{SPD.lq=e.target.value;re()};
   el.onclick=e=>{let x;if(x=e.target.closest('[data-splf]')){SPD.lf=x.dataset.splf;$$('[data-splf]',el).forEach(q=>q.classList.toggle('on',q===x));re();return}
     if(x=e.target.closest('[data-splcam]')){SPD.lcam=!SPD.lcam;x.classList.toggle('on',SPD.lcam);re();return}
-    if(x=e.target.closest('[data-splib]')){const r=SPLIB.find(q=>q[0]===x.dataset.splib);spExSheet({n:r[0],m:r[1],z:[r[2]],s:3,r:10,kg:0,cam:r[3],i:-1});return}}}
+    if(x=e.target.closest('[data-splib]')){const r=SPLIB.find(q=>spLibKey(q)===x.dataset.splib);if(r)spExSheet({n:r[0],m:r[1],z:[r[2]],s:3,r:10,kg:0,cam:r[3],catalogId:r[4],i:-1});return}}}
 
 /* ══ Подход: экран выполнения и «Глаз тренера» ══ */
 const SPR={on:0,i:0,done:[],phase:'set',reps:0,hold:0,t0:0,perm:false,big:false,rir:2,start:0,kg:{},rp:{},flash:''};
@@ -6518,6 +6521,7 @@ const catalogTechnique = [
   'bw_bird_dog', 'bw_calf_raise', 'bw_cat_cow', 'bw_chin_tuck',
   'bw_chin_up', 'bw_close_grip_pushup', 'bw_dead_bug', 'bw_doorway_stretch',
   'bw_hanging_leg_raise', 'bw_heel_toe_rock', 'bw_hip_hinge_shift', 'bw_march_in_place',
+  'bw_parallel_bar_dip', 'bw_parallel_bar_knee_raise', 'bw_parallel_bar_support_hold',
   'bw_prone_t_raise', 'bw_pullup', 'bw_pushup', 'bw_pushup_bars',
   'bw_reverse_lunge', 'bw_scapular_retraction', 'bw_side_lying_hip_abduction', 'bw_side_plank_knee',
   'bw_split_squat', 'bw_squat', 'bw_step_up', 'bw_thoracic_extension',

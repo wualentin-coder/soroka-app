@@ -13,16 +13,23 @@ const equipmentKeys = { db: 'dumbbells', kb: 'kettlebell', bar: 'barbell', pull:
 const muscleKeys = { Грудь: ['chest'], Спина: ['lats', 'mid_back', 'lower_back'], Плечи: ['delts_front', 'delts_side', 'delts_rear'],
   Руки: ['biceps', 'triceps', 'forearms'], Пресс: ['abs'], Ягодицы: ['glutes'], Ноги: ['quads', 'hamstrings', 'calves'] };
 const targetUnits = { kg: 'кг', reps: 'повт.', seconds: 'с' };
-let catalogRequest;
+const libraryGroups = { all: 'Все', legs: 'Ноги', chest: 'Грудь', back: 'Спина', shoulders: 'Плечи и шея', arms: 'Руки', abs: 'Корпус' };
+let catalogRequest, substitutionRequest;
+async function readExerciseData(file, error) {
+  const reply = await fetch(new URL('./practice/' + file, import.meta.url));
+  if (!reply.ok) throw Error(error);
+  return reply.json();
+}
 function exerciseCatalog() {
-  const read = filename => fetch(new URL('./practice/' + filename, import.meta.url)).then(reply => {
-    if (!reply.ok) throw Error('Каталог упражнений недоступен');
-    return reply.json();
-  });
-  catalogRequest ||= Promise.all([read('sport-catalog.json'), read('sport-substitutions.json')]).then(([seed, matrix]) => ({
-    catalog: window.SportCatalogCore.normalize(seed), matrix,
-  })).catch(error => { catalogRequest = null; throw error; });
+  catalogRequest ||= readExerciseData('sport-catalog.json', 'Каталог упражнений недоступен')
+    .then(seed => window.SportCatalogCore.normalize(seed))
+    .catch(error => { catalogRequest = null; throw error; });
   return catalogRequest;
+}
+function exerciseSubstitutions() {
+  substitutionRequest ||= readExerciseData('sport-substitutions.json', 'Замены упражнений недоступны')
+    .catch(error => { substitutionRequest = null; throw error; });
+  return substitutionRequest;
 }
 const disabled = (root, selector) => root.querySelectorAll(selector).forEach(button => { button.disabled = true; });
 const template = html => { const node = document.createElement('template'); node.innerHTML = html; return node; };
@@ -270,7 +277,7 @@ export function connectPrototypeSport() {
     }
     const plan = api.modern.activePlan();
     if (!plan) throw Error('Активная программа недоступна');
-    const { catalog, matrix } = await exerciseCatalog();
+    const [catalog, matrix] = await Promise.all([exerciseCatalog(), exerciseSubstitutions()]);
     const state = api.state();
     const profile = api.core().readSport2Profile(state?.sport2Profile);
     const available = new Set(['bodyweight', ...profile.equipment,
@@ -328,32 +335,56 @@ export function connectPrototypeSport() {
     video.disabled = !media;
     video.onclick = () => media?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
-  const barsInLibrary = new Map();
+  let libraryCatalog, libraryError;
+  const libraryRows = new Map();
+  const emptyLibrary = spLibEmpty;
   const bindLibrary = bindSpLib;
+  const libraryCount = () => libraryCatalog ? window.SportCatalogCore.countLabel(libraryCatalog.length) : '';
+  HEAD.splib = () => [libraryCount(), 'Библиотека'];
+  spLibEmpty = () => libraryCatalog ? emptyLibrary() : libraryError || 'Загружаем упражнения…';
+  spLibRows = () => window.SportCatalogCore.filterExercises(libraryCatalog || [], {
+    group: libraryGroups[SPD.lf], query: SPD.lq,
+  }).map(exercise => libraryRows.get(exercise.id)).filter(row => !SPD.lcam || row[3]);
+  async function loadLibrary() {
+    if (libraryCatalog) return;
+    libraryError = null;
+    try {
+      const catalog = await exerciseCatalog();
+      if (libraryCatalog) return;
+      const rows = catalog.map(exercise => {
+        const { cam } = prototypeExercise({ exercise_id: exercise.id, name: exercise.name }, -1);
+        const row = [exercise.name, exercise.group, null, cam, exercise.id];
+        libraryRows.set(exercise.id, row);
+        return row;
+      });
+      SPLIB.splice(0, SPLIB.length, ...rows);
+      libraryCatalog = catalog;
+    } catch {
+      libraryError = 'Каталог упражнений недоступен';
+    }
+  }
   bindSpLib = el => {
     bindLibrary(el);
-    if (barsInLibrary.size) return;
-    void exerciseCatalog().then(({ catalog }) => {
-      for (const exercise of catalog.filter(row => row.id.startsWith('bw_parallel_bar_'))) {
-        if (barsInLibrary.has(exercise.name)) continue;
-        barsInLibrary.set(exercise.name, exercise);
-        SPLIB.push([exercise.name, exercise.group, { Грудь: 'chest', Руки: 'arms', Корпус: 'abs' }[exercise.group], 0]);
-      }
-      if (curId() === 'splib' && el.isConnected) {
-        $('#spLq', el)?.dispatchEvent(new Event('input'));
-        setHead('splib', 0);
-      }
-    }).catch(error => { if (curId() === 'splib') toast(error.message); });
+    if (libraryCatalog) return;
+    void loadLibrary().then(() => {
+      if (curId() !== 'splib' || !el.isConnected) return;
+      $('#spLq', el)?.dispatchEvent(new Event('input'));
+      setHead('splib', 0);
+    });
   };
   spExSheet = item => {
-    const source = barsInLibrary.get(item?.n);
+    const source = item?.catalogId && window.SportCatalogCore.byId(libraryCatalog || [], item.catalogId);
     if (source) {
       const figure = prototypeExercise({ exercise_id: source.id, name: source.name,
-        muscles: { primary: source.primary.map(m => m.id), secondary: source.secondary.map(m => m.id) } }, 0);
-      openSy(`<div class="syh">${label(source.name)}<small>Брусья</small></div>
+        muscles: { primary: source.primary.map(m => m.id), secondary: source.secondary.map(m => m.id) } }, -1);
+      const media = spGid(figure);
+      const equipment = source.equipment.map(entry => entry.label).join(' · ');
+      const steps = source.steps || [];
+      openSy(`<div class="syh">${label(source.name)}<small>${label(equipment)}</small></div>
+        ${media ? `<div class="glass spig real spexg">${spMedia(media, label(source.name))}</div>` : ''}
         <div class="glass ezhero spexh"><div class="ezh1">${spFig(figure.z.slice(0, 1), figure.z.slice(1))}
           <span class="ezt"><b>${label(source.group)}</b></span></div>
-          <ul class="sptech">${source.steps.map(step => `<li>${label(step)}</li>`).join('')}</ul></div>`);
+          ${steps.length ? `<ul class="sptech">${steps.map(step => `<li>${label(step)}</li>`).join('')}</ul>` : ''}</div>`);
       return;
     }
     original.exercise(item);
@@ -656,11 +687,15 @@ export function connectPrototypeSport() {
     setText(root, '[data-spsetp="prof"] small', SPS.age === '—' ? 'Анкета' : `${SPS.age} лет`);
     setText(root, '[data-spsetp="meas"] small', 'История измерений');
     setText(root, '[data-spsetp="watch"] small', 'Health Connect');
+    setText(root, '[data-spgolib] small', libraryCount() || 'Техника упражнений');
     setText(root, '[data-spgoprog] small', api.modern.activePlan()?.title || 'Программы');
     disabled(root, '[data-spvoice],[data-spcoach],[data-sptips],[data-sseg="sprest"] button,[data-sseg="spcmode"] button');
     return view.innerHTML;
   };
   bindSpSet = el => {
+    if (!libraryCatalog) void loadLibrary().then(() => {
+      if (curId() === 'spset' && el.isConnected && libraryCatalog) setText(el, '[data-spgolib] small', libraryCount());
+    });
     bindSyBits(el, (button, on) => report(async () => {
       if (!button.dataset.spcam) return;
       button.disabled = true;
