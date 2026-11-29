@@ -5,9 +5,11 @@ import { createPracticeVoice } from './glow-practice-voice.mjs';
 import './practice/sport-tips.js';
 import './practice/sport-catalog-core.js';
 import './practice/sport-extra-core.js';
+import './practice/sport-health.js';
 
 const dateFormat = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const dayFormat = new Intl.DateTimeFormat('ru', { weekday: 'short', timeZone: 'UTC' });
+const clockFormat = new Intl.DateTimeFormat('ru', { hour: '2-digit', minute: '2-digit' });
 const dayTime = date => new Date(`${date}T12:00:00Z`);
 const equipmentKeys = { db: 'dumbbells', kb: 'kettlebell', bar: 'barbell', pull: 'pullup', dip: 'parallel_bars', bench: 'bench', mat: 'mat' };
 const muscleKeys = { Грудь: ['chest'], Спина: ['lats', 'mid_back', 'lower_back'], Плечи: ['delts_front', 'delts_side', 'delts_rear'],
@@ -40,6 +42,9 @@ const report = task => void Promise.resolve().then(task).catch(error => toast(er
 export function connectPrototypeSport() {
   const runner = prototypeWorkout({ request: (op, params) => api.modern.request(op, params),
     refresh: () => api.modern.load(),
+    watch: (node, sessionId) => showWorkoutHealth(node, sessionId, 12),
+    review: sessionId => api.request('consult', { mode: 'history', session_id: sessionId,
+      messages: [{ role: 'user', text: 'Коротко разбери эту тренировку по подходам и пульсу.' }] }),
     lastWeight(exercise) {
       const last = api.modern.lastLoad(exercise);
       if (last) return last;
@@ -241,6 +246,12 @@ export function connectPrototypeSport() {
       const notice = shift && !dismissedShifts.has(shift.version) ? `<div class="glass spban moved"><span class="ic">${spI.prog}</span><span class="ezt"><b>Пропуск перенесён</b><em>Расписание сдвинуто на ${Number(shift.days)} ${fnPl(Number(shift.days), 'день', 'дня', 'дней')}</em></span><button class="spx" data-sport-shift-close aria-label="Скрыть">${spI.x}</button></div>` : '';
       const hero = root.querySelector('.sphero');
       if (hero) hero.insertAdjacentHTML('beforebegin', notice + coachTip(shift));
+      const activePlan = api.modern.activePlan();
+      const recent = api.modern.sessions()[0];
+      if (hero && activePlan && api.core().isSport2Enabled(api.state())) hero.insertAdjacentHTML('afterend',
+        `<div class="glass span" data-sport-analysis="" data-sport-analysis-optional hidden
+          data-sport-analysis-plan="${label(activePlan.id)}"
+          data-sport-analysis-source="${activePlan.current_version}:${label(recent?.id || '')}:${recent?.results_revision ?? 0}"></div>`);
     }
     return view.innerHTML;
   }
@@ -316,6 +327,8 @@ export function connectPrototypeSport() {
     disabled(root, '.sph button');
     root.querySelectorAll('.sphr').forEach((row, index) => {
       const data = history[index];
+      row.classList.remove('open');
+      row.setAttribute('aria-expanded', 'false');
       setText(row, 'small', [SPH[index].w, data.elapsed_seconds ? `${SPH[index].min} мин` : '', 'Подходы'].filter(Boolean).join(' · '));
     });
     if (!history.length) root.lastElementChild.innerHTML = '<div class="empty">Тренировок в истории пока нет</div>';
@@ -324,16 +337,99 @@ export function connectPrototypeSport() {
   async function readHistory(row, button) {
     if (!row) return;
     const list = button.querySelector('.rdx > span');
-    if (button.classList.toggle('open') === false) return;
+    const open = button.classList.toggle('open');
+    button.setAttribute('aria-expanded', String(open));
+    if (!open) {
+      if (button.nextElementSibling?.hasAttribute('data-sport-history-extra')) button.nextElementSibling.remove();
+      return;
+    }
+    button.insertAdjacentHTML('afterend', `<div class="sport-history-extra" data-sport-history-extra>
+      <div class="glass span" data-sport-analysis="${label(row.id)}" data-sport-analysis-optional hidden></div>
+      <div data-sport-history-health></div>
+      <button type="button" class="btn glass" data-sport-history-coach>${spI.spark}Спросить тренера</button>
+      </div>`);
+    const panel = button.nextElementSibling;
+    panel.querySelector('[data-sport-history-coach]').onclick = () => openCoach(row);
+    void runner.showAnalysis(panel.querySelector('[data-sport-analysis]'));
+    void showWorkoutHealth(panel.querySelector('[data-sport-history-health]'), row.id);
     list.textContent = 'Загружаем подходы…';
-    const data = await api.modern.request('read_session', { session_id: row.id });
-    if (!button.isConnected) return;
+    const data = await api.modern.request('read_session', { session_id: row.id }).catch(() => null);
+    if (!panel.isConnected) return;
+    if (!data) { list.textContent = 'Подходы не загрузились'; return; }
     const values = data.projection?.sets || [];
     list.innerHTML = (data.session?.plan_snapshot?.workout?.blocks || []).flatMap(block => block.exercises).map(exercise => {
       const sets = values.filter(set => set.plan_exercise_id === exercise.plan_exercise_id && set.status === 'confirmed');
       const suffix = sets.map(set => [set.actual_kg == null ? '' : `${Number(set.actual_kg)} кг`, set.actual_reps ?? (set.actual_seconds == null ? '—' : `${Number(set.actual_seconds)} с`)].filter(Boolean).join(' × ')).join(' · ');
       return `<span class="spbs"><span>${label(exercise.name)}</span><b>${label(suffix || `${sets.length} из ${exercise.sets}`)}</b></span>`;
     }).join('');
+  }
+  let lastWatchSync;
+  const watchPolls = new WeakMap();
+  async function syncFinishWatch(sessionId, interval = 25_000) {
+    const native = window.SportHealth;
+    if (!native?.available || (lastWatchSync?.sessionId === sessionId && Date.now() - lastWatchSync.at < interval)) return;
+    lastWatchSync = { sessionId, at: Date.now() };
+    const state = await native.load();
+    if (state?.enabled && ['ready', 'error'].includes(state.status)) await native.sync(true);
+  }
+  async function showWorkoutHealth(host, sessionId, left = 0) {
+    clearTimeout(watchPolls.get(host));
+    const finish = host.hasAttribute('data-sport-finish-health');
+    const heading = '<span class="sptiph"><small>Данные с часов</small></span>';
+    if (!host.isConnected) return;
+    try {
+      const data = await api.modern.request('health_session', { session_id: sessionId });
+      if (!host.isConnected) return;
+      const pulse = data.health;
+      const candidates = data.candidates || [];
+      const hasPulse = pulse?.hr_points >= 2;
+      if (!finish && !pulse && !candidates.length) return;
+      const checking = finish && !hasPulse && !candidates.length;
+      const waiting = checking && left > 0;
+      if (checking) {
+        if (left === 12 || left === 6 || left === 0) void syncFinishWatch(sessionId, left ? 25_000 : 120_000);
+        watchPolls.set(host, setTimeout(() => {
+          if (host.isConnected && host.closest('.screen.on')) void showWorkoutHealth(host, sessionId, Math.max(0, left - 1));
+        }, waiting ? 5000 : 20_000));
+        const state = waiting ? 'waiting' : pulse ? 'linked' : 'empty';
+        if (host.dataset.sportWatchState === state) return;
+        host.dataset.sportWatchState = state;
+      } else delete host.dataset.sportWatchState;
+      host.classList.add('glass', 'span', 'sport-workout-health');
+      host.innerHTML = `${heading}
+        ${hasPulse ? `<b>Пульс · ${pulse.hr_avg_bpm} средний · ${pulse.hr_max_bpm} макс.</b>
+          <p>${Math.floor(pulse.hr_coverage_s / 60)} мин покрытия${pulse.hr_timed_sets ? ` · подходы ${pulse.hr_matched_sets}/${pulse.hr_timed_sets}` : ''}</p>` :
+          waiting ? '<p role="status">Ждём данные с часов…</p>' : pulse ? '<p>Тренировка привязана. Пульса пока недостаточно.</p>' :
+            finish && !candidates.length ? '<p>Данные с часов пока не поступили</p>' : ''}
+        ${candidates.map((item, index) => `<div class="spanb"><span>Совпадение · ${clockFormat.format(new Date(item.start))}–${clockFormat.format(new Date(item.end))}</span>
+          <button type="button" class="btn sm glass" data-sport-link-watch="${index}">Привязать</button></div>`).join('')}
+        ${finish && !hasPulse && !waiting && !candidates.length ? '<button type="button" class="btn sm glass" data-sport-watch-refresh>Обновить</button>' : ''}`;
+      const refresh = host.querySelector('[data-sport-watch-refresh]');
+      if (refresh) refresh.onclick = () => {
+        refresh.disabled = true;
+        void syncFinishWatch(sessionId, 0);
+        void showWorkoutHealth(host, sessionId, 6);
+      };
+      host.querySelectorAll('[data-sport-link-watch]').forEach(button => {
+        button.onclick = () => report(async () => {
+          const controls = host.querySelectorAll('button');
+          controls.forEach(control => { control.disabled = true; });
+          try {
+            await api.modern.request('health_link', { session_id: sessionId,
+              record_id: candidates[Number(button.dataset.sportLinkWatch)].record_id, action: 'confirm' });
+            await showWorkoutHealth(host, sessionId, finish ? 6 : 0);
+          } finally { controls.forEach(control => { control.disabled = false; }); }
+        });
+      });
+    } catch {
+      if (!host.isConnected) return;
+      delete host.dataset.sportWatchState;
+      host.innerHTML = heading + '<p>Данные с часов недоступны</p><button type="button" class="btn sm glass">Повторить</button>';
+      host.querySelector('button').onclick = event => {
+        event.currentTarget.disabled = true;
+        void showWorkoutHealth(host, sessionId, finish ? 12 : 0);
+      };
+    }
   }
   async function swapExercise(workout, index) {
     const exercise = workout?.exercises[index];
@@ -496,6 +592,8 @@ export function connectPrototypeSport() {
   };
   bindSport = el => {
     original.sport(el);
+    const chat = $('[data-spgo="spchat"]', el);
+    if (chat) chat.onclick = () => openCoach();
     $('[data-sptab="today"]', el)?.addEventListener('click', event => {
       if (SPD.tab !== 'today' || !event.currentTarget.classList.contains('on')) return;
       event.stopImmediatePropagation();
@@ -521,6 +619,11 @@ export function connectPrototypeSport() {
   bindSpBody = el => {
     const body = $('#spBody', el);
     for (const card of body.children) if (!cardSource.has(card)) cardSource.set(card, card.outerHTML);
+    const analysis = body.querySelector('[data-sport-analysis=""]');
+    if (analysis && !analysis.hasAttribute('data-sport-analysis-loaded')) {
+      analysis.setAttribute('data-sport-analysis-loaded', '');
+      void runner.showAnalysis(analysis);
+    }
     for (const week of body.querySelectorAll('[data-sport-plan-week]')) {
       week.ontoggle = () => {
         if (week.isConnected) openWeeks.set(week.dataset.sportPlanWeek, week.open);
@@ -652,11 +755,37 @@ export function connectPrototypeSport() {
   const coachView = R.spchat;
   const bindCoach = bindSpChat;
   let failedMessage = null;
+  let workoutChat = null;
+  const programChat = { messages: SPC.msgs, failure: null };
+  function openCoach(row = null) {
+    if (SPC.busy && (row?.id ?? null) !== (workoutChat?.row.id ?? null)) {
+      toast('Тренер ещё отвечает'); return;
+    }
+    if (row?.id !== workoutChat?.row.id) {
+      if (workoutChat) {
+        SPC.msgs = programChat.messages;
+        failedMessage = programChat.failure;
+      }
+      workoutChat = row ? { row } : null;
+      if (row) {
+        programChat.failure = failedMessage;
+        failedMessage = null;
+        const date = dayTime(row.workout_date);
+        SPC.msgs = [{ r: 'ai', t: `Разбираем «${row.title || 'Тренировка'}»${Number.isFinite(+date) ? ' · ' + dateFormat.format(date) : ''}.` }];
+      }
+    }
+    go('spchat');
+  }
   R.spchat = () => coachView() + (failedMessage
     ? `<div class="egm ai" role="status"><div class="egbub ai">${label(failedMessage.reason)}</div>
        <button type="button" class="chip" data-coach-retry>Повторить</button></div>` : '');
   bindSpChat = el => {
     bindCoach(el);
+    if (workoutChat) {
+      setText(el, '.egchd small', SPC.busy ? 'печатает…' : 'Разбор выбранной тренировки');
+      const chips = $('.spcq', el);
+      if (chips) chips.innerHTML = '<button type="button" class="chip" data-spcq="Разбери эту тренировку по подходам и пульсу">Разобрать тренировку</button>';
+    }
     const retry = $('[data-coach-retry]', el);
     if (retry) retry.onclick = () => spChatSend(failedMessage?.turn.t, true);
   };
@@ -673,14 +802,18 @@ export function connectPrototypeSport() {
     SPC.busy = true;
     if (curId() === 'spchat') spChatPaint();
     try {
-      const { context, start } = planPacket();
-      const next = api.workouts().filter(row => row.date >= start && !row.finished)
-        .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
-      context.upcomingWorkouts = next.map(row => ({ title: row.title, date: row.date,
-        exercises: row.exercises.slice(0, 32).map(({ name, sets }) => ({ name, sets })) }));
       const messages = SPC.msgs.slice(1).filter(row => !row.failed).slice(-12)
         .map(row => ({ role: row.r === 'me' ? 'user' : 'assistant', text: row.t }));
-      const result = await api.request('consult', { mode: 'coach', direction: 'profile', context, messages });
+      let args = { mode: 'history', session_id: workoutChat?.row.id, messages };
+      if (!workoutChat) {
+        const { context, start } = planPacket();
+        const next = api.workouts().filter(row => row.date >= start && !row.finished)
+          .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+        context.upcomingWorkouts = next.map(row => ({ title: row.title, date: row.date,
+          exercises: row.exercises.slice(0, 32).map(({ name, sets }) => ({ name, sets })) }));
+        args = { mode: 'coach', direction: 'profile', context, messages };
+      }
+      const result = await api.request('consult', args);
       if (typeof result?.message !== 'string' || !result.message.trim()) throw Error('Тренер не вернул ответ');
       SPC.msgs.push({ r: 'ai', t: result.message });
     } catch (error) {
@@ -770,6 +903,9 @@ export function connectPrototypeSport() {
   }
   R.spset = () => {
     readSettings();
+    const settings = inventoryEpoch === api.view()?.ownerEpoch ? inventorySettings : null;
+    SPD.coachOn = settings?.enabled ?? false;
+    SPD.coachMode = settings?.mode === 'auto_within_limits' ? 'auto' : 'ask';
     const view = template(original.settings());
     const root = view.content;
     setText(root, '[data-spsetp="goals"] small', [SPS.per ? `${SPS.per} в неделю` : '', SPS.dur ? `${SPS.dur} мин` : ''].filter(Boolean).join(' · ') || 'Готовность и цели');
@@ -779,14 +915,21 @@ export function connectPrototypeSport() {
     setText(root, '[data-spsetp="watch"] small', 'Health Connect');
     setText(root, '[data-spgolib] small', libraryCount() || 'Техника упражнений');
     setText(root, '[data-spgoprog] small', api.modern.activePlan()?.title || 'Программы');
-    disabled(root, '[data-spvoice],[data-spcoach],[data-sptips],[data-sseg="sprest"] button,[data-sseg="spcmode"] button');
+    disabled(root, '[data-spvoice],[data-sptips],[data-sseg="sprest"] button');
+    if (!settings || inventorySaving || inventoryLoading || inventoryError) disabled(root, '[data-spcoach],[data-sseg="spcmode"] button');
+    if (inventoryError) root.querySelector('[data-spcoach]')?.closest('.syrow')
+      ?.insertAdjacentHTML('afterend', '<button type="button" class="btn sm glass" data-sport-settings-retry>Повторить загрузку настроек</button>');
     return view.innerHTML;
   };
   bindSpSet = el => {
+    if (api.view() && !inventoryLoading && (inventoryEpoch !== api.view()?.ownerEpoch || (!inventorySettings && !inventoryError))) {
+      void refreshInventory();
+    }
     if (!libraryCatalog) void loadLibrary().then(() => {
       if (curId() === 'spset' && el.isConnected && libraryCatalog) setText(el, '[data-spgolib] small', libraryCount());
     });
     bindSyBits(el, (button, on) => report(async () => {
+      if (button.hasAttribute('data-spcoach')) return saveCoachPreferences({ enabled: on });
       if (!button.dataset.spcam) return;
       button.disabled = true;
       try {
@@ -795,10 +938,13 @@ export function connectPrototypeSport() {
         await api.retry();
       } catch (error) { if (curId() === 'spset') paint('spset'); throw error; }
       finally { button.disabled = false; }
-    }));
+    }), (key, value) => {
+      if (key === 'spcmode') report(() => saveCoachPreferences({ mode: value === 'auto' ? 'auto_within_limits' : 'confirm' }));
+    });
     el.onclick = event => {
       const button = event.target.closest('button');
       if (!button || button.disabled) return;
+      if (button.hasAttribute('data-sport-settings-retry')) { button.disabled = true; void refreshInventory(); }
       if (button.dataset.spsetp) { S.spp = button.dataset.spsetp; go('spsetp'); }
       if (button.dataset.spgoprog) { SPD.tab = 'prog'; pop(); }
       if (button.dataset.spgolib) go('splib');
@@ -828,6 +974,10 @@ export function connectPrototypeSport() {
   }
 
   const onInventory = () => curId() === 'spsetp' && S.spp === 'inv';
+  function repaintCoachSettings() {
+    if (onInventory()) paint('spsetp');
+    if (curId() === 'spset') paint('spset');
+  }
   function currentInventory() {
     return api.core().inventoryLite(inventorySettings?.inventory || {});
   }
@@ -840,37 +990,44 @@ export function connectPrototypeSport() {
       if (!Number.isInteger(settings?.revision)) throw Error('Инвентарь недоступен');
       api.core().inventoryLite(settings.inventory);
       inventorySettings = settings;
-    }).catch(error => { inventoryError = error.message; }).finally(() => {
+    }).catch(error => { if (api.view()?.ownerEpoch === epoch) inventoryError = error.message; }).finally(() => {
       inventoryLoading = null;
-      if (onInventory()) paint('spsetp');
+      repaintCoachSettings();
     });
     return inventoryLoading;
   }
   async function changeInventory(edit) {
     if (!inventorySettings || inventorySaving || inventoryEpoch !== api.view()?.ownerEpoch) return;
-    const { enabled, mode, revision } = inventorySettings;
     const current = currentInventory();
     const next = current.handles ? current : {
       handles: { mass_kg: 2, count: 2, sleeve_slots: 4, collar_kg: 0 }, plates: [], limits: { max_per_dumbbell_kg: null },
     };
     edit(next);
-    const inventory = api.core().inventoryLite(next);
+    await saveCoachPreferences({ inventory: api.core().inventoryLite(next) });
+  }
+  async function saveCoachPreferences(change) {
+    const epoch = api.view()?.ownerEpoch;
+    if (!inventorySettings || inventorySaving || inventoryEpoch !== epoch) return;
+    const { enabled, mode, inventory, revision } = inventorySettings;
     inventorySaving = true;
-    if (onInventory()) paint('spsetp');
+    repaintCoachSettings();
     try {
-      const { settings } = await api.modern.request('analysis_settings', { expected_revision: revision, settings: { enabled, mode, inventory } });
-      if (!Number.isInteger(settings?.revision)) throw Error('Инвентарь не сохранён');
+      const { settings } = await api.modern.request('analysis_settings', {
+        expected_revision: revision, settings: { enabled, mode, inventory, ...change },
+      });
+      if (api.view()?.ownerEpoch !== epoch) return;
+      if (!Number.isInteger(settings?.revision)) throw Error('Настройки не сохранены');
       api.core().inventoryLite(settings.inventory);
       inventorySettings = settings;
     } catch (error) {
       if (error.message === 'analysis_stale') {
         await refreshInventory();
-        throw Error('Инвентарь уже изменился. Проверь значения и повтори');
+        throw Error('Настройки уже изменились. Проверь значения и повтори');
       }
       throw error;
     } finally {
       inventorySaving = false;
-      if (onInventory()) paint('spsetp');
+      repaintCoachSettings();
     }
   }
 

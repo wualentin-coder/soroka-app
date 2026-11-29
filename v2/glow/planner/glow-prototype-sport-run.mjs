@@ -17,10 +17,12 @@ export function prototypeExercise(raw, index) {
     z: [...(exercise.muscles?.primary || []), ...(exercise.muscles?.secondary || [])].map(key => shape[key]).filter(Boolean) };
 }
 
-export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
+export function prototypeWorkout({ request, refresh, lastWeight, watch, review } = {}) {
   const original = R.sprun;
   let box, act, withoutCamera = false, leave, finishHTML, islandClock, minimizeButton;
   let progressStrip, progressPosition, progressResize;
+  let manualReport;
+  const analysisPolls = new WeakMap();
   function publishRest(next) {
     if (islandClock?.seconds === next?.seconds && islandClock?.paused === next?.paused
       && islandClock?.exercise === next?.exercise) return;
@@ -487,8 +489,10 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
       const core = window.SportCore, rir = recorded.map(row => row.rir).filter(Number.isInteger);
       const tip = core.pickCoachTip(core.sessionTrigger({ difficulty, minRir: rir.length ? Math.min(...rir) : null }), core.todayKey());
       const tipHTML = tip ? spTipHTML({ tp: tip.topic, t: label(tip.title), x: label(tip.text), src: tip.cites.map(source => label(source.cite)) }, 'summary', false) : '';
-      feedback = (saved ? '<div class="glass span run" data-sport-analysis="' + label(sessionId) + '"><span class="sptiph"><span class="spcav sm">' + spI.spark
-        + '</span><small>Разбор тренировки</small></span><p>Загружаем разбор…</p></div>' : '') + tipHTML;
+      feedback = (saved ? `<div class="glass span sport-workout-health" data-sport-finish-health="${label(sessionId)}">
+        <span class="sptiph"><small>Данные с часов</small></span><p role="status">Ждём данные с часов…</p></div>
+        <div class="glass span run" data-sport-finish-report data-sport-analysis="${label(sessionId)}">
+        <span class="sptiph"><span class="spcav sm">${spI.spark}</span><small>Отчёт тренера</small></span><p role="status">Проверяем готовность…</p></div>` : '') + tipHTML;
     }
     const heading = completed ? 'Тренировка завершена' : 'Итоги тренировки';
     const status = completed ? saved ? 'Сохранено' : 'Ожидает сохранения' : 'Результат';
@@ -500,24 +504,119 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
     for (const button of root.content.querySelectorAll('.ghost-button')) button.className = 'btn glass sygo';
     return root.innerHTML;
   }
-  async function showAnalysis(node, left = 8) {
+  function showManualReport(panel, sessionId) {
+    if (manualReport?.sessionId !== sessionId) manualReport = { sessionId, text: '', busy: false, failed: false };
+    const result = manualReport;
+    result.panel = panel;
+    function paint() {
+      const target = result.panel;
+      if (!target.isConnected) return;
+      target.innerHTML = result.text ? `<p class="run-finish-report-text">${label(result.text)}</p>`
+        : result.busy ? '<p role="status">Тренер готовит отчёт…</p>'
+          : `${result.failed ? '<p role="status">Отчёт не загрузился</p>' : ''}
+            <button type="button" class="btn sm glass" data-sport-report-request>${result.failed ? 'Повторить' : 'Получить отчёт'}</button>`;
+      const button = target.querySelector('[data-sport-report-request]');
+      if (!button) return;
+      button.onclick = async () => {
+        if (result.busy) return;
+        result.busy = true;
+        paint();
+        try {
+          const answer = await review(sessionId);
+          if (typeof answer?.message !== 'string' || !answer.message.trim()) throw Error('empty report');
+          result.text = answer.message.trim();
+          result.failed = false;
+        } catch { result.failed = true; }
+        finally { result.busy = false; paint(); }
+      };
+    }
+    paint();
+  }
+  async function showAnalysis(node, left = 24) {
+    clearTimeout(analysisPolls.get(node));
     try {
-      const { job } = await request('analysis_status', { session_id: node.dataset.sportAnalysis });
+      const sessionId = node.dataset.sportAnalysis;
+      const { job } = await request('analysis_status', sessionId ? { session_id: sessionId } : {});
       if (!node.isConnected) return;
+      const planId = node.dataset.sportAnalysisPlan;
+      if (node.hasAttribute('data-sport-analysis-optional') && (!job || (planId && planId !== job.plan_id))) {
+        node.hidden = true; return;
+      }
+      node.hidden = false;
+      const finish = node.hasAttribute('data-sport-finish-report');
+      const failed = job?.status === 'failed';
       const pending = job && ['queued', 'running'].includes(job.status);
-      const heading = { proposed: 'Тренер предлагает на следующую', published: 'План обновлён',
-        queued: 'Тренер разбирает тренировку', running: 'Тренер разбирает тренировку' }[job?.status] || 'Разбор тренировки';
+      if (pending && (left > 0 || finish)) analysisPolls.set(node, setTimeout(() => {
+        if (node.isConnected && node.closest('.screen.on')) void showAnalysis(node, Math.max(0, left - 1));
+      }, left > 0 ? 2500 : 15_000));
+      if (finish && pending) {
+        const state = left > 0 ? 'waiting' : 'slow';
+        if (node.dataset.sportReportState === state) return;
+        node.dataset.sportReportState = state;
+      } else delete node.dataset.sportReportState;
+      const published = job?.status === 'published';
+      const canRevert = published && job.plan_id && Number.isInteger(job.published_version)
+        && job.current_version === job.published_version;
+      const heading = { proposed: 'Тренер предлагает на следующую', published: canRevert ? 'План обновлён' : 'План был обновлён',
+        queued: 'Тренер разбирает тренировку', running: 'Тренер разбирает тренировку',
+        failed: 'Разбор не удался', stale: 'Предложение устарело', superseded: 'Разбор заменён' }[job?.status] || 'Разбор тренировки';
       const changes = (job?.changes || []).slice(0, 5);
+      const observations = (job?.items || []).filter(item => ['observation', 'safety'].includes(item.kind) && item.body?.text).slice(0, 4);
+      const canExplain = changes.some(row => row.reason) || observations.length;
+      const personalReport = finish && typeof review === 'function' && (!job || job.status === 'no_change');
       const names = { load: 'вес', reps: 'повторы', seconds: 'время', sets: 'подходы', rest: 'отдых' };
       const value = input => typeof input === 'object' && input !== null ? input.kg ?? '—' : input ?? '—';
       node.classList.toggle('run', !!pending);
-      node.innerHTML = `<span class="sptiph"><span class="spcav sm">${spI.spark}</span><small>${heading}</small></span>
-        ${pending ? '<div class="spanbar"><i></i></div><p>Экран можно закрыть</p>' : `<b>${label(job?.summary || 'Предложений пока нет')}</b>`}
+      node.innerHTML = `<span class="sptiph"><span class="spcav sm">${spI.spark}</span><small>${finish ? 'Отчёт тренера' : heading}</small></span>
+        ${finish && heading !== 'Разбор тренировки' ? `<p class="run-finish-report-state" role="status">${heading}</p>` : ''}
+        ${pending ? `<div class="spanbar"><i></i></div><p>Экран можно закрыть</p>
+          ${left === 0 ? '<button type="button" class="btn sm glass" data-sport-analysis-refresh>Обновить</button>' : ''}` : failed
+          ? '<p>План остался прежним</p><div class="spanb"><button type="button" class="btn sm glass" data-sport-analysis-retry>Повторить</button></div>'
+          : job?.summary || !personalReport ? `<b>${label(job?.summary || 'Предложений пока нет')}</b>` : ''}
         ${changes.length ? `<div class="spdiff">${changes.map(row => `<div><span>${label(row.exercise_name || row.name || 'Упражнение')}<small>${label(names[row.field] || row.field)}</small></span><b>${label(value(row.before))} → ${label(value(row.after))}</b></div>`).join('')}</div>` : ''}
-        ${job?.status === 'proposed' ? '<div class="spanb"><button class="btn sm main" data-sport-analysis-apply>Применить</button><button class="btn sm glass" data-sport-analysis-why>Почему</button></div>' : ''}`;
-      if (pending && left > 0) setTimeout(() => { if (node.isConnected) void showAnalysis(node, left - 1); }, 2500);
+        ${canExplain || canRevert || job?.status === 'proposed' ? `<div class="spanb">
+          ${job?.status === 'proposed' ? '<button type="button" class="btn sm main" data-sport-analysis-apply>Применить</button>' : ''}
+          ${canExplain ? '<button type="button" class="btn sm glass" data-sport-analysis-why>Почему</button>' : ''}
+          ${canRevert ? '<button type="button" class="btn sm glass" data-sport-analysis-revert>Отменить изменения</button>' : ''}</div>` : ''}
+        ${personalReport ? '<div class="run-finish-report-request" data-sport-report-output></div>' : ''}`;
+      if (personalReport) showManualReport(node.querySelector('[data-sport-report-output]'), sessionId);
+      node.querySelector('[data-sport-analysis-refresh]')?.addEventListener('click', event => {
+        event.currentTarget.disabled = true;
+        void showAnalysis(node);
+      });
+      node.querySelector('[data-sport-analysis-retry]')?.addEventListener('click', async event => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          const result = await request('analysis_retry', { session_id: job.session_id || sessionId });
+          if (result.status !== 'queued') throw Error('Разбор не удалось запустить повторно');
+          if (node.isConnected) await showAnalysis(node);
+        } catch (error) { toast(error.message); button.disabled = false; }
+      });
       node.querySelector('[data-sport-analysis-why]')?.addEventListener('click', () =>
-        openSy(`<div class="syh">Почему так</div><div class="glass spwhy">${(job.changes || []).map(row => `<p>${label(row.reason || row.exercise_name || '')}</p>`).join('') || `<p>${label(job.summary)}</p>`}</div>`));
+        openSy(`<div class="syh">Почему так</div><div class="glass spwhy">${[
+          ...changes.map(row => row.reason), ...observations.map(item => item.body.text),
+        ].filter(Boolean).map(reason => `<p>${label(reason)}</p>`).join('')}</div>`));
+      node.querySelector('[data-sport-analysis-revert]')?.addEventListener('click', () =>
+        openSy('<div class="syh">Отменить изменения тренера?</div><button type="button" class="btn main sygo" data-sport-revert-confirm>Отменить изменения</button>', sheet => {
+          const button = sheet.querySelector('[data-sport-revert-confirm]');
+          button.onclick = async () => {
+            button.disabled = true;
+            try {
+              const result = await request('analysis_revert', { plan_id: job.plan_id, expected_version: job.published_version,
+                target_version: job.base_version });
+              if (result.version <= job.published_version || !Number.isInteger(result.version)) throw Error('Изменения не отменены');
+              if (button.isConnected) closeSy();
+              await refresh();
+              if (node.isConnected) await showAnalysis(node, 0);
+              toast('Изменения тренера отменены');
+            } catch (error) {
+              toast(error.message === 'analysis_stale' ? 'План уже изменился' : error.message);
+              button.disabled = false;
+              if (node.isConnected) await showAnalysis(node, 0);
+            }
+          };
+        }));
       node.querySelector('[data-sport-analysis-apply]')?.addEventListener('click', async event => {
         const button = event.currentTarget;
         button.disabled = true;
@@ -530,8 +629,13 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
       });
     } catch {
       if (node.isConnected) {
+        if (node.hidden) return;
+        delete node.dataset.sportReportState;
         node.classList.remove('run');
-        node.innerHTML = `<span class="sptiph"><span class="spcav sm">${spI.spark}</span><small>Разбор тренировки</small></span><p>Разбор недоступен</p>`;
+        const finish = node.hasAttribute('data-sport-finish-report');
+        node.innerHTML = `<span class="sptiph"><span class="spcav sm">${spI.spark}</span><small>${finish ? 'Отчёт тренера' : 'Разбор тренировки'}</small></span>
+          <p>Разбор недоступен</p><button type="button" class="btn sm glass">Повторить</button>`;
+        node.querySelector('button').onclick = () => void showAnalysis(node);
       }
     }
   }
@@ -581,7 +685,7 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
     const value = phase === 'review' ? '' : Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
     if (clock.textContent !== value) clock.textContent = value;
   }
-  return { mount, unmount, workout, patchScreen, summary, compact, resumeOpenSession: true, workDraft: true,
+  return { mount, unmount, workout, patchScreen, summary, compact, showAnalysis, resumeOpenSession: true, workDraft: true,
     editingRest() { return !!restEntry && !!setLog && (!!setLog.pending || Date.now() - setLog.touched < 3500); },
     commitResults() { return setLog?.pending ?? true; },
     figure(exercise) {
@@ -650,7 +754,15 @@ export function prototypeWorkout({ request, refresh, lastWeight } = {}) {
       layoutProgress(screen?.querySelector('.sprtop-sets'));
       if (screen && !patched) stagger(screen);
       const analysis = dialog.querySelector('[data-sport-analysis]');
-      if (analysis) void showAnalysis(analysis);
+      if (analysis && !analysis.hasAttribute('data-sport-finish-loaded')) {
+        analysis.setAttribute('data-sport-finish-loaded', '');
+        void showAnalysis(analysis);
+      }
+      const health = dialog.querySelector('[data-sport-finish-health]');
+      if (health && !health.hasAttribute('data-sport-finish-loaded')) {
+        health.setAttribute('data-sport-finish-loaded', '');
+        void watch?.(health, health.dataset.sportFinishHealth);
+      }
       const tip = dialog.querySelector('.fin .sptip');
       if (tip) {
         tip.querySelector('[data-sptipx]')?.addEventListener('click', () => tip.remove());

@@ -240,3 +240,11 @@
 .sport-plan-week[open] > summary > svg { rotate: -90deg; }
 .sport-plan-week-count { color: var(--muted); font-size: 12px; font-weight: 700; }
 .sport-plan-week-rows { border-top: 1px solid color-mix(in srgb, var(--text) 9%, transparent); }
+
+.sport-history-extra { display: grid; gap: 8px; padding: 0 12px 10px; min-width: 0; }
+.sport-history-extra > div:empty, [data-sport-analysis][hidden] { display: none; }
+.sport-workout-health .spanb { align-items: center; flex-wrap: wrap; }
+.sport-workout-health > button, .run-finish-report-request > button { margin-top: 8px; }
+.run-finish-report-state { color: var(--muted); }
+.run-finish-report-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-sport-history-coach] svg { width: 18px; height: 18px; flex: 0 0 18px; }
