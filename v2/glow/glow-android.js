@@ -36,6 +36,8 @@
     .phone .screen .in { animation-name: none; }
     .phone .screen:not(.on) { visibility: hidden; }
     .phone .glass::after { mix-blend-mode: normal; }
+    /* Fading the row highlight during height changes can blank agenda rows in WebView. */
+    .phone #agenda .ev::before { transition: none; }
     .phone :is(.screen.mb, .daylamp.mv, .dock .glow.mv, #pracBody) {
       filter: none !important;
     }
