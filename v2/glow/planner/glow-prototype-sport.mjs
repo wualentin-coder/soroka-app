@@ -68,6 +68,7 @@ export function connectPrototypeSport() {
   const readiness = new Map();
   const substitutions = new Map();
   const openWeeks = new Map();
+  let swappingSchedule = false, suppressDragClick = 0;
   const dismissedTips = new Set(), dismissedShifts = new Set();
   let selectedDate, weekDays, history = [], generationId, openedSheet = 0, measurementId;
   let calendarDay, calendarTimer;
@@ -295,10 +296,16 @@ export function connectPrototypeSport() {
       const firstDay = api.core().offsetDateKey(start, week * 7);
       const period = dateFormat.formatRange(dayTime(firstDay), dayTime(api.core().offsetDateKey(firstDay, 6)));
       const count = `${rows.length} ${fnPl(rows.length, 'тренировка', 'тренировки', 'тренировок')}`;
+      const movable = rows.filter(row => row.date >= today && !row.finished && row.key !== activeKey());
+      const canSwap = new Set(movable.length > 1 && new Set(movable.map(row => row.date)).size > 1 ? movable.map(row => row.key) : []);
       const cards = rows.map(row => {
         const date = dayTime(row.date);
         const status = row.finished ? 'сделано' : row.date === today ? 'сегодня' : 'по плану';
-        return `<button type="button" class="rw" data-sport-workout="${label(row.key)}"><span class="ic"><b>${date.getUTCDate()}</b></span><span><b>${label(row.title)}</b><small>${dayFormat.format(date)} · ${status}</small></span>${row.finished ? `<span class="spdone">${ic.check}</span>` : ic.chev.replace('<svg','<svg class="chev"')}</button>`;
+        const key = label(row.key);
+        const grip = canSwap.has(row.key) ? `<button type="button" class="sport-plan-grip" data-sport-grip aria-label="Поменять местами: ${label(row.title)}">
+          ${I('<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3" stroke-linecap="round"/>')}
+        </button>` : '';
+        return `<div class="sport-plan-row" data-sport-slot="${key}" data-date="${row.date}"><button type="button" class="rw" data-sport-workout="${key}"><span class="ic"><b>${date.getUTCDate()}</b></span><span><b>${label(row.title)}</b><small>${dayFormat.format(date)} · ${status}</small></span>${row.finished ? `<span class="spdone">${ic.check}</span>` : ic.chev.replace('<svg','<svg class="chev"')}</button>${grip}</div>`;
       }).join('');
       return `<details class="glass list sport-plan-week" data-sport-plan-week="${label(key)}" data-current="${current}"${open ? ' open' : ''}>
         <summary><span class="ezt"><b>Неделя ${week + 1}</b><small>${period}</small></span>
@@ -308,6 +315,94 @@ export function connectPrototypeSport() {
     disabled(root, '[data-spgo="sparch"]');
     return view.innerHTML;
   }
+  async function swapSchedule(from, to, expected, planId) {
+    if (swappingSchedule) throw Error('Подожди сохранения расписания');
+    swappingSchedule = true;
+    try {
+      const reply = await api.modern.request('schedule_swap', {
+        plan_id: planId, expected_version: expected, from_workout_key: from, to_workout_key: to,
+      });
+      await api.modern.load();
+      const refreshed = api.modern.activePlan();
+      if (!Number.isInteger(reply.version) || refreshed?.id !== planId || refreshed.current_version < reply.version) {
+        throw Error('Даты сохранены. Обнови программу, чтобы увидеть изменения');
+      }
+      sfx('ok'); buzz(12); toast('Тренировки поменялись местами');
+    } catch (error) {
+      const messages = {
+        plan_version_stale: 'Расписание обновилось. Выбери тренировки ещё раз',
+        workout_started: 'Эта тренировка уже начата',
+        workout_past: 'Можно менять только сегодняшние и будущие тренировки',
+        different_workout_week: 'Выбери тренировку из той же недели',
+      };
+      if (!api.problem()) await api.modern.load();
+      throw Error(messages[error.message] || error.message);
+    } finally { swappingSchedule = false; }
+  }
+
+  function swapTargets(row) {
+    return [...row.parentElement.querySelectorAll('[data-sport-slot]:has([data-sport-grip])')]
+      .filter(target => target.dataset.date !== row.dataset.date);
+  }
+
+  function pickSwap(row) {
+    const plan = api.modern.activePlan();
+    const keys = swapTargets(row).map(target => target.dataset.sportSlot);
+    const workouts = api.workouts().filter(workout => keys.includes(workout.key));
+    if (!plan || !workouts.length) return;
+    openSy('<div class="syh">Поменять местами</div><div class="glass list">' + workouts.map((workout, index) =>
+      `<button type="button" class="rw" data-sport-swap-target="${index}"><span class="ic">${spI.swap}</span><span><b>${label(workout.title)}</b><small>${dateFormat.format(dayTime(workout.date))}</small></span>${ic.chev.replace('<svg','<svg class="chev"')}</button>`).join('') + '</div>', sheet => {
+      for (const button of $$('[data-sport-swap-target]', sheet)) button.onclick = () => report(async () => {
+        button.disabled = true;
+        try {
+          await swapSchedule(row.dataset.sportSlot, workouts[Number(button.dataset.sportSwapTarget)].key, plan.current_version, plan.id);
+          if (button.isConnected) closeSy();
+        } finally { button.disabled = false; }
+      });
+    });
+  }
+
+  function bindPlanGrip(grip) {
+    const row = grip.closest('[data-sport-slot]');
+    let drag;
+    const targetAt = event => drag.targets.find(target => {
+      const box = target.getBoundingClientRect();
+      return event.clientY >= box.top && event.clientY < box.bottom && event.clientX >= box.left && event.clientX < box.right;
+    });
+    const targetMark = (target, enabled) => target?.toggleAttribute('data-sport-drop', enabled);
+    grip.onpointerdown = event => {
+      const plan = api.modern.activePlan();
+      if (!event.isPrimary || event.button !== 0 || !plan || swappingSchedule) return;
+      drag = { id: event.pointerId, y: event.clientY, version: plan.current_version, plan: plan.id, targets: swapTargets(row) };
+      grip.setPointerCapture(event.pointerId);
+    };
+    grip.onpointermove = event => {
+      if (event.pointerId !== drag?.id) return;
+      const dy = event.clientY - drag.y;
+      if (!drag.moving && Math.abs(dy) < 8) return;
+      drag.moving = true;
+      row.toggleAttribute('data-sport-dragging', true);
+      row.style.translate = `0 ${dy}px`;
+      const target = targetAt(event);
+      if (target !== drag.target) {
+        targetMark(drag.target, false);
+        targetMark(drag.target = target, true);
+      }
+    };
+    function end(event) {
+      if (event.pointerId !== drag?.id) return;
+      const { moving, version, plan } = drag;
+      const target = moving && event.type === 'pointerup' ? targetAt(event) : null;
+      targetMark(drag.target, false);
+      drag = null;
+      row.removeAttribute('data-sport-dragging');
+      row.style.removeProperty('translate');
+      if (moving) suppressDragClick = Date.now() + 350;
+      if (target) report(() => swapSchedule(row.dataset.sportSlot, target.dataset.sportSlot, version, plan));
+    }
+    grip.onpointerup = grip.onpointercancel = grip.onlostpointercapture = end;
+  }
+
   function renderHistory() {
     if (!api.view() || !api.today()) return availability();
     history = api.modern.sessions().filter(row => !row.status || row.status === 'completed');
@@ -629,6 +724,7 @@ export function connectPrototypeSport() {
         if (week.isConnected) openWeeks.set(week.dataset.sportPlanWeek, week.open);
       };
     }
+    for (const grip of body.querySelectorAll('[data-sport-grip]')) bindPlanGrip(grip);
     if (!api.view() && !api.problem()) void sport.open();
     refreshSportDate();
     body.onclick = event => {
@@ -641,6 +737,8 @@ export function connectPrototypeSport() {
         selectedDate = date; selectedWorkoutKey = null;
         sfx('tick'); buzz(6); blurPulse(8, 360);
         if (SPD.tab === 'today') spPaint(); else $('[data-sptab="today"]', el).click();
+      } else if (data.sportGrip != null) {
+        if (!swappingSchedule && (!event.detail || Date.now() > suppressDragClick)) pickSwap(button.closest('[data-sport-slot]'));
       } else if (data.sportWorkout != null) {
         const row = api.workouts().find(workout => workout.key === data.sportWorkout);
         if (!row) return;
