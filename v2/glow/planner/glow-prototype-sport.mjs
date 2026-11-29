@@ -72,6 +72,7 @@ export function connectPrototypeSport() {
   const dismissedTips = new Set(), dismissedShifts = new Set();
   let selectedDate, weekDays, history = [], generationId, openedSheet = 0, measurementId;
   let calendarDay, calendarTimer;
+  let suppressWeekTap = false;
   let selectedWorkoutKey;
   let schedule, scheduleKey, schedulePending = false, scheduleRetryAt = 0, tipSourcesOpen = false;
   let inventorySettings, inventoryLoading, inventoryEpoch, inventoryError, inventorySaving = false;
@@ -210,6 +211,14 @@ export function connectPrototypeSport() {
     } finally { spDay = previousDay; SPR.on = oldOn; SPR.phase = previousPhase; SPW[selectedIndex] = day; }
     const root = view.content;
     // The sample tips, posture block and streak were storyboard data.
+    const week = root.querySelector('.spweek');
+    const weekStart = dayTime(weekDays[0]), weekEnd = dayTime(weekDays.at(-1));
+    week.dataset.sportCalendarWeek = weekDays[0];
+    week.setAttribute('role', 'group');
+    week.setAttribute('aria-label', `Неделя ${dateFormat.formatRange(weekStart, weekEnd)}`);
+    week.querySelectorAll('[data-spday]').forEach((button, index) => {
+      button.setAttribute('aria-pressed', String(index === selectedIndex));
+    });
     remove(root, '.spmot,.sptip,.sprec,.spwarm,.spwarmr');
     const post = root.querySelector('.sppost');
     post?.previousElementSibling?.remove();
@@ -711,9 +720,82 @@ export function connectPrototypeSport() {
   window.addEventListener('flow:resume', refreshSportDate);
   window.addEventListener('online', refreshSportDate);
 
+  const boundSportWeeks = new WeakSet();
+  function bindSportWeek(body, week) {
+    if (boundSportWeeks.has(week)) return;
+    boundSportWeeks.add(week);
+    let gesture;
+    function changeWeek(direction, keyboard = false) {
+      selectedDate = api.core().offsetDateKey(selectedDate, direction * 7);
+      selectedWorkoutKey = null;
+      sfx('tick'); buzz(6);
+      spPaint();
+      const days = body.querySelectorAll('[data-sport-calendar-week] > [data-spday]');
+      if (keyboard) days[SPD.sel]?.focus({ preventScroll: true });
+      if (reduce || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      days.forEach(day => day.animate([
+        { transform: `translateX(${direction * 12}px)`, opacity: 0.7 },
+        { transform: 'none', opacity: 1 },
+      ], { duration: 190, easing: 'ease-out' }));
+    }
+    week.onpointerdown = event => {
+      if (!event.isPrimary) {
+        if (gesture) suppressWeekTap = true;
+        gesture = null;
+        return;
+      }
+      if (event.button !== 0) return;
+      suppressWeekTap = false;
+      gesture = {
+        id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: false,
+        started: event.timeStamp,
+        day: event.pointerType === 'touch' ? event.target.closest('button[data-spday]') : null,
+      };
+    };
+    week.onpointermove = event => {
+      if (event.pointerId !== gesture?.id || gesture.horizontal) return;
+      const dx = Math.abs(event.clientX - gesture.x), dy = Math.abs(event.clientY - gesture.y);
+      if (dy >= 10 && dy > dx) { gesture = null; return; }
+      if (dx >= 10 && dx > dy * 1.3) {
+        gesture.horizontal = suppressWeekTap = true;
+        week.setPointerCapture(event.pointerId);
+      }
+    };
+    week.onpointerup = event => {
+      if (event.pointerId !== gesture?.id) return;
+      const { x, y, day, started, horizontal } = gesture;
+      const dx = event.clientX - x, dy = event.clientY - y;
+      gesture = null;
+      if (Math.abs(dx) >= 42 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        suppressWeekTap = true;
+        requestAnimationFrame(() => {
+          if (week.isConnected) changeWeek(dx < 0 ? 1 : -1);
+        });
+      } else if (day && !horizontal && Math.hypot(dx, dy) < 10 && event.timeStamp - started < 450) {
+        // A touch immediately after a swipe can end without producing a native click.
+        requestAnimationFrame(() => {
+          if (day.isConnected && (Number(day.dataset.spday) !== SPD.sel || selectedWorkoutKey)) day.click();
+        });
+      }
+    };
+    week.onpointercancel = event => {
+      if (event.pointerId === gesture?.id) gesture = null;
+    };
+    week.onlostpointercapture = event => {
+      if (event.target === week && event.pointerId === gesture?.id) gesture = null;
+    };
+    week.onkeydown = event => {
+      if (event.key !== 'PageUp' && event.key !== 'PageDown') return;
+      event.preventDefault();
+      changeWeek(event.key === 'PageDown' ? 1 : -1, true);
+    };
+  }
+
   bindSpBody = el => {
     const body = $('#spBody', el);
     for (const card of body.children) if (!cardSource.has(card)) cardSource.set(card, card.outerHTML);
+    const calendarWeek = body.querySelector('[data-sport-calendar-week]');
+    if (calendarWeek) bindSportWeek(body, calendarWeek);
     const analysis = body.querySelector('[data-sport-analysis=""]');
     if (analysis && !analysis.hasAttribute('data-sport-analysis-loaded')) {
       analysis.setAttribute('data-sport-analysis-loaded', '');
@@ -732,6 +814,10 @@ export function connectPrototypeSport() {
       if (!button || button.disabled) return;
       const data = button.dataset;
       if (data.spday != null || data.spweek != null) {
+        if (data.spday != null && event.detail && suppressWeekTap) {
+          suppressWeekTap = false;
+          return;
+        }
         const date = weekDays[Number(data.spday ?? data.spweek)];
         if (SPD.tab === 'today' && selectedDate === date && !selectedWorkoutKey) return;
         selectedDate = date; selectedWorkoutKey = null;
