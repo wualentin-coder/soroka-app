@@ -2630,6 +2630,18 @@ input[type=range]{width:100%;accent-color:var(--a3)}
 .screen[data-s="savedCat"] > .srow:first-child .kseg button{flex:0 0 40px}
 .screen[data-s="savedCat"] > .srow:first-child .kseg button.on{flex:1 1 auto}
 .screen[data-s="savedCat"] > .srow:first-child{justify-content:flex-start}
+.screen[data-s="savedCat"] #kseg.glass.film-kinds > button{flex:0 1 40px;min-width:24px;padding-inline:2px}
+.screen[data-s="savedCat"] #kseg.glass.film-kinds > button.on{flex:1 0 auto;min-width:max-content;padding-inline:12px 14px}
+@media (max-width:379px){
+  .screen[data-s="savedCat"] #kseg.glass.film-kinds > button.on{padding-inline:6px}
+  .film-kinds button.on .kl{margin-left:5px}
+}
+@media (max-width:339px){
+  .screen[data-s="savedCat"] > .film-filter-row:first-child{gap:6px;margin-left:52px}
+  .screen[data-s="savedCat"] > .film-filter-row:first-child .ib{width:44px}
+  .screen[data-s="savedCat"] #kseg.glass.film-kinds > button.on{padding-inline:3px}
+  .film-kinds button.on .kl{margin-left:4px}
+}
 
 /* ═══ Спорт ═══ */
 .spcaps{display:flex;gap:8px;align-items:center}
@@ -3848,7 +3860,7 @@ const KIC={all:LI('<path d="M12 4 3 8.5l9 4.5 9-4.5L12 4Z"/><path d="m3 13 9 4.5
   f:LI('<rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M7.5 4v16M16.5 4v16M3.5 9h4M3.5 15h4M16.5 9h4M16.5 15h4"/>'),
   s:LI('<rect x="3" y="7" width="18" height="13" rx="3"/><path d="m8.5 3 3.5 4 3.5-4"/>'),
   a:LI('<circle cx="12" cy="12" r="8.5"/><path d="M8.8 14.2a4 4 0 0 0 6.4 0M9.3 9.6v.6M14.7 9.6v.6"/>')};
-const kindOf=c=>c.s||c.series?'s':c.a?'a':'f';
+const kindOf=c=>c.a?'a':c.s||c.series?'s':'f';
 const inKind=f=>S.fkind==='all'||f.k===S.fkind;
 const filmById=id=>FILMS.find(f=>f.id===id);
 /* марафоны: фильмы по порядку из каталога; первые w — просмотрены */
@@ -3859,7 +3871,7 @@ const MARATHONS=[
 ];
 MARATHONS.forEach(m=>{m.items=m.list.map(t=>CATF.find(c=>c.t===t)).filter(Boolean);m.seen=new Set(m.items.slice(0,m.w).map(c=>c.i))});
 // оценки КП/IMDb из каталога к фильмам коллекции; закладка у «Интерстеллара» для примера
-FILMS.forEach(f=>{const c=CATF.find(c=>c.t===f.t&&c.y===f.y);if(c){f.kp=c.kp;f.im=c.im;f.i=c.i;f.img=f.img||c.img}f.k=f.series?'s':c&&c.a?'a':'f'});
+FILMS.forEach(f=>{const c=CATF.find(c=>c.t===f.t&&c.y===f.y);if(c){f.kp=c.kp;f.im=c.im;f.i=c.i;f.img=f.img||c.img}f.k=kindOf({a:c?.a,s:!!f.series})});
 filmById('f5').bm=1;
 const PAL=[['#ff7a2b','#1b3a6b'],['#9fd6ff','#1a2a6b'],['#f2a24b','#7a2a12'],['#ff7aa8','#6b2bd9'],['#d9e46b','#1f3a2a'],['#ff3d6e','#2a1fd1'],['#4a86a8','#0b1a24'],['#d9a35b','#2a1a0f']];
 const catFilm=c=>({t:c.t,y:c.y,img:c.img,p:PAL[[...c.t].reduce((a,ch)=>a+ch.charCodeAt(0),0)%PAL.length],sh:['sun','wave','ring','grid','dune'][c.y%5],kp:c.kp,im:c.im});
@@ -3902,7 +3914,7 @@ function filmMarathonCards(){return MARATHONS.map(m=>`<button class="glass mcard
     <b>${m.t}</b><span class="lbar2"><i style="--v:${m.items.length?m.seen.size/m.items.length:0}"></i></span><em>${m.seen.size}/${m.items.length}</em></button>`).join('')}
 function bindFilmMarathons(row){$$('[data-mar]',row).forEach(card=>card.onclick=()=>{S.mar=card.dataset.mar;go('marathon')})}
 function filmsOverview(){const top=wantDeck()[S.deck%Math.max(1,wantDeck().length)];
-  return `<div class="srow"><div class="glass seg kseg" id="kseg" role="tablist" style="--n:${KINDS.length};--i:${KINDS.findIndex(x=>x[0]===S.fkind)}"><i class="lamp"></i>${KINDS.map(([k,l])=>`<button class="${S.fkind===k?'on':''}" role="tab" aria-selected="${S.fkind===k}" data-kind="${k}" title="${l}"><span class="ki">${KIC[k]}</span><span class="kl"><span>${l}</span></span></button>`).join('')}</div><button class="ib glass" data-addfilm aria-label="Найти или добавить фильм">${ic.plus}</button></div>
+  return `<div class="srow film-filter-row"><div class="glass seg kseg film-kinds" id="kseg" role="tablist" aria-label="Тип произведения" style="--n:${KINDS.length};--i:${KINDS.findIndex(x=>x[0]===S.fkind)}"><i class="lamp"></i>${KINDS.map(([k,l])=>`<button class="${S.fkind===k?'on':''}" role="tab" aria-selected="${S.fkind===k}" data-kind="${k}" title="${l}"><span class="ki">${KIC[k]}</span><span class="kl"><span>${l}</span></span></button>`).join('')}</div><button class="ib glass" data-addfilm aria-label="Найти или добавить фильм">${ic.plus}</button></div>
   <div class="deckw"><i class="dglow" id="dglow" style="--p1:${top?.p[0]||'var(--a3)'};--p2:${top?.p[1]||'var(--a2)'}"></i><div class="deck" id="deck">${deckHTML()}</div></div>
   <div class="dacts"><button class="ib glass" data-shuffle aria-label="Перемешать">${LI('<path d="M4 7h3.5c2 0 3.2 1 4.3 2.6l2.4 4.8c1.1 1.6 2.3 2.6 4.3 2.6H20M4 17h3.5c1.3 0 2.2-.4 3-1.1M14.5 8.1c.8-.7 1.7-1.1 3-1.1H20M17.5 4.5 20 7l-2.5 2.5M17.5 14.5 20 17l-2.5 2.5"/>')}</button>
     <button class="btn main" data-watch>Смотреть</button><button class="ib glass" data-next aria-label="Следующий">${ic.chev}</button></div>

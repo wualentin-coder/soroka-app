@@ -5,7 +5,7 @@ import { openRecordEditor } from './glow-library-form.mjs';
 const status = { want: 'Хочу посмотреть', watching: 'Смотрю', done: 'Посмотрел', dropped: 'Бросил' };
 const phase = Object.fromEntries(Object.entries(status).map(([key, value]) => [value, key]));
 const imdbId = value => String(value || '').match(/(?:^|\/title\/)(tt\d+)(?:\/|$)/)?.[1] || '';
-const cartoon = title => /мультфильм|анимация|аниме|animation/i.test(title);
+const cartoon = genre => /мульт|анимац|аниме|\b(?:animation|animated|cartoons?)\b/i.test(genre);
 const seasonSelection = new Map();
 const candidateIds = new Map();
 let searchVersion = 0;
@@ -15,8 +15,14 @@ let marathonDraft;
 let editingMarathon = null;
 let lookupOwner;
 
+function movieGenres(row) {
+  const genres = Array.isArray(row.genres) ? row.genres : [];
+  const tags = Array.isArray(row.tags) ? row.tags : [];
+  return [...new Set([row.genre, ...genres, ...tags].filter(Boolean))];
+}
+
 function catalogueItem(row) {
-  return { i: imdbId(row.imdbUrl), t: titleOf(row), y: Number(row.year) || '', s: row.kind === 'series', a: cartoon(row.genre || ''),
+  return { i: imdbId(row.imdbUrl), t: titleOf(row), y: Number(row.year) || '', s: row.kind === 'series', a: movieGenres(row).some(cartoon),
     g: esc2(row.genre || ''), img: safeURL(row.poster || row.coverPath), kp: Number(row.kpRating ?? row.kinopoiskRating) || 0,
     im: Number(row.imdbRating) || 0, why: row.why || '', record: row };
 }
@@ -29,7 +35,7 @@ export function adoptMovies(snapshot) {
     const series = seasons.length ? { seasons,
       cur: Math.min(seasons.length - 1, seasonSelection.get(record.id) || 0),
       eps: seasons.map(season => season.count), seen: seasons.map(season => season.seen?.length || 0) } : null;
-    return { ...c, id: rowId(record.id), st: phase[row.status] || 'want', k: c.s ? 's' : c.a ? 'a' : 'f', p: palette,
+    return { ...c, id: rowId(record.id), st: phase[row.status] || 'want', k: kindOf(c), p: palette,
       sh: 'ring', bm: !!row.pinned, r: Math.min(10, Math.max(0, Number(row.rating) || 0)), rev: row.review || '',
       desc: row.plot || row.hook || row.description, d: row.minutes > 0 ? Number(row.minutes) + ' мин' : '', series, record };
   }));
@@ -68,9 +74,10 @@ async function saveCandidate(candidate, stage, control) {
   if (!candidateIds.has(key)) candidateIds.set(key, newId());
   control.disabled = true;
   const id = await saveRecord('movies', existing?.id || candidateIds.get(key), target => {
+    const [genre = '', ...tags] = movieGenres(row);
     if (!existing) Object.assign(target, {
       title: candidate.t, year: candidate.y || undefined, kind: candidate.s ? 'series' : 'movie', originalTitle: row.originalTitle || '',
-      genre: row.genre || '', description: row.why || '', imdbUrl: row.imdbUrl || '', kinopoiskUrl: row.kpUrl || '',
+      genre, tags, description: row.why || '', imdbUrl: row.imdbUrl || '', kinopoiskUrl: row.kpUrl || '',
       kinopoiskRating: candidate.kp, imdbRating: candidate.im, coverPath: safeURL(row.poster || row.coverPath),
     });
     target.status = status[stage];
