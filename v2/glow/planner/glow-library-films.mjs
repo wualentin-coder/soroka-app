@@ -135,7 +135,7 @@ bindFilms = screen => {
   screen.removeEventListener('click', screen._bmH, true);
   const $deck = $('#deck', screen);
   const saveWatching = async (film, card) => {
-    if (!film || card?.dataset.saving) return;
+    if (!film || card?.dataset.saving || $deck.matches('.flying, .shuf')) return;
     if (card) card.dataset.saving = '1';
     const end = { translate: '65px 0' };
     if (fadeFilmContent()) end.opacity = .25;
@@ -179,6 +179,7 @@ bindFilms = screen => {
     event.stopImmediatePropagation();
     event.preventDefault();
     const film = filmById(button.dataset.bm);
+    if (button.closest('.dcard') && $deck.matches('.flying, .shuf')) return;
     if (film) void saveRecord('movies', film.record.id, target => { target.pinned = !film.bm; });
   }, true);
   if (!marathonsLoaded && !marathonsPending) void loadMarathons();
@@ -382,7 +383,15 @@ async function loadMarathons() {
     if (lease !== libraryLease() || !Array.isArray(answer.lists)) return;
     marathonsLoaded = true;
     MARATHONS.splice(0, MARATHONS.length, ...answer.lists.map(makeMarathon));
-    if (curId() === 'savedCat' && S.cat === 'movies') refreshLibraryScreen('savedCat');
+    if (curId() === 'savedCat' && S.cat === 'movies') {
+      const row = $('.screen.on[data-s="savedCat"] .mrow');
+      const add = row && $('[data-newmar]', row);
+      if (add) {
+        for (const card of $$('[data-mar]', row)) card.remove();
+        add.insertAdjacentHTML('beforebegin', filmMarathonCards());
+        bindFilmMarathons(row);
+      }
+    }
   } catch {
     if (lease === libraryLease() && curId() === 'savedCat' && S.cat === 'movies') toast('Не удалось загрузить марафоны');
   } finally { if (lease === libraryLease()) marathonsPending = null; }

@@ -101,10 +101,16 @@
     const radius = document.getElementById('glow-card-radius');
     const cards = !android && mbK && radius ? movingCards(surface) : [];
     const peak = Math.min(16, mbK * 9);
-    const duration = 370;
-    const animation = surface.animate(
-      [{ transform: `translateX(${46 * direction}px)` }, { transform: 'none' }],
-      { duration, easing: 'cubic-bezier(.16,.76,.24,1)' });
+    const distance = android ? 78 : 46;
+    const options = { duration: android ? 440 : 370,
+      easing: android ? 'cubic-bezier(.22,.65,.26,1)' : 'cubic-bezier(.16,.76,.24,1)' };
+    const deck = android ? surface.querySelector('#deck') : null;
+    // Translating the scroll surface around a nested 3D deck can drop its layer in WebView.
+    const parts = deck ? [...surface.children].filter(child => !child.contains(deck)) : [surface];
+    const animations = parts.map(part => part.animate(
+      [{ transform: `translateX(${distance * direction}px)` }, { transform: 'none' }], options));
+    if (deck) for (const card of deck.children) animations.push(card.animate(
+      [{ translate: `${direction * 52}px 0` }, { translate: '0 0' }], options));
     let frame = 0;
     function clearBlur() {
       cancelAnimationFrame(frame);
@@ -116,19 +122,19 @@
       contentSlide = null;
       clearBlur();
     }
-    const run = { cancel() { finish(); animation.cancel(); } };
+    const run = { cancel() { finish(); animations.forEach(animation => animation.cancel()); } };
     contentSlide = run;
     if (cards.length) {
       for (const card of cards) card.classList.add('glow-motion-card');
       const update = () => {
-        const progress = Math.min(1, Number(animation.currentTime) / 250);
+        const progress = Math.min(1, Number(animations[0].currentTime) / 250);
         if (progress >= 1 || calm() || !mbK) { clearBlur(); return; }
         radius.setAttribute('stdDeviation', `${(peak * (1 - progress) ** 1.5).toFixed(2)} 0`);
         frame = requestAnimationFrame(update);
       };
       update();
     }
-    animation.finished.then(finish, finish);
+    Promise.all(animations.map(animation => animation.finished)).then(finish, finish);
     return run;
   }
 
