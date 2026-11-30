@@ -15,7 +15,7 @@
       -webkit-mask: none !important;
       mix-blend-mode: normal !important;
     }
-    #phone :is(.glass, .isl)::before {
+    #phone :is(.glass, .isl, .agc[data-glow-rim])::before {
       background: none;
       padding: 0;
       border: 1px solid rgba(255,255,255,.08);
@@ -36,7 +36,7 @@
     }
     .phone :is(.grain, .plate-w .halo, .plate-w .fill,
       .crt .scan, .nowl i, .ev.now .chk, .chk.ready, .cat .cg, .star svg, .star .rays),
-    .phone .glass::before, .phone .glass::after, .phone .isl::before, .phone .isl::after,
+    .phone .glass::before, .phone .glass::after, .phone .agc[data-glow-rim]::before, .phone .isl::before, .phone .isl::after,
     .phone #asLock:not(.on) .aarr,
     .phone:not([data-as="listen"]) .wave i {
       animation-name: none;
@@ -47,12 +47,120 @@
     .phone .screen:not(.on) { visibility: hidden; }
     /* Fading the row highlight during height changes can blank agenda rows in WebView. */
     .phone #agenda .ev::before { transition: none; }
+
+    /* Restore the prototype rim on visible panels, using the static border during navigation. */
+    @media (prefers-reduced-motion: no-preference) {
+      #phone:not(.calm, .glow-rim-paused, .glow-transitioning) .screen.on:not(.glow-sliding) [data-glow-rim]::before {
+        border: 0;
+        padding: 1px;
+        background: var(--glass-rim);
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0) !important;
+        mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0) !important;
+        mask-composite: exclude !important;
+        animation: rim 16s steps(480) infinite;
+        animation-delay: var(--glow-rim-phase);
+        animation-play-state: var(--glow-rim-play, running);
+      }
+      #phone .screen[data-glow-rim-settling] { --glow-rim-play: paused; }
+    }
   `;
   document.head.append(style);
+
+  function bindGlassRims() {
+    const phone = document.querySelector('#phone');
+    const screens = phone.querySelector('main.screens');
+    if (!screens) return;
+
+    const maxRims = 4;
+    const visible = new Set();
+    const rims = new Set();
+    const measured = new WeakSet();
+    const settleTimers = new WeakMap();
+    let cards = new Set();
+
+    function pauseRims(screen, duration) {
+      if (!screen.hasAttribute('data-glow-rim-settling')) screen.setAttribute('data-glow-rim-settling', '');
+      clearTimeout(settleTimers.get(screen));
+      settleTimers.set(screen, setTimeout(() => screen.removeAttribute('data-glow-rim-settling'), duration));
+    }
+
+    const resize = new ResizeObserver(entries => {
+      for (const { target } of entries) {
+        const screen = target.closest('.screen.on');
+        if (measured.has(target) && screen) pauseRims(screen, 320);
+        measured.add(target);
+      }
+    });
+    const visibility = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!cards.has(entry.target)) continue;
+        const { width, height } = entry.boundingClientRect;
+        if (entry.isIntersecting && entry.intersectionRect.height >= 24 && width >= 120 && height >= 48) {
+          visible.add(entry.target);
+        } else {
+          visible.delete(entry.target);
+        }
+      }
+      updateRims();
+    }, { threshold: [0, .05, .2, .6] });
+
+    function updateRims() {
+      for (const card of rims) {
+        if (visible.has(card)) continue;
+        card.removeAttribute('data-glow-rim');
+        resize.unobserve(card);
+        measured.delete(card);
+        rims.delete(card);
+      }
+      for (const [index, card] of [...cards].entries()) {
+        if (rims.size >= maxRims) break;
+        if (!visible.has(card) || rims.has(card)) continue;
+        // An ordinary data refresh can replace a card, but should not reset the light.
+        const phase = ((document.timeline.currentTime ?? 0) + index * 3700) % 16000;
+        card.style.setProperty('--glow-rim-phase', `-${phase}ms`);
+        card.setAttribute('data-glow-rim', '');
+        resize.observe(card);
+        rims.add(card);
+      }
+    }
+
+    function syncCards() {
+      const previous = cards;
+      cards = new Set(screens.querySelectorAll('.screen.on :is(.glass:not(.glass .glass), #agc)'));
+      for (const card of previous) {
+        if (cards.has(card)) continue;
+        visibility.unobserve(card);
+        visible.delete(card);
+      }
+      for (const card of cards) if (!previous.has(card)) visibility.observe(card);
+      updateRims();
+    }
+
+    new MutationObserver(records => {
+      const screenChanged = records.some(record => record.type === 'attributes'
+        ? record.target.classList.contains('screen')
+        : [...record.addedNodes, ...record.removedNodes]
+          .some(node => node.nodeType === 1));
+      if (screenChanged) syncCards();
+    }).observe(screens, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+
+    screens.addEventListener('scroll', event => {
+      if (event.target.classList.contains('screen')) pauseRims(event.target, 160);
+    }, { capture: true, passive: true });
+
+    let suspended = false;
+    const pause = () => phone.classList.toggle('glow-rim-paused', suspended || document.hidden);
+    document.addEventListener('visibilitychange', pause);
+    window.addEventListener('flow:suspend', () => { suspended = true; pause(); });
+    window.addEventListener('flow:resume', () => { suspended = false; pause(); });
+    pause();
+    syncCards();
+  }
 
   document.addEventListener('DOMContentLoaded', () => {
     const grain = document.querySelector('#phone > .grain');
     if (grain) document.querySelector('#env').append(grain);
     document.querySelector('#star animateTransform')?.remove();
+    bindGlassRims();
   }, { once: true });
 })();

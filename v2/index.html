@@ -105,8 +105,9 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 @property --ang{syntax:'<angle>';inherits:false;initial-value:210deg}
 @property --sx{syntax:'<percentage>';inherits:false;initial-value:20%}
 @property --pa{syntax:'<number>';inherits:true;initial-value:0}
-.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:4;
-  background:conic-gradient(from var(--ang),rgba(255,255,255,.5),rgba(255,255,255,.05) 18%,rgba(255,255,255,.02) 42%,color-mix(in srgb,var(--a3) 60%,transparent) 58%,color-mix(in srgb,var(--a2) 35%,transparent) 66%,rgba(255,255,255,.04) 78%,rgba(255,255,255,.42));
+.glass::before,.agc[data-glow-rim]::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:4;
+  --glass-rim:conic-gradient(from var(--ang),rgba(255,255,255,.5),rgba(255,255,255,.05) 18%,rgba(255,255,255,.02) 42%,color-mix(in srgb,var(--a3) 60%,transparent) 58%,color-mix(in srgb,var(--a2) 35%,transparent) 66%,rgba(255,255,255,.04) 78%,rgba(255,255,255,.42));
+  background:var(--glass-rim);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
   animation:rim 16s linear infinite;animation-delay:var(--rd,0s)}
 @keyframes rim{to{--ang:570deg}}
@@ -3227,7 +3228,7 @@ input[type=range]{width:100%;accent-color:var(--a3)}
 .star .ssh{mix-blend-mode:screen}
 .phone.calm .star svg,.phone.calm .star .rays{animation:none}
 </style>
-<script src="./glow/glow-android.js?v=c0b5a748bd"></script>
+<script src="./glow/glow-android.js?v=c45ffccf4c"></script>
 <script>
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js")
   .then(() => navigator.serviceWorker.ready)
@@ -7953,7 +7954,7 @@ $('#gr').oninput=e=>{phone.style.setProperty('--grain',e.target.value/100);$('#g
 /* старт */
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
-<script src="./glow/glow-navigation.js?v=1ff366d894"></script>
+<script src="./glow/glow-navigation.js?v=a6e6f9cd3a"></script>
 <script src="./glow/glow-appearance.js?v=c2bcc26a2b"></script>
 </body>
 </html>

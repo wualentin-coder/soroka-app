@@ -125,9 +125,11 @@
       if (contentSlide !== run) return;
       contentSlide = null;
       clearBlur();
+      surface.classList.remove('glow-sliding');
     }
     const run = { cancel() { finish(); animations.forEach(animation => animation.cancel()); } };
     contentSlide = run;
+    surface.classList.add('glow-sliding');
     if (cards.length) {
       for (const card of cards) card.classList.add('glow-motion-card');
       const update = () => {
