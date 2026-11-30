@@ -99,7 +99,7 @@
     contentSlide?.cancel();
     if (calm() || !direction) return null;
     const radius = document.getElementById('glow-card-radius');
-    const cards = mbK && radius ? movingCards(surface) : [];
+    const cards = !android && mbK && radius ? movingCards(surface) : [];
     const peak = Math.min(16, mbK * 9);
     const duration = 370;
     const animation = surface.animate(

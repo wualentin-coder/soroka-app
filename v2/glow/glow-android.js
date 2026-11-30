@@ -4,22 +4,32 @@
   if (!/\bAndroid\b/i.test(navigator.userAgent)) return;
   document.documentElement.dataset.glowAndroid = 'true';
 
-  // Keep Android controls stable while the selected background animates independently.
+  // WebView can drop the content layer when effects are composited during a layout change.
   const style = document.createElement('style');
   style.textContent = `
-    .phone :is(.glass, .tk) {
+    #phone, #phone *, #phone *::before, #phone *::after {
+      filter: none !important;
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
+      mask: none !important;
+      -webkit-mask: none !important;
+      mix-blend-mode: normal !important;
+    }
+    #phone :is(.glass, .isl)::before {
+      background: none;
+      padding: 0;
+      border: 1px solid rgba(255,255,255,.08);
+      border-top-color: rgba(255,255,255,.16);
+      border-right-color: color-mix(in srgb, var(--a3) 22%, transparent);
     }
     .phone .dock {
-      background: linear-gradient(155deg, rgba(47,39,51,.74), rgba(18,15,24,.81) 63%, rgba(29,23,37,.76));
-      -webkit-backdrop-filter: blur(15px) saturate(1.08) !important;
-      backdrop-filter: blur(15px) saturate(1.08) !important;
+      background: linear-gradient(155deg, rgba(47,39,51,.92), rgba(18,15,24,.96) 63%, rgba(29,23,37,.94));
+    }
+    .phone #asx::before {
+      background-color: rgba(5,4,9,.86);
     }
     .phone #sySheet:has([data-sport-finish]) {
-      background: color-mix(in srgb, var(--page) 81%, transparent);
-      -webkit-backdrop-filter: blur(20px) saturate(1.12) !important;
-      backdrop-filter: blur(20px) saturate(1.12) !important;
+      background: color-mix(in srgb, var(--page) 93%, transparent);
     }
     .phone #sySheet:has([data-sport-finish]) :is(.list, .sygo) {
       background: linear-gradient(148deg, rgba(255,255,255,.10), rgba(255,255,255,.05));
@@ -35,12 +45,8 @@
     .phone .blob { will-change: auto; }
     .phone .screen .in { animation-name: none; }
     .phone .screen:not(.on) { visibility: hidden; }
-    .phone .glass::after { mix-blend-mode: normal; }
     /* Fading the row highlight during height changes can blank agenda rows in WebView. */
     .phone #agenda .ev::before { transition: none; }
-    .phone :is(.screen.mb, .daylamp.mv, .dock .glow.mv, #pracBody) {
-      filter: none !important;
-    }
   `;
   document.head.append(style);
 

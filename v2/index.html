@@ -3227,7 +3227,7 @@ input[type=range]{width:100%;accent-color:var(--a3)}
 .star .ssh{mix-blend-mode:screen}
 .phone.calm .star svg,.phone.calm .star .rays{animation:none}
 </style>
-<script src="./glow/glow-android.js?v=5f0014f16c"></script>
+<script src="./glow/glow-android.js?v=c0b5a748bd"></script>
 <script>
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js")
   .then(() => navigator.serviceWorker.ready)
@@ -4349,7 +4349,12 @@ function layWallet(w){const vis=$$('[data-lc]',w).filter(c=>c.style.display!=='n
     w.style.height=(OPEN+14+Math.max(0,vis.length-2)*12+70)+'px'}
   else{vis.forEach((c,j)=>{c.style.zIndex=j;c.style.transform=`translateY(${j*PEEK}px)`});w.style.height=(Math.max(0,vis.length-1)*PEEK+H)+'px'}}
 function bindCards2(el){const w=$('#wallet',el);layWallet(w);
-  if(!reduce)$$('[data-lc]',w).forEach((c,j)=>c.animate([{translate:'0 70px',opacity:0,filter:'blur(6px)'},{translate:'0 0',opacity:1,filter:'blur(0)'}],{duration:620,delay:60+j*70,easing:'cubic-bezier(.19,1,.22,1)',fill:'backwards'}));
+  if(!reduce){
+    const frames=document.documentElement.dataset.glowAndroid==='true'
+      ? [{translate:'0 70px'},{translate:'0 0'}]
+      : [{translate:'0 70px',opacity:0,filter:'blur(6px)'},{translate:'0 0',opacity:1,filter:'blur(0)'}];
+    $$('[data-lc]',w).forEach((c,j)=>c.animate(frames,{duration:620,delay:60+j*70,easing:'cubic-bezier(.19,1,.22,1)',fill:'backwards'}));
+  }
   // открытая карта ловит свет: блик идёт за пальцем, карта чуть наклоняется
   w.addEventListener('pointermove',e=>{const c=e.target.closest('.wcard.open');if(!c)return;const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
     c.style.setProperty('--mx',(x*100).toFixed(1)+'%');c.style.setProperty('--my',(y*100).toFixed(1)+'%');c.style.rotate=`${((x-.5)*2).toFixed(2)}deg`});
@@ -7914,7 +7919,7 @@ $('#gr').oninput=e=>{phone.style.setProperty('--grain',e.target.value/100);$('#g
 /* старт */
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
-<script src="./glow/glow-navigation.js?v=58963b3aea"></script>
+<script src="./glow/glow-navigation.js?v=0d73b491d8"></script>
 <script src="./glow/glow-appearance.js?v=0047da9017"></script>
 </body>
 </html>
