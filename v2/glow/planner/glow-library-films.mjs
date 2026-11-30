@@ -137,7 +137,9 @@ bindFilms = screen => {
   const saveWatching = async (film, card) => {
     if (!film || card?.dataset.saving) return;
     if (card) card.dataset.saving = '1';
-    let flight = card && !reduce ? card.animate([{ opacity: 1 }, { opacity: .25, translate: '65px 0' }], { duration: 240 }) : null;
+    const end = { translate: '65px 0' };
+    if (fadeFilmContent()) end.opacity = .25;
+    const flight = card && !reduce && !sysReduce ? card.animate([{}, end], { duration: 240 }) : null;
     const ok = await saveRecord('movies', film.record.id, target => { target.status = status.watching; });
     flight?.cancel();
     if (card) delete card.dataset.saving;

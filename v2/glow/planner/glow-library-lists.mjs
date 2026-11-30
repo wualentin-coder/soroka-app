@@ -211,7 +211,7 @@ lAdd = async (value, _cat, unit) => {
   const name = value.trim();
   if (!L || !name) return false;
   if (!addDraft || addDraft.list !== L.id) {
-    const existing = L.type === 'grocery' && L.items.find(item => !item.done && norm(item.t) === norm(name));
+    const existing = L.type === 'grocery' ? L.items.find(item => !item.done && norm(item.t) === norm(name)) : undefined;
     addDraft = { list: L.id, id: existing?.item.id || crypto.randomUUID(), quantity: existing ? (existing.q || 0) + 1 : 1,
       unit: existing?.unit || unit || CATALOG.find(([n]) => norm(n) === norm(name))?.[2] || 'шт' };
   }
