@@ -739,11 +739,23 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
       const row = model.prior;
       if (row?.status === "skipped") return null;
       const confirmed = row?.status === "confirmed";
-      if (confirmed && !Object.keys(draft).length) return null;
-      const values = confirmed ? { weight: row.actual_kg, units: row.actual_units, reps: row.actual_reps,
+      const hasDraft = Object.keys(draft).length > 0;
+      if (confirmed && !hasDraft) return null;
+      const usePlan = this.presentation?.confirmPlanOnRest && row?.work_ended_at && !confirmed && !hasDraft;
+      const exercise = model.current.exercise;
+      const timed = exercise.mode === "timed";
+      let values = confirmed ? { weight: row.actual_kg, units: row.actual_units, reps: row.actual_reps,
         seconds: row.actual_seconds, rir: row.rir, ...draft } : draft;
-      const result = C().sportRunDraftResult(model, values, explicit);
-      if (result && model.current.exercise.mode === "timed" && !model.current.exercise.bodyweight) {
+      if (usePlan) {
+        const planned = row.planned;
+        const reps = timed ? null : planned?.reps_min ?? null;
+        const seconds = timed ? suggestions(model).seconds ?? planned?.seconds ?? null : null;
+        const weight = exercise.bodyweight ? null : planned?.kg ?? null;
+        if (timed ? seconds == null : reps == null && weight == null) return null;
+        values = { reps, seconds, weight, units: planned?.units ?? null };
+      }
+      const result = C().sportRunDraftResult(model, values, explicit || usePlan);
+      if (result && timed && !exercise.bodyweight) {
         result.actual_kg = confirmed ? row.actual_kg : row.planned?.kg ?? null;
       }
       if (result?.actual_kg != null) {

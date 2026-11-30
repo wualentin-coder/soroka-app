@@ -685,7 +685,7 @@ export function prototypeWorkout({ request, refresh, lastWeight, watch, review }
     const value = phase === 'review' ? '' : Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
     if (clock.textContent !== value) clock.textContent = value;
   }
-  return { mount, unmount, workout, patchScreen, summary, compact, showAnalysis, resumeOpenSession: true, workDraft: true,
+  return { mount, unmount, workout, patchScreen, summary, compact, showAnalysis, resumeOpenSession: true, workDraft: true, confirmPlanOnRest: true,
     editingRest() { return !!restEntry && !!setLog && (!!setLog.pending || Date.now() - setLog.touched < 3500); },
     commitResults() { return setLog?.pending ?? true; },
     figure(exercise) {
