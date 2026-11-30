@@ -250,7 +250,7 @@ export function connectGlowPractice({ prototypeSport = false } = {}) {
         redraw(kind);
         void views[kind].open();
         if (window.glowSlide) {
-          switchMotion = window.glowSlide(body, dir);
+          switchMotion = window.glowSlide(body, dir, { screen: true });
         } else if (!reduce) switchMotion = body.animate([{ opacity: 0, transform: `translateX(${60 * dir}px)` },
           { opacity: 1, transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.19,1,.22,1)' });
       };

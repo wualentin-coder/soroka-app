@@ -9,7 +9,6 @@
   const android = document.documentElement.dataset.glowAndroid === 'true';
   const stableMotion = android || document.documentElement.dataset.glowRelease === 'true';
   const calm = () => reduce || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const mainTabs = new Set(['plan', 'saved', 'practice', 'more']);
   const practiceVisual = document.documentElement.dataset.glowPractice === 'prototype';
   const practiceRoute = id => practiceVisual && (id === 'practice' || SUBS[id] === 'practice');
   let prototypeTransition = false;
@@ -80,16 +79,16 @@
 
   // Apply the horizontal kernel only to visible card-sized surfaces. A filter
   // on the scroll container also re-rasterizes the backdrop and the whole page.
-  function movingCards(surface, limit) {
+  function movingCards(surface, limit, deck) {
     const viewport = phone.getBoundingClientRect();
     const cards = [];
     function visit(parent) {
       for (const node of parent.children) {
         if (cards.length >= limit) break;
+        if (node === deck || node.matches('canvas, video, iframe, dialog, [hidden]')) continue;
         const box = node.getBoundingClientRect();
         if (!box.width || !box.height || box.bottom <= viewport.top || box.top >= viewport.bottom) continue;
-        if (node.matches('canvas, video, iframe, dialog, [hidden]')) continue;
-        if (box.height > Math.min(220, viewport.height * .38)) visit(node);
+        if (node.contains(deck) || box.height > Math.min(220, viewport.height * .38)) visit(node);
         else if (box.width > 14 && box.height > 12) cards.push(node);
       }
     }
@@ -97,24 +96,25 @@
     return cards;
   }
 
-  function slideContent(surface, direction) {
+  function slideContent(surface, direction, { screen = false } = {}) {
     contentSlide?.cancel();
     if (calm() || !direction) return null;
     const radius = document.getElementById('glow-card-radius');
-    const cards = mbK && radius && (!android || mainTabs.has(surface.dataset.s))
-      ? movingCards(surface, android ? 4 : 24) : [];
+    const deck = android ? surface.querySelector('#deck') : null;
+    const cards = mbK && radius && (!android || screen)
+      ? movingCards(surface, android ? 4 : 24, deck) : [];
     const peak = android ? Math.min(9, mbK * 6) : Math.min(16, mbK * 9);
     const blurDuration = android ? 185 : 250;
     const distance = android ? 78 : 46;
     const options = { duration: android ? 440 : 370,
       easing: android ? 'cubic-bezier(.22,.65,.26,1)' : 'cubic-bezier(.16,.76,.24,1)' };
-    const deck = android ? surface.querySelector('#deck') : null;
     // Translating the scroll surface around a nested 3D deck can drop its layer in WebView.
     const parts = deck ? [...surface.children].filter(child => !child.contains(deck)) : [surface];
     const animations = parts.map(part => part.animate(
       [{ transform: `translateX(${distance * direction}px)` }, { transform: 'none' }], options));
     if (deck) for (const card of deck.children) animations.push(card.animate(
       [{ translate: `${direction * 52}px 0` }, { translate: '0 0' }], options));
+    const slidingScreen = screen ? surface.closest('.screen') ?? surface : surface;
     let frame = 0;
     function clearBlur() {
       cancelAnimationFrame(frame);
@@ -125,11 +125,11 @@
       if (contentSlide !== run) return;
       contentSlide = null;
       clearBlur();
-      surface.classList.remove('glow-sliding');
+      slidingScreen.classList.remove('glow-sliding');
     }
     const run = { cancel() { finish(); animations.forEach(animation => animation.cancel()); } };
     contentSlide = run;
-    surface.classList.add('glow-sliding');
+    slidingScreen.classList.add('glow-sliding');
     if (cards.length) {
       for (const card of cards) card.classList.add('glow-motion-card');
       const update = () => {
@@ -162,7 +162,7 @@
       setHead(id, 0);
       for (const screen of screens()) if (screen !== to) screen.classList.remove('on');
       to.classList.add('on');
-      if (from !== to) slideContent(to, direction);
+      if (from !== to) slideContent(to, direction, { screen: true });
       return;
     }
     if (practiceRoute(fromId) || practiceRoute(id)) {
