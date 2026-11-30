@@ -9,6 +9,7 @@
   const android = document.documentElement.dataset.glowAndroid === 'true';
   const stableMotion = android || document.documentElement.dataset.glowRelease === 'true';
   const calm = () => reduce || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const mainTabs = new Set(['plan', 'saved', 'practice', 'more']);
   const practiceVisual = document.documentElement.dataset.glowPractice === 'prototype';
   const practiceRoute = id => practiceVisual && (id === 'practice' || SUBS[id] === 'practice');
   let prototypeTransition = false;
@@ -38,6 +39,7 @@
   style.textContent = `
     .phone.glow-transitioning:not(.calm) .screen.on { filter: url(#mbx); }
     .phone:not(.calm) .glow-motion-card { filter: url(#glow-card-smear); }
+    html[data-glow-android] #phone:not(.calm) .glow-motion-card { filter: url(#glow-card-smear) !important; }
   `;
   document.head.append(style);
 
@@ -78,12 +80,12 @@
 
   // Apply the horizontal kernel only to visible card-sized surfaces. A filter
   // on the scroll container also re-rasterizes the backdrop and the whole page.
-  function movingCards(surface) {
+  function movingCards(surface, limit) {
     const viewport = phone.getBoundingClientRect();
     const cards = [];
     function visit(parent) {
       for (const node of parent.children) {
-        if (cards.length >= 24) break;
+        if (cards.length >= limit) break;
         const box = node.getBoundingClientRect();
         if (!box.width || !box.height || box.bottom <= viewport.top || box.top >= viewport.bottom) continue;
         if (node.matches('canvas, video, iframe, dialog, [hidden]')) continue;
@@ -99,8 +101,10 @@
     contentSlide?.cancel();
     if (calm() || !direction) return null;
     const radius = document.getElementById('glow-card-radius');
-    const cards = !android && mbK && radius ? movingCards(surface) : [];
-    const peak = Math.min(16, mbK * 9);
+    const cards = mbK && radius && (!android || mainTabs.has(surface.dataset.s))
+      ? movingCards(surface, android ? 4 : 24) : [];
+    const peak = android ? Math.min(9, mbK * 6) : Math.min(16, mbK * 9);
+    const blurDuration = android ? 185 : 250;
     const distance = android ? 78 : 46;
     const options = { duration: android ? 440 : 370,
       easing: android ? 'cubic-bezier(.22,.65,.26,1)' : 'cubic-bezier(.16,.76,.24,1)' };
@@ -127,7 +131,7 @@
     if (cards.length) {
       for (const card of cards) card.classList.add('glow-motion-card');
       const update = () => {
-        const progress = Math.min(1, Number(animations[0].currentTime) / 250);
+        const progress = Math.min(1, Number(animations[0].currentTime) / blurDuration);
         if (progress >= 1 || calm() || !mbK) { clearBlur(); return; }
         radius.setAttribute('stdDeviation', `${(peak * (1 - progress) ** 1.5).toFixed(2)} 0`);
         frame = requestAnimationFrame(update);

@@ -17,7 +17,7 @@ let lookupOwner;
 
 function catalogueItem(row) {
   return { i: imdbId(row.imdbUrl), t: titleOf(row), y: Number(row.year) || '', s: row.kind === 'series', a: cartoon(row.genre || ''),
-    g: esc2(row.genre || ''), img: esc2(safeURL(row.poster || row.coverPath)), kp: Number(row.kpRating ?? row.kinopoiskRating) || 0,
+    g: esc2(row.genre || ''), img: safeURL(row.poster || row.coverPath), kp: Number(row.kpRating ?? row.kinopoiskRating) || 0,
     im: Number(row.imdbRating) || 0, why: row.why || '', record: row };
 }
 

@@ -573,7 +573,7 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .poster-art.sm .py{font-size:9px;left:8px;bottom:7px}
 .poster-art.big .pt,.poster-art.big .py{display:none} /* в карточке фильма название уже стоит под постером */
 /* настоящая обложка поверх абстрактного постера; пока грузится или при ошибке виден абстрактный */
-.pimg{position:absolute;inset:0;z-index:2;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .6s ease;-webkit-user-drag:none;user-select:none}
+.pimg{position:absolute;inset:0;z-index:2;width:100%;height:100%;object-fit:cover;opacity:0;-webkit-user-drag:none;user-select:none}
 .has-img .pimg{opacity:1}
 .has-img .pt,.has-img .py,.has-img .ps{visibility:hidden}
 .poster-art.has-img::after{z-index:3;background:linear-gradient(180deg,rgba(255,255,255,.06),transparent 30%,transparent 70%,rgba(0,0,0,.28))}
@@ -3399,7 +3399,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js")
   <div class="toast glass" id="toast"></div>
 
   <nav class="glass dock" id="dock">
-    <i class="glow" id="dglow"></i>
+    <i class="glow" id="dock-indicator"></i>
     <button class="tab" data-t="plan" aria-label="План"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="4"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button>
     <button class="tab" data-t="saved" aria-label="Сохранённое"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6.5 3.5h11a1 1 0 0 1 1 1v16l-6.5-4-6.5 4v-16a1 1 0 0 1 1-1Z"/></svg></button>
     <button class="star" id="star" aria-label="Ассистент"><span class="rays"></span><span class="orb"></span><span class="orb"></span>
@@ -3873,7 +3873,7 @@ const STAR='M50 2C53 36 64 47 98 50C64 53 53 64 50 98C47 64 36 53 2 50C36 47 47 
 /* постер: абстрактная композиция из двух цветов фильма + название */
 function poster(f,cls=''){const shapes={sun:'<i class="ps sun"></i><i class="ps hz"></i>',wave:'<i class="ps wave"></i><i class="ps wave w2"></i>',dune:'<i class="ps dune"></i><i class="ps dune d2"></i><i class="ps sun s2"></i>',
     grid:'<i class="ps grid"></i><i class="ps sun s3"></i>',ring:'<i class="ps ring"></i><i class="ps ring r2"></i>'};
-  const img=f.img?`<img class="pimg" src="${f.img}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false" onload="this.parentElement.classList.add('has-img')" onerror="this.remove()">`:'';
+  const img=f.img?`<img class="pimg" src="${esc2(f.img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false" onload="this.parentElement.classList.add('has-img')" onerror="this.remove()">`:'';
   return `<span class="poster-art ${cls}" style="--p1:${f.p[0]};--p2:${f.p[1]}">${shapes[f.sh]||''}<span class="pt">${esc2(f.t)}</span><span class="py">${f.y}</span>${img}</span>`}
 function wantDeck(){return FILMS.filter(f=>f.st==='want'&&inKind(f)).sort(byBm)}   // фильмы с закладкой — первыми
 function deckHTML(){const d=wantDeck();if(!d.length)return `<div class="glass empty dempty">${S.fkind==='all'?'Список «Хочу» пуст':'Здесь в «Хочу» пока пусто'}</div>`;
@@ -4618,7 +4618,7 @@ function bindReco(el){const list=$('#rlist',el),go=$('#rgo',el);let busy=false,p
     list.innerHTML=recoSkel();await new Promise(r=>setTimeout(r,2100));clearInterval(ph);
     S.rpicks=src.slice().sort(()=>Math.random()-.5).slice(0,4);list.innerHTML=recoBody();preloadReco();bindCards();
     busy=false;go.classList.remove('busy');tx.textContent=recoBtnTxt();sfx('pick');buzz([10,30,10])};
-  const preloadReco=()=>S.rpicks.forEach(r=>{if(r.img&&!PRE.has(r.img)){const i=new Image();i.src=r.img;PRE.set(r.img,i)}});
+  const preloadReco=()=>preloadFilmPosters(S.rpicks);
   // решение по карточке: улетает вправо («Хочу») или влево («Мимо» / «Смотрел»), остальные подтягиваются
   const decide=(card,dir,how)=>{const id=card.dataset.rc,r=RECO.find(x=>x.i===id);S.rgone.add(id);S.rpicks=S.rpicks.filter(x=>x.i!==id);
     if(how==='want'){const cf=catFilm(r);FILMS.push({id:'c'+r.i,t:r.t,y:r.y,g:r.s?'Сериал':r.a?'Анимация':r.g,k:kindOf(r),st:'want',p:cf.p,sh:cf.sh,r:0,img:r.img,kp:r.kp,im:r.im,i:r.i,desc:r.why,...(r.s?{series:{eps:[8],seen:[0],cur:0}}:{})});sfx('pick');buzz([10,30,10]);toast(`«${r.t}» — в «Хочу»`)}
@@ -7041,7 +7041,7 @@ function show(id,dir){
   setTimeout(()=>{from.classList.remove('on');from.getAnimations().forEach(a=>a.cancel())},370);
 }
 function moveGlow(animate){
-  const b=$(`.tab[data-t="${S.tab}"]`), dock=$('#dock'), g=$('#dglow');
+  const dock=$('#dock'), b=$(`.tab[data-t="${S.tab}"]`,dock), g=$('#dock-indicator',dock);
   g.style.setProperty('--x',(b.offsetLeft+b.offsetWidth/2)+'px');
   $('#env').dataset.tab=S.sub||S.tab;
   $$('.tab').forEach(x=>x.classList.toggle('on',x===b));
@@ -7443,10 +7443,27 @@ const moveFilmContent=(box, x, y=0)=>{
   if(filmMotion())box.animate([{translate:`${x}px ${y}px`},{translate:'0 0'}],{duration:340,easing:'cubic-bezier(.22,.65,.26,1)'});
 };
 /* уже загруженные обложки показываем сразу, без проявления — иначе при перерисовке колоды мигает абстрактный постер */
-function instantImgs(root){$$('img.pimg',root).forEach(im=>{if(im.complete&&im.naturalWidth){im.style.transition='none';im.parentElement.classList.add('has-img')}})}
+function instantImgs(root){$$('img.pimg',root).forEach(im=>{if(im.complete&&im.naturalWidth)im.parentElement.classList.add('has-img')})}
 /* кубическая кривая Безье как функция времени (для анимаций, которые ведём сами по кадрам) */
 const bez=(x1,y1,x2,y2)=>t=>{let a=t;for(let i=0;i<8;i++){const u=1-a,x=3*u*u*a*x1+3*u*a*a*x2+a*a*a-t,dx=3*u*u*x1+6*u*a*(x2-x1)+3*a*a*(1-x2);if(Math.abs(dx)<1e-6)break;a=Math.min(1,Math.max(0,a-x/dx))}const u=1-a;return 3*u*u*a*y1+3*u*a*a*y2+a*a*a};   // предзагрузка обложек «Хочу» — для колоды и тасовки
-function preloadDeck(){wantDeck().forEach(f=>{if(f.img&&!PRE.has(f.img)){const i=new Image();i.decoding='async';i.src=f.img;PRE.set(f.img,i)}})}
+function preloadFilmPosters(films){
+  for(const {img} of films){
+    if(!img)continue;
+    let image=PRE.get(img);
+    if(image)PRE.delete(img);
+    else{
+      image=new Image();image.decoding='async';image.referrerPolicy='no-referrer';
+      image.onerror=()=>{if(PRE.get(img)===image)PRE.delete(img)};
+      image.src=img;
+    }
+    PRE.set(img,image);
+    if(PRE.size>48)PRE.delete(PRE.keys().next().value);
+  }
+}
+function preloadDeck(){
+  const deck=wantDeck(), start=S.deck;
+  preloadFilmPosters(Array.from({length:Math.min(5,deck.length)},(_,i)=>deck[(start+i)%deck.length]));
+}
 function placeKLamp(el){const ks=$('#kseg',el),b=ks&&$('[data-kind].on',ks);if(!b)return;ks.style.setProperty('--lx',b.offsetLeft+'px');ks.style.setProperty('--lw',b.offsetWidth+'px')}
 function bindFilms(el){preloadDeck();instantImgs(el);{const ks=$('#kseg',el),l=ks&&$('.lamp',ks);if(l){l.style.transition='none';placeKLamp(el);l.offsetWidth;l.style.transition=''}}
   const deck=$('#deck',el),glow=$('#dglow',el);
@@ -7456,7 +7473,7 @@ function bindFilms(el){preloadDeck();instantImgs(el);{const ks=$('#kseg',el),l=k
     if(glow.style.getPropertyValue('--p1')===p1&&glow.style.getPropertyValue('--p2')===p2)return;
     glow.style.setProperty('--p1',p1);glow.style.setProperty('--p2',p2);
     if(fadeFilmContent())glow.animate([{opacity:.2},{opacity:1}],{duration:700,easing:'ease-out'})};
-  const redeck=dir=>{deck.innerHTML=deckHTML();instantImgs(deck);bindDeck();setGlow();
+  const redeck=dir=>{preloadDeck();deck.innerHTML=deckHTML();instantImgs(deck);bindDeck();setGlow();
     if(!filmMotion())return;
     if(!fadeFilmContent()){
       $$('.dcard,.dempty',deck).forEach((card,index)=>moveFilmContent(card,(dir||1)*12,30-index*6));
@@ -7511,6 +7528,7 @@ function bindFilms(el){preloadDeck();instantImgs(el);{const ks=$('#kseg',el),l=k
     const c0=S.deck%n,seq=[];for(let i=0;i<m;i++)seq.push((c0+i)%n);
     for(let s=m;s<P;s++){let r,g=0;do r=Math.floor(Math.random()*n);while(g++<20&&(n>m&&seq.slice(1-m).includes(r)||r===k));seq.push(r)}
     for(let i=0;i<m;i++)seq[P+i]=(k+i)%n;
+    preloadFilmPosters(seq.map(i=>d[i]));
     const ease=bez(.38,0,.18,1),lerp=(a,b,t)=>a+(b-a)*t;
     const setPoster=(c,f)=>{const pa=$('.poster-art',c);if(!pa||c.dataset.film===f.id)return;pa.outerHTML=poster(f);c.dataset.film=f.id;instantImgs(c)};
     deck.classList.add('shuf');sfx('whoosh',1);buzz(10);
@@ -7937,7 +7955,7 @@ $('#gr').oninput=e=>{phone.style.setProperty('--grain',e.target.value/100);$('#g
 /* старт */
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
-<script src="./glow/glow-navigation.js?v=fa4986e4e4"></script>
+<script src="./glow/glow-navigation.js?v=1ff366d894"></script>
 <script src="./glow/glow-appearance.js?v=0047da9017"></script>
 </body>
 </html>
