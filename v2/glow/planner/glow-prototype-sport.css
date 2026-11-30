@@ -209,6 +209,68 @@
 .prototype-sport-run .spwork-clock b { font-size: 30px; line-height: 1.05; }
 .prototype-sport-run .prototype-clock-unit { color: var(--muted); font-size: .5em; }
 
+@media (orientation: landscape) and (min-width: 540px) {
+  #phone:has(.screen[data-s="sprun"].on .prototype-sport-run[open]) {
+    --work-top: max(8px, env(safe-area-inset-top));
+    --work-bottom: max(10px, env(safe-area-inset-bottom));
+    --work-left: max(14px, env(safe-area-inset-left));
+    --work-right: max(14px, env(safe-area-inset-right));
+  }
+  #phone:has(.screen[data-s="sprun"].on .prototype-sport-run[open]) > :is(.status, .isl) { visibility: hidden; }
+  #phone:has(.screen[data-s="sprun"].on .prototype-sport-run[open]) > .screens { inset: 0; }
+  #phone:has(.screen[data-s="sprun"].on .prototype-sport-run[open]) > .head {
+    top: var(--work-top);
+    left: var(--work-left);
+    right: var(--work-right);
+  }
+  #phone .screen[data-s="sprun"].on:has(.prototype-sport-run[open]) {
+    padding: calc(var(--work-top) + 52px) var(--work-right) var(--work-bottom) var(--work-left);
+    overflow: auto;
+  }
+  .prototype-sport-run .sprun:not(.fin) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-rows: repeat(4, max-content) minmax(0, 1fr);
+    align-items: start;
+    gap: 7px 14px;
+    min-height: 100%;
+    height: auto;
+  }
+  .prototype-sport-run .sprun:not(.fin) > * { grid-column: 2; min-width: 0; }
+  .prototype-sport-run .sprun > :is(.spcam, .spman, .sprest, .spig) {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    align-self: stretch;
+    min-height: 0;
+    margin: 0;
+  }
+  .prototype-sport-run .sprun > .spman-media,
+  .prototype-sport-run .sprun.intro > .spig.real {
+    align-self: center;
+    justify-self: center;
+    width: min(100%, calc(100dvh - var(--work-top) - var(--work-bottom) - 52px));
+    height: auto;
+  }
+  .prototype-sport-run .sprun .sprtop-sets { margin: 0; padding-block: 6px; }
+  .prototype-sport-run .sprun > :is(.sprh, .sprctl, .spwork-clock, .splog, .run-preview, .sygo) { margin: 0; }
+  .prototype-sport-run .sprun .sprh .ezt b { font-size: clamp(17px, 2.8vw, 22px); }
+  .prototype-sport-run .sprun.resting:has(.splog) .sprh { display: none; }
+  .prototype-sport-run .sprun .sprctl .btn { height: 44px; }
+  .prototype-sport-run .sprun .splog { padding: 9px; }
+  .prototype-sport-run .sprun .splog .spctl { margin-top: 5px; }
+  .prototype-sport-run .sprun .run-preview .run-preview-media { width: 36px; }
+  .prototype-sport-run .sprun .sprest .num b { font-size: clamp(42px, 32cqh, 140px); }
+  .prototype-sport-run .sprun .sprest .num { min-height: 0; margin: 0; }
+  .prototype-sport-run .sprun .sprest .num sup { align-self: center; margin: 0; }
+  .prototype-sport-run .sprun.intro .spii { padding-top: 0; }
+  .prototype-sport-run .sprun.intro :is(.spit, .spib) { margin-top: 7px; }
+  .prototype-sport-run .sprun.intro .spitip { display: none; }
+  .prototype-sport-run .sprun.intro .spit li { padding-block: 1px; font-size: 12.5px; line-height: 1.3; }
+  .prototype-sport-run .sprun.intro .spib .btn,
+  .prototype-sport-run .sprun > .sygo { min-height: 44px; height: 46px; }
+  .prototype-sport-run .sprun.fin { width: min(100%, 720px); margin-inline: auto; }
+}
+
 .sphero .prototype-sport-complete {
   min-height: 44px;
   padding: 10px 13px;

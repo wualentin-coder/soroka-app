@@ -3415,10 +3415,8 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js")
   <h2>Flow · Glow</h2>
   <p>Нижняя панель: «План · Сохранённое · ★ · Занятия · Ещё». В «Занятиях» три плашки сверху переключают Спорт, Английский и Пианино. Из «Ещё» открываются «Финансы» и «Рендер». CRT только на плашках таймера, баланса и рендера.</p>
   <div class="prow"><span>Палитра</span><div class="pseg" id="pal"><button class="on" data-v="ember">Ember</button><button data-v="abyss">Abyss</button><button data-v="signal">Signal</button><button data-v="aurora">Aurora</button><button data-v="rose">Rose</button><button data-v="ice">Ice</button><button data-v="violet">Violet</button><button data-v="citrus">Citrus</button><button data-v="mono">Mono</button></div></div>
-  <div class="prow"><span>Телефон</span><div class="pseg" id="out"><button class="on" data-v="app">В приложении</button><button data-v="home">Главный экран</button></div></div>
   <div class="prow"><span>Фон</span><div class="pseg" id="bg"><button class="on" data-v="light">Свет</button><button data-v="forms">Формы</button><button data-v="ellipse">Эллипсы</button><button data-v="caustic">Каустика</button></div></div>
   <div class="prow"><span>Спорт · скелет</span><div class="pseg" id="skel"><button class="on" data-v="glow">Свечение</button><button data-v="thin">Тонкий</button><button data-v="dots">Суставы</button><button data-v="volume">Объём</button></div></div>
-  <div class="prow"><span>Тренировка и пианино</span><div class="pseg" id="spland"><button class="on" data-v="port">Вертикально</button><button data-v="land">Горизонтально</button></div></div>
   <div class="prow"><span>Спорт · камера</span><div class="pseg" id="spbg"><button class="on" data-v="dark">Тёмная комната</button><button data-v="light">Светлая</button></div></div>
   <div class="prow"><span>Спорт · неделя</span><div class="pseg" id="spdl"><button class="on" data-v="0">Обычная</button><button data-v="1">Облегчённая</button></div></div>
   <div class="prow"><span>Спорт · пропуски</span><div class="pseg" id="spban"><button class="on" data-v="moved">Перенос</button><button data-v="stop">4 подряд</button><button data-v="limit">Лимит</button><button data-v="ended">Конец</button></div></div>
@@ -7956,6 +7954,6 @@ $('#gr').oninput=e=>{phone.style.setProperty('--grain',e.target.value/100);$('#g
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
 <script src="./glow/glow-navigation.js?v=1ff366d894"></script>
-<script src="./glow/glow-appearance.js?v=0047da9017"></script>
+<script src="./glow/glow-appearance.js?v=c2bcc26a2b"></script>
 </body>
 </html>

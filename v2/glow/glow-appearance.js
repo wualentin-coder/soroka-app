@@ -34,9 +34,10 @@
     html[data-glow-release] #cal { --pa: 0; }
     html[data-glow-release] #cal :is(.day.pop b, .daylamp.mv) { animation: none; filter: none; }
     ${release ? '.phone .star svg, .phone .star .rays { animation: none; }' : ''}
-    html[data-glow-release] #phone:not(.land) { transition: none; }
-    @media (min-width: 481px) {
-      html[data-glow-release] #phone:not(.land):not(.pn-device-land) { max-height: calc(100dvh - 48px); }
+    html[data-glow-release] body { min-height: 100dvh; padding: 0; gap: 0; }
+    html[data-glow-release] #phone {
+      width: 100%; height: 100dvh; max-height: none;
+      border-radius: 0; box-shadow: none; transition: none;
     }
     html[data-glow-release] :is(.screen, #sheet) :is(button.chip, .btn.sm, .seg button, .kseg button, .ib.add, .spx, .sptsrc) { min-height: 44px; min-width: 44px; }
     html[data-glow-release] .screen :is(.st-i, .st-add, .st-in, .search input) { min-height: 44px; }
