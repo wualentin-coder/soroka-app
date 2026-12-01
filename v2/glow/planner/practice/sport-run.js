@@ -3,6 +3,11 @@
   "use strict";
 
   const C = () => window.SportCore;
+  // «2/4», для упражнений на две стороны — «1/2 · левая» (заголовок на браслете).
+  function setText(exercise, index, sep = " / ") {
+    const info = C()?.sportSetSide?.(exercise, index) ?? { number: index, total: exercise.sets, side: null };
+    return `${info.number}${sep}${info.total}${info.side ? " · " + (info.side === "left" ? "левая" : "правая") : ""}`;
+  }
   const H = () => window.SportHistory;
   const id = () => crypto.randomUUID();
   const esc = value => String(value ?? "").replace(/[&<>"']/g, char =>
@@ -619,7 +624,8 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
         }
         if (event.target.closest('[data-sr="done"]')) sensory?.sensoryGesture(box, event.target.closest("button"), event);
         if (!event.isPrimary || event.button !== 0 || event.target.closest("input,button:not(.sr-media-tap,.sr-clock)")) return;
-        if (event.target.closest("[data-sr-swipe]")) this.swipe = { x: event.clientX, y: event.clientY, id: event.pointerId, at: performance.now() };
+        // Жесты смахивания в тренировке отключены по решению пользователя (02.12): пропуск отдыха и упражнения —
+        // только кнопками, случайное движение пальца больше ничего не пропускает.
       });
       box.addEventListener("keydown", event => {
         this.byPointer = false;
@@ -642,6 +648,9 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
         if (isSkipSwipe({ x: swipe.x, y: swipe.y, dx, dy,
           elapsed: performance.now() - (swipe.at ?? 0), width })) {
           this.swipedAt = performance.now();
+          // A swipe started on the rest timer means «skip rest». If the rest ran out under the finger,
+          // the same command would skip the whole next exercise, so the gesture is dropped.
+          if (!this.model || phaseSignature(this.model) !== swipe.phase) return;
           this.act("skip");
         }
       });
@@ -988,7 +997,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
         session: record.id,
         step: phaseSignature(model),
         phase: model.phase,
-        title: String(slot.exercise.name).slice(0, 120),
+        title: (String(slot.exercise.name).slice(0, 100) + " · " + setText(slot.exercise, slot.set_index, "/")).slice(0, 120),
         exerciseKey: slot.plan_exercise_id,
         upcoming: upcoming && { key: upcoming.plan_exercise_id, title: upcoming.exercise.name.slice(0, 120) },
         target: target.slice(0, 40),
@@ -1005,6 +1014,14 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
       if (!this.presentation?.confirmPlanOnRest || !android?.sportWatch) return;
       if (force || this.watchEnabled === undefined) this.watchEnabled = android.sportWatch("enabled") === true;
       const state = this.watchEnabled && this.watchState(record, model);
+      if (!state && this.watchEnabled && this.watchPacket && record !== null) {
+        // Undo toast, interruption question, confirmation or the camera set: the workout is still running.
+        // Stopping here removed the band's player, and it came back only after the phone was opened again.
+        let live = record;
+        try { live ??= this.read(); } catch { live = null; }
+        const phase = live && !live.complete && !live.abandon ? (model ?? view(live)).phase : null;
+        if (["preparing", "work", "rest"].includes(phase)) return;
+      }
       if (!state) {
         this.storage.releaseWatchLock();
         if (this.watchPacket) android.sportWatch("stop", "");
@@ -1069,8 +1086,14 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
           || record.watchCommand === command.id) return false;
         let nextTitle;
         if (command.action === "next") {
-          if (!state.next || !this.completeWatchExercise(record, model, now)) return false;
-          nextTitle = view(record, now).next?.exercise.name.slice(0, 120);
+          // One press on the band is one set, exactly like «Подход выполнен» on the phone: the set ends
+          // and rest starts; its planned (or edited) result is confirmed when the rest ends.
+          if (!state.next) return false;
+          const steps = C().sportRunEvents(model, { type: "done" });
+          if (!steps.length) return false;
+          this.append(record, steps, now);
+          const after = view(record, now).next;
+          nextTitle = after ? (after.exercise.name + " · " + setText(after.exercise, after.set_index, "/")).slice(0, 120) : undefined;
         } else if (command.action === "skipRest") {
           if (!state.skipRest || !model.prior) return false;
           const key = keyOf(model.prior);
@@ -1712,6 +1735,8 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
     }
 
     swipeHint(label) {
+      return "";
+      // eslint-disable-next-line no-unreachable
       return `<span class="sr-swipe-hint" aria-hidden="true">‹${this.hintVisible ? ` <span>${label}</span>` : ""}</span>`;
     }
 

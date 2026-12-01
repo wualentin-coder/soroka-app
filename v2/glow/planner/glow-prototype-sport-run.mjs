@@ -3,7 +3,184 @@ import { label } from './glow-practice-ui.mjs';
 const shape = { quads: 'legs', hamstrings: 'legs', calves: 'legs', adductors: 'legs', hip_flexors: 'legs', glutes: 'glutes',
   chest: 'chest', chest_upper: 'chest', chest_mid: 'chest', chest_lower: 'chest', lats: 'back', mid_back: 'back', lower_back: 'back',
   delts_front: 'shoulders', delts_side: 'shoulders', delts_rear: 'shoulders', abs: 'abs', abs_upper: 'abs', abs_lower: 'abs',
-  obliques: 'abs', arms: 'arms', biceps: 'arms', triceps: 'arms', forearms: 'arms' };
+  obliques: 'abs', arms: 'arms', biceps: 'arms', triceps: 'arms', forearms: 'arms', traps: 'back', neck: 'back' };
+
+/* Голос тренера и звуки тренировки. Работают от того же таймера, что и экран (каждые 100 мс):
+   отсчёт 3-2-1 перед подходом и в конце удержания, «Подход 2 из 4», «Отдых», «Дальше — …», итог тренировки.
+   Режим хранится на телефоне: голос и звуки → только звуки → тихо. */
+const CUE_KEY = 'flow.sport.cues.v1';
+// Голос тренера отложен по решению пользователя (02.12): пока только звуковые сигналы.
+const CUE_MODES = ['sound', 'off'];
+const CUE_LABEL = { voice: 'Голос тренера включён', sound: 'Звуки тренировки включены', off: 'Без звука' };
+const CUE_ICON = {
+  voice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3l4.5-4v13L7 14.5H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>',
+  sound: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3l4.5-4v13L7 14.5H4z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/></svg>',
+  off: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3l4.5-4v13L7 14.5H4z"/><path d="m16 10 5 5m0-5-5 5"/></svg>',
+};
+const NUMBERS = ['', 'Один', 'Два', 'Три'];
+function readCueMode() {
+  try { const value = localStorage.getItem(CUE_KEY); return CUE_MODES.includes(value) ? value : 'sound'; } catch { return 'sound'; }
+}
+function plural(n, one, few, many) {
+  const a = Math.abs(n) % 100, b = a % 10;
+  return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many;
+}
+function spokenDose(exercise) {
+  if (exercise.mode === 'timed') {
+    const s = Number(exercise.work_seconds) || 0;
+    return s ? `${s} ${plural(s, 'секунда', 'секунды', 'секунд')}` : '';
+  }
+  const range = /^(\d+)\s*[-–—]\s*(\d+)$/.exec(String(exercise.reps ?? '').trim());
+  if (range) return `от ${range[1]} до ${range[2]} повторов`;
+  const n = Number(exercise.reps);
+  return Number.isInteger(n) && n > 0 ? `${n} ${plural(n, 'повтор', 'повтора', 'повторов')}` : '';
+}
+function spokenSet(exercise, setIndex) {
+  const info = window.SportCore?.sportSetSide?.(exercise, setIndex) ?? { number: setIndex, total: exercise.sets, side: null };
+  const side = info.side === 'left' ? ', левая сторона' : info.side === 'right' ? ', правая сторона' : '';
+  return `Подход ${info.number} из ${info.total}${side}`;
+}
+export function workoutCues() {
+  let mode = readCueMode();
+  let audio = null, voice = null, last = null, second = null, half = false, finished = null;
+  const ready = () => !document.hidden && mode !== 'off';
+  function context() {
+    if (audio) return audio;
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return null;
+    try { audio = new Context(); } catch { audio = null; }
+    return audio;
+  }
+  // Только русский голос: английский голос читает русский текст с акцентом или по буквам.
+  // Лучшие — нейронные («Natural», «Online», Google). Голоса браузер отдаёт не сразу — ждём voiceschanged.
+  function pickVoice() {
+    const all = window.speechSynthesis?.getVoices?.() || [];
+    const ru = all.filter(item => /^ru(-|_|$)/i.test(item.lang));
+    const score = item => (/natural|neural|online/i.test(item.name) ? 4 : 0) + (/google/i.test(item.name) ? 2 : 0) + (item.localService ? 0 : 1);
+    voice = ru.sort((a, b) => score(b) - score(a))[0] || null;
+    return voice;
+  }
+  if (window.speechSynthesis) {
+    pickVoice();
+    try { speechSynthesis.addEventListener('voiceschanged', pickVoice); } catch { /* old engines */ }
+  }
+  function unlock() {
+    const ctx = context();
+    if (ctx?.state === 'suspended') void ctx.resume().catch(() => {});
+    if (window.speechSynthesis && !voice) pickVoice();
+  }
+  function tone(kind) {
+    if (!ready()) return;
+    const ctx = context();
+    if (!ctx || ctx.state !== 'running') return;
+    // tick: короткий щелчок отсчёта; go: старт подхода; done: подход закончен (два мягких тона)
+    const notes = { tick: [[880, 0, .09]], go: [[1175, 0, .32]], done: [[660, 0, .14], [990, .13, .22]], finish: [[523, 0, .18], [659, .16, .18], [784, .32, .36]] }[kind];
+    const start = ctx.currentTime + .01;
+    for (const [frequency, at, length] of notes) {
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.0001, start + at);
+      gain.gain.exponentialRampToValueAtTime(kind === 'tick' ? .22 : .3, start + at + .012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + at + length);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(start + at);
+      osc.stop(start + at + length + .02);
+    }
+  }
+  function say(text, { interrupt = false } = {}) {
+    if (!ready() || mode !== 'voice' || !text) return;
+    // Голос приложения Android (TextToSpeech, русский) — когда он есть в сборке; иначе голос браузера.
+    const native = window.SorokaAndroid?.sportSpeak;
+    if (typeof native === 'function') { try { if (native(String(text), interrupt) !== false) return; } catch { /* fall back */ } }
+    if (!window.speechSynthesis || !(voice || pickVoice())) return;
+    try {
+      if (interrupt) speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = voice.lang || 'ru-RU';
+      utterance.voice = voice;
+      utterance.rate = 1.05;
+      speechSynthesis.speak(utterance);
+    } catch { /* Синтез речи недоступен — остаются звуки. */ }
+  }
+  function enter(model, previous) {
+    const phase = model.phase, slot = model.current, exercise = slot?.exercise;
+    if (phase === 'preparing' && slot) {
+      say(`Приготовься. ${exercise.name}. ${spokenDose(exercise)}`);
+    } else if (phase === 'work' && slot) {
+      tone('go');
+      const newExercise = previous?.phase === 'preparing' || previous?.exercise !== slot.plan_exercise_id;
+      const timed = exercise.mode === 'timed';
+      if (newExercise) say(`${exercise.name}. ${timed ? 'Держим ' + spokenDose(exercise) : spokenDose(exercise)}`, { interrupt: true });
+      else say(timed ? `${spokenSet(exercise, slot.set_index)}. Держим` : spokenSet(exercise, slot.set_index), { interrupt: true });
+    } else if (phase === 'rest') {
+      tone('done');
+      const next = model.next, prior = model.prior;
+      // Таймер уже успел отсчитать доли секунды — называем отдых круглым числом (30, 45, 90).
+      const rest = Math.ceil(Math.max(0, model.remainingMs) / 5000) * 5;
+      if (!next) say('Последний подход. Отлично!');
+      else if (prior && next.plan_exercise_id === prior.plan_exercise_id) {
+        say(rest >= 5 ? `Отдых ${rest} ${plural(rest, 'секунда', 'секунды', 'секунд')}` : 'Отдых');
+      } else say(`Упражнение выполнено. Дальше — ${next.exercise.name}`);
+    }
+  }
+  function update(model) {
+    if (!model) return;
+    const phase = model.phase;
+    if (phase === 'review' || phase === 'completed') {
+      const id = model.projection?.session_id ?? model.projection?.phase_started_at ?? 'done';
+      if (finished !== id && last && last.phase !== 'review') {
+        finished = id;
+        tone('finish');
+        say('Тренировка завершена. Отличная работа!', { interrupt: true });
+      }
+      last = { phase, exercise: null, key: phase };
+      return;
+    }
+    const slot = model.current;
+    const key = [phase, slot?.plan_exercise_id, slot?.set_index, model.prior?.plan_exercise_id, model.prior?.set_index,
+      model.projection?.phase_started_at].join('|');
+    if (!last || last.key !== key) {
+      const previous = last;
+      last = { phase, exercise: slot?.plan_exercise_id ?? previous?.exercise, key };
+      second = null;
+      half = false;
+      // При первом показе (открыли экран посреди тренировки) не объявляем — только смену шагов.
+      if (previous && !model.paused) enter(model, previous);
+    }
+    if (model.paused) return;
+    const counting = phase === 'rest' || phase === 'preparing' || (phase === 'work' && model.timedWork);
+    if (!counting) return;
+    const seconds = Math.ceil(model.remainingMs / 1000);
+    if (seconds === second) return;
+    const previousSecond = second;
+    second = seconds;
+    if (previousSecond === null) return;
+    if (seconds >= 1 && seconds <= 3) {
+      tone('tick');
+      say(NUMBERS[seconds], { interrupt: true });
+    } else if (phase === 'rest' && seconds === 10 && previousSecond > 10) {
+      say('Десять секунд');
+    } else if (phase === 'work' && model.timedWork && !half) {
+      const total = Number(slot?.exercise?.work_seconds) || 0;
+      if (total >= 20 && seconds === Math.ceil(total / 2)) { half = true; say('Половина'); }
+    }
+  }
+  return {
+    update, unlock,
+    get mode() { return mode; },
+    toggle() {
+      mode = CUE_MODES[(CUE_MODES.indexOf(mode) + 1) % CUE_MODES.length];
+      try { localStorage.setItem(CUE_KEY, mode); } catch { /* Режим останется до перезапуска. */ }
+      if (mode !== 'voice') try { window.speechSynthesis?.cancel(); } catch { /* ignore */ }
+      unlock();
+      if (mode === 'voice') say('Голос тренера включён', { interrupt: true });
+      else if (mode === 'sound') tone('done');
+      return mode;
+    },
+    reset() { last = null; second = null; half = false; try { window.speechSynthesis?.cancel(); } catch { /* ignore */ } },
+  };
+}
 
 export function prototypeExercise(raw, index) {
   const exercise = raw.raw || raw;
@@ -19,7 +196,14 @@ export function prototypeExercise(raw, index) {
 
 export function prototypeWorkout({ request, refresh, lastWeight, watch, review } = {}) {
   const original = R.sprun;
-  let box, act, withoutCamera = false, leave, finishHTML, islandClock, minimizeButton;
+  let box, act, withoutCamera = false, leave, finishHTML, islandClock, minimizeButton, cuesButton;
+  const cues = workoutCues();
+  const paintCues = () => {
+    if (!cuesButton) return;
+    cuesButton.innerHTML = CUE_ICON[cues.mode];
+    cuesButton.ariaLabel = CUE_LABEL[cues.mode];
+    cuesButton.dataset.mode = cues.mode;
+  };
   let progressStrip, progressPosition, progressResize;
   let manualReport;
   const analysisPolls = new WeakMap();
@@ -55,6 +239,17 @@ export function prototypeWorkout({ request, refresh, lastWeight, watch, review }
     minimizeButton.hidden = true;
     minimizeButton.onclick = () => act?.('minimize');
     $('#hAct').before(minimizeButton);
+    cuesButton = document.createElement('button');
+    cuesButton.type = 'button';
+    cuesButton.className = 'ib glass';
+    cuesButton.dataset.glowRunCues = '';
+    cuesButton.hidden = true;
+    cuesButton.onclick = () => { cues.toggle(); paintCues(); toast(CUE_LABEL[cues.mode]); };
+    paintCues();
+    minimizeButton.before(cuesButton);
+    // Звук и речь в WebView разрешаются только после касания — первое касание в тренировке их включает.
+    dialog.addEventListener('pointerdown', () => cues.unlock(), { passive: true });
+    cues.unlock();
     leave = new MutationObserver(() => {
       if (box && curId() !== 'sprun') void act('minimize');
     });
@@ -66,6 +261,9 @@ export function prototypeWorkout({ request, refresh, lastWeight, watch, review }
     progressStrip = progressPosition = progressResize = null;
     minimizeButton?.remove();
     minimizeButton = null;
+    cuesButton?.remove();
+    cuesButton = null;
+    cues.reset();
     $('#hAct').hidden = false;
     clearFinish();
     if (ownsExerciseSheet()) closeSy();
@@ -116,7 +314,7 @@ export function prototypeWorkout({ request, refresh, lastWeight, watch, review }
     const { card, values, entry, selected } = state;
     const { exercise } = entry;
     const timed = exercise.mode === 'timed', item = values.find(v => v.index === selected);
-    card.querySelector('.splh small').textContent = 'Записано · ' + values.length + ' из ' + exercise.sets;
+    card.querySelector('.splh small').textContent = 'Записано ' + values.length + ' из ' + exercise.sets + ' · нажми число, чтобы поправить';
     const cells = card.querySelector('.splc');
     const length = Math.max(exercise.sets, ...values.map(v => v.index));
     while (cells.children.length < length) cells.append(document.createElement('span'));
@@ -175,8 +373,9 @@ export function prototypeWorkout({ request, refresh, lastWeight, watch, review }
       const values = recordedValues(entry);
       setLog = { key, card, entry, values, selected: values.at(-1)?.index, version: 0, pending: null, touched: 0 };
       const head = card.querySelector('.splh');
-      head.insertAdjacentHTML('beforeend', '<span class="splog-count"><button type="button" class="glass" data-count="-1" aria-label="Убрать подход">' + spI.minus
-        + '</button><button type="button" class="glass" data-count="1" aria-label="Добавить подход">' + spI.plus + '</button></span>');
+      // Кнопки числа подходов — внизу карточки и с подписью: «−»/«+» в заголовке путали с повторами.
+      card.insertAdjacentHTML('beforeend', '<span class="splog-count"><button type="button" class="glass" data-count="-1" aria-label="Убрать подход">' + spI.minus
+        + '<span>Убрать подход</span></button><button type="button" class="glass" data-count="1" aria-label="Добавить подход">' + spI.plus + '<span>Добавить подход</span></button></span>');
       if (!card.querySelector('[data-spstep=lkg]') && !exercise.bodyweight && (exercise.mode !== 'timed' || exercise.load || /^(bb|db)_/.test(exercise.exercise_id || '') || values.some(v => v.weight != null))) {
         card.querySelector('.spctl').insertAdjacentHTML('afterbegin', spStep('lkg', '—', 'кг'));
       }
@@ -321,7 +520,6 @@ export function prototypeWorkout({ request, refresh, lastWeight, watch, review }
     const inlineHost = root.querySelector('.spcam');
     if (inlineHost && inline) {
       inlineHost.innerHTML = inline;
-      inlineHost.dataset.srSwipe = '';
     }
     const basis = exercise.load?.basis || exercise.weight_basis;
     const unit = loadUnit(basis);
@@ -335,7 +533,20 @@ export function prototypeWorkout({ request, refresh, lastWeight, watch, review }
     const metric = root.querySelector('.sprh .ezt em');
     if (metric) metric.textContent = dose(exercise) + ' · ' + loadLabel;
     const ordinal = root.querySelector('.sprh .ezt > small');
-    if (ordinal) ordinal.textContent = 'Упражнение ' + (index + 1) + ' из ' + raw.length;
+    const setInfo = setIndex => {
+      const info = window.SportCore?.sportSetSide?.(exercise, setIndex) ?? { number: setIndex, total: exercise.sets, side: null };
+      return 'подход ' + info.number + ' из ' + info.total + (info.side ? ' · ' + (info.side === 'left' ? 'левая' : 'правая') : '');
+    };
+    const sameNext = rest && model.next?.plan_exercise_id === exercise.plan_exercise_id ? model.next : null;
+    const setNote = rest ? sameNext ? 'дальше ' + setInfo(sameNext.set_index) : ''
+      : model.current?.set_index ? setInfo(model.current.set_index) : '';
+    if (ordinal) ordinal.textContent = 'Упражнение ' + (index + 1) + ' из ' + raw.length + (setNote ? ' · ' + setNote : '');
+    // Screen before the first set: no trailing separator when the catalogue has no muscle label.
+    const introLine = root.querySelector('.spii .ezt > small');
+    if (introLine) {
+      const muscles = label(exercise.muscles?.label || '');
+      introLine.textContent = 'Упражнение ' + (index + 1) + ' из ' + raw.length + (muscles ? ' · ' + muscles : '');
+    }
     root.querySelector('.spsets')?.remove();
     for (const controls of root.querySelectorAll('.spctl')) if (!controls.closest('.splog')) controls.remove();
     const startDose = root.querySelector('.spich > span:first-child');
@@ -363,12 +574,18 @@ export function prototypeWorkout({ request, refresh, lastWeight, watch, review }
         }
       } else cameraHeader.prepend(preview);
     }
+    // Without technique media the big number stays; its caption follows the app's «ты» voice.
+    if (manual && !manual.parentElement.classList.contains('spman-media') && !timed) {
+      manual.nextElementSibling.textContent = exercises[index].perHand ? 'повторов на руку' : 'повторов';
+    }
     root.querySelector('.spnext,.spnx')?.remove();
     if (nextEntry) {
       const host = root.querySelector('.spside') || root.querySelector('.sprun');
       const nextMedia = spGid(exercises[raw.indexOf(following)]);
       const thumbnail = nextMedia ? '<span class="run-preview-media">' + spMedia(nextMedia) + '</span>' : '';
-      host.insertAdjacentHTML('beforeend', '<button type="button" class="glass run-preview" data-run-preview>' + thumbnail + '<span><small>Далее</small><b>'
+      const moreSets = rest ? !groupEnd : last.length + 1 < exercise.sets;
+      host.insertAdjacentHTML('beforeend', '<button type="button" class="glass run-preview" data-run-preview>' + thumbnail + '<span><small>'
+        + (moreSets ? 'Следующее упражнение' : 'Далее') + '</small><b>'
         + label(following.name) + '</b></span>' + ic.chev + '</button>');
     }
     if (!groupEnd) root.querySelector('.splog')?.remove();
@@ -409,7 +626,6 @@ export function prototypeWorkout({ request, refresh, lastWeight, watch, review }
         clock.dataset.sportNext = raw.find(item => item.plan_exercise_id === model.next.plan_exercise_id)?.name || '';
       }
       bind('[data-sprt="skip"]', 'advance'); bind('[data-sprt="pause"]', 'pause');
-      root.querySelector('.sprest').dataset.srSwipe = '';
       root.querySelector('#tGo').innerHTML = model.paused ? spI.play : spI.pause;
       root.querySelector('#tGo').ariaLabel = model.paused ? 'Продолжить отсчёт' : 'Пауза';
       for (const button of root.querySelectorAll('[data-sprt="15"],[data-sprt="-15"]')) {
@@ -697,6 +913,7 @@ export function prototypeWorkout({ request, refresh, lastWeight, watch, review }
     cancelMarkup,
     closeMenu: () => act?.('close-menu'),
     paintClock(dialog, model) {
+      try { cues.update(model); } catch { /* Голос не должен ломать таймер. */ }
       const seconds = String(Math.max(0, Math.ceil(model.remainingMs / 1000)));
       const counter = dialog?.querySelector('[data-sport-clock]');
       if (counter) {
@@ -775,6 +992,7 @@ export function prototypeWorkout({ request, refresh, lastWeight, watch, review }
         const close = $('#hAct');
         const active = ['preparing', 'work', 'rest', 'review'].includes(screen?.dataset.phase);
         minimizeButton.hidden = !active;
+        if (cuesButton) cuesButton.hidden = !active || screen?.dataset.phase === 'review';
         close.hidden = !active || Boolean(screen.querySelector('[data-sr="seal"]:disabled'));
         if (!close.hidden) {
           close.style.visibility = 'visible';

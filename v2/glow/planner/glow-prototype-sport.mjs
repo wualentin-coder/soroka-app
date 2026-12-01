@@ -78,6 +78,8 @@ export function connectPrototypeSport() {
   let schedule, scheduleKey, schedulePending = false, scheduleRetryAt = 0, tipSourcesOpen = false;
   let inventorySettings, inventoryLoading, inventoryEpoch, inventoryError, inventorySaving = false;
 
+  // Сделанная тренировка стоит в календаре в тот день, когда её выполнили; её день в программе освобождается.
+  const calendarDate = row => row.finished && row.doneDate ? row.doneDate : row.date;
   function calendar() {
     const today = api.today();
     if (!selectedDate || (selectedDate === calendarDay && today !== calendarDay)) {
@@ -91,13 +93,13 @@ export function connectPrototypeSport() {
     weekDays = SPW.map((day, index) => core.offsetDateKey(first, index));
     for (const [index, key] of weekDays.entries()) {
       const day = dayTime(key);
-      const rows = workouts.filter(row => row.date === key);
+      const rows = workouts.filter(row => calendarDate(row) === key);
       const workout = rows[0];
       SPW[index] = { d: dayFormat.format(day), n: day.getUTCDate(), t: workout ? label(workout.title) : null,
         st: workout?.finished ? 'done' : key === today && workout ? 'today' : workout ? 'plan' : 'rest' };
     }
     SPD.sel = Math.max(0, weekDays.indexOf(selectedDate));
-    return workouts.filter(row => row.date === selectedDate);
+    return workouts.filter(row => calendarDate(row) === selectedDate);
   }
   function activeKey() { return api.modern.activeWorkout()?.workout_key; }
   function shiftToday() {
@@ -211,6 +213,13 @@ export function connectPrototypeSport() {
       }
     } finally { spDay = previousDay; SPR.on = oldOn; SPR.phase = previousPhase; SPW[selectedIndex] = day; }
     const root = view.content;
+    // Muscle map of the day card comes from this workout's main exercises (the prototype draws a fixed
+    // placeholder for other days).
+    const mainMoves = exerciseList.filter(exercise => !exercise.posture);
+    const dayFigure = root.querySelector('.sphero .ezh1 .spfig');
+    if (dayFigure && mainMoves.length) {
+      dayFigure.outerHTML = spFig(mainMoves.map(exercise => exercise.z[0]).filter(Boolean), mainMoves.flatMap(exercise => exercise.z.slice(1)));
+    }
     // The sample tips, posture block and streak were storyboard data.
     const week = root.querySelector('.spweek');
     const weekStart = dayTime(weekDays[0]), weekEnd = dayTime(weekDays.at(-1));
@@ -312,7 +321,8 @@ export function connectPrototypeSport() {
       const canSwap = new Set(movable.length > 1 && new Set(movable.map(row => row.date)).size > 1 ? movable.map(row => row.key) : []);
       const cards = rows.map(row => {
         const date = dayTime(row.date);
-        const status = row.finished ? 'сделано' : row.date === today ? 'сегодня' : 'по плану';
+        const status = row.finished ? (row.doneDate && row.doneDate !== row.date ? 'сделано ' + dateFormat.format(dayTime(row.doneDate)) : 'сделано')
+          : row.date === today ? 'сегодня' : 'по плану';
         const key = label(row.key);
         const grip = canSwap.has(row.key) ? `<button type="button" class="sport-plan-grip" data-sport-grip aria-label="Поменять местами: ${label(row.title)}">
           ${I('<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3" stroke-linecap="round"/>')}
@@ -1365,18 +1375,54 @@ export function connectPrototypeSport() {
     $('[data-spmnew]', el)?.addEventListener('click', () => {
       const fields = api.core()?.measurementFields(api.state()).filter(field => !field.archived) || [];
       if (!fields.length) return toast('Нет доступных параметров');
-      openSy(`<div class="syh">Новый замер</div><form class="glass list stv"><label class="syrow in"><span>Параметр</span><select name="field">${fields.map((field, index) => `<option value="${index}">${label(field.label)}</option>`).join('')}</select></label><label class="syrow in"><span>Значение</span><input name="value" required maxlength="120"></label><button class="btn main sygo">Сохранить</button></form>`, sheet => {
-        $('form', sheet).onsubmit = event => {
-          event.preventDefault();
-          const form = event.currentTarget, button = $('button', form), data = new FormData(form);
-          button.disabled = true;
+      // Как в прототипе: все параметры сразу, у каждого последнее значение и шаг «− / +»;
+      // число можно и вписать. Сохраняются только изменённые параметры.
+      const rows = measurementRows(api.state() || {});
+      const lastOf = field => {
+        const value = Number(String(rows.find(item => item.field.id === field.id)?.rows?.[0]?.value ?? '').replace(',', '.'));
+        return Number.isFinite(value) && value > 0 ? value : null;
+      };
+      const unitOf = field => label(field.unit || (field.label === 'Вес' ? 'кг' : 'см'));
+      const stepOf = field => unitOf(field) === 'кг' ? .1 : .5;
+      const start = fields.map(lastOf);
+      const values = [...start];
+      const text = value => value == null ? '' : spFmt(Math.round(value * 10) / 10);
+      const day = new Date().toLocaleDateString('ru', { day: 'numeric', month: 'long' });
+      openSy(`<div class="syh">Новый замер<small>сегодня, ${day}</small></div><div class="glass list stv spmn">${fields.map((field, index) =>
+        stLine(label(field.label), `<span class="sstep" data-meas="${index}"><button type="button" data-d="-1" aria-label="Меньше">${spI.minus}</button><b><input inputmode="decimal" value="${text(values[index])}" placeholder="—" aria-label="${label(field.label)}, ${unitOf(field)}"> <small>${unitOf(field)}</small></b><button type="button" data-d="1" aria-label="Больше">${spI.plus}</button></span>`)).join('')}</div>
+        <button class="btn main sygo" data-meas-save>Сохранить замер</button>`, sheet => {
+        for (const box of $$('[data-meas]', sheet)) {
+          const index = Number(box.dataset.meas), input = $('input', box);
+          input.oninput = () => {
+            const value = Number(input.value.replace(',', '.'));
+            values[index] = input.value.trim() && Number.isFinite(value) && value > 0 ? value : null;
+          };
+          for (const button of $$('button', box)) button.onclick = () => {
+            const step = stepOf(fields[index]);
+            const base = values[index] ?? start[index];
+            // Параметр ещё ни разу не мерили — шагать не от чего, число вписывают.
+            if (base == null) { input.focus(); return; }
+            values[index] = Math.max(step, Math.round((base + Number(button.dataset.d) * step) * 10) / 10);
+            input.value = text(values[index]);
+            sfx('tick');
+          };
+        }
+        const saveButton = $('[data-meas-save]', sheet);
+        saveButton.onclick = () => {
+          const changed = fields.map((field, index) => [field, values[index], start[index]])
+            .filter(([, value, before]) => value != null && value !== before);
+          if (!changed.length) return toast('Измени хотя бы один параметр');
+          saveButton.disabled = true;
           report(async () => {
             try {
-              if (!await save('saveMeasurement', { fieldId: fields[Number(data.get('field'))].id, value: data.get('value') })) throw Error('Замер не сохранён');
-              if (form.isConnected) closeSy();
+              for (const [field, value] of changed) {
+                if (!await save('saveMeasurement', { fieldId: field.id, value: text(value) })) throw Error('Замер не сохранён');
+              }
+              if (saveButton.isConnected) closeSy();
               if (curId() === 'spsetp') paint('spsetp');
               toast('Замер сохранён');
-            } finally { button.disabled = false; }
+              sfx('ok');
+            } finally { saveButton.disabled = false; }
           });
         };
       });

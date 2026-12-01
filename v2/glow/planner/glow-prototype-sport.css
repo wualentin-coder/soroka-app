@@ -341,3 +341,48 @@
 .run-finish-report-state { color: var(--muted); }
 .run-finish-report-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 [data-sport-history-coach] svg { width: 18px; height: 18px; flex: 0 0 18px; }
+
+/* Портрет: картинка упражнения занимает свободную высоту — кнопка подхода и «Далее» стоят там же,
+   где кнопки отдыха, и не прыгают между подходом и отдыхом. */
+@media not ((orientation: landscape) and (min-width: 540px)) {
+  .sprun:not(.land) > .spman-media { flex: 1 1 auto; align-self: stretch; width: auto; aspect-ratio: auto; min-height: min(200px, 34dvh); }
+  /* Края квадратной картинки растворяются в фоне карточки, без видимой рамки сверху и снизу. */
+  .sprun:not(.land) > .spman-media .run-current-media { display: flex; align-items: center; justify-content: center; }
+  .sprun:not(.land) > .spman-media .run-current-media img {
+    width: 100%; height: auto; max-height: 100%;
+    -webkit-mask: linear-gradient(transparent, #000 14%, #000 86%, transparent), linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+    -webkit-mask-composite: source-in;
+    mask: linear-gradient(transparent, #000 14%, #000 86%, transparent), linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent);
+    mask-composite: intersect;
+  }
+}
+/* 02.12 · Полоска прогресса без прокрутки: вся тренировка видна сразу. Каждое упражнение — отрезок,
+   текущее шире и показывает подходы отдельно, остальные — сплошной полоской с заполнением. */
+.prototype-sport-run .sprun .sprtop-sets { overflow: visible; gap: 3px; -webkit-mask-image: none; mask-image: none; }
+.prototype-sport-run .sprtop-group { min-width: 0; flex: 1 1 0; gap: 0; }
+.prototype-sport-run .sprtop-group > span { border-radius: 0; }
+.prototype-sport-run .sprtop-group > span:first-child { border-radius: 2px 0 0 2px; }
+.prototype-sport-run .sprtop-group > span:last-child { border-radius: 0 2px 2px 0; }
+.prototype-sport-run .sprtop-group > span:only-child { border-radius: 2px; }
+.prototype-sport-run .sprtop-group[data-current="true"] { flex: 4 1 0; gap: 3px; }
+.prototype-sport-run .sprtop-group[data-current="true"] > span { height: 6px; border-radius: 3px; }
+.prototype-sport-run .sprtop-group [data-set-state="confirmed"] { box-shadow: none; }
+
+/* Окно записанных подходов в конце упражнения: номер подхода над числом, крупные кнопки, подписи. */
+.prototype-sport-run .splog .splc span { position: relative; height: 46px; padding-top: 10px; font-size: 16px; font-weight: 700; }
+.prototype-sport-run .splog .splc span::before { content: attr(data-slot); position: absolute; top: 4px; left: 0; right: 0;
+  font-size: 10px; font-weight: 600; color: var(--muted); text-align: center; }
+.prototype-sport-run .splog .spstep { padding: 5px; }
+.prototype-sport-run .splog .spstep button { width: 44px; height: 44px; }
+.prototype-sport-run .splog .spstep b { font-size: 20px; }
+.prototype-sport-run .splog .splog-count { display: flex; gap: 8px; margin: 8px 0 0; }
+.prototype-sport-run .splog .splog-count button { flex: 1; width: auto; height: 38px; gap: 6px; display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 600; line-height: 1; color: var(--muted); }
+.prototype-sport-run .splog .splh small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+
+/* Новый замер: число в шаге можно вписать — поле без своей рамки и фона. */
+.spmn .sstep b { display: inline-flex; align-items: baseline; justify-content: center; gap: 3px; min-width: 76px; }
+.spmn .sstep input { width: 44px; padding: 0; border: 0; outline: 0; background: transparent; color: var(--text);
+  font: inherit; font-weight: 700; text-align: right; -webkit-appearance: none; appearance: none; }
+.spmn .sstep input::placeholder { color: var(--faint); }
+.spmn .sstep small { color: var(--muted); font-weight: 500; }

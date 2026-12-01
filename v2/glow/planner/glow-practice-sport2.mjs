@@ -101,7 +101,10 @@ export function createGlowSport2({ source, state, today, redraw, presentation = 
         technique: item.technique || '', raw: item, scheme: `${item.sets} × ${item.mode === 'timed' ? item.work_seconds + ' с' : item.reps || item.target || '—'}`,
       }));
       return { key: row.workout_key, date: row.date, programTitle: plan.title, title: row.title, raw: row,
-        exercises, counts: exercises.map(item => confirmed.get(item.id) || 0), readOnly: row.date > today(), finished: !!matching };
+        exercises, counts: exercises.map(item => confirmed.get(item.id) || 0), readOnly: row.date > today(), finished: !!matching,
+        // День, когда тренировку на самом деле сделали (досрочно — раньше дня в программе), по часовому поясу и началу дня Спорта.
+        doneDate: matching && typeof window.SportCore?.todayKey === 'function'
+          ? workoutHistoryDate(matching.session, window.SportCore.todayKey) || row.date : matching ? row.date : null };
     }));
   }
   async function start(key, button) {
