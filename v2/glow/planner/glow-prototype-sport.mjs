@@ -194,6 +194,7 @@ export function connectPrototypeSport() {
       secondsPerSet: exercise.raw?.execution_seconds, rest: exercise.raw?.rest_seconds,
     }));
     const posture = exerciseList.filter(exercise => exercise.posture);
+    if (first && !window.__sportDbg) { window.__sportDbg = 1; console.error('[sport-dbg] ' + JSON.stringify({ key: first.key, rawKeys: Object.keys(first.raw || {}).slice(0, 12), blocks: (first.raw?.blocks || []).map(b => b.type), ex0: Object.keys(first.exercises?.[0] || {}), bt: (first.exercises || []).map(e => e.blockType || '-').join(','), ids: (first.exercises || []).map(e => e.id).slice(-4), plan: !!api.modern?.activePlan?.(), post: posture.length })); }
     const previousDay = spDay;
     const oldOn = SPR.on, previousPhase = SPR.phase;
     const current = activeKey();
