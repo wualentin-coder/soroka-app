@@ -1097,6 +1097,9 @@ export function connectPrototypeSport() {
     setText(root, '[data-spsetp="prof"] small', SPS.age === '—' ? 'Анкета' : `${SPS.age} лет`);
     setText(root, '[data-spsetp="meas"] small', 'История измерений');
     setText(root, '[data-spsetp="watch"] small', 'Health Connect');
+    const watch = window.SorokaAndroid?.sportWatch;
+    if (watch?.("available")) root.querySelector('[data-spsetp="watch"]')?.insertAdjacentHTML('afterend',
+      `<div class="syrow in"><span><b>Управление с браслета</b><small>⏭ отмечает упражнение или пропускает отдых</small></span>${sw(watch("enabled"), 'data-sport-watch aria-label="Управление с браслета"')}</div>`);
     setText(root, '[data-spgolib] small', libraryCount() || 'Техника упражнений');
     setText(root, '[data-spgoprog] small', api.modern.activePlan()?.title || 'Программы');
     disabled(root, '[data-spvoice],[data-sptips],[data-sseg="sprest"] button');
@@ -1113,6 +1116,9 @@ export function connectPrototypeSport() {
       if (curId() === 'spset' && el.isConnected && libraryCatalog) setText(el, '[data-spgolib] small', libraryCount());
     });
     bindSyBits(el, (button, on) => report(async () => {
+      if (button.hasAttribute('data-sport-watch')) {
+        return window.SorokaAndroid?.sportWatch?.(on ? 'enable' : 'disable');
+      }
       if (button.hasAttribute('data-spcoach')) return saveCoachPreferences({ enabled: on });
       if (!button.dataset.spcam) return;
       button.disabled = true;

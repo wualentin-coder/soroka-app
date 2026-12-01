@@ -142,16 +142,51 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
       try { localStorage.setItem(key, JSON.stringify(data)); }
       catch { throw error("local_storage"); }
     };
-    const change = fn => navigator.locks
-      ? navigator.locks.request(key, () => {
-        if (!owner.current()) throw error("sport_owner_changed");
-        const data = read();
-        const result = fn(data);
-        if (result !== false) write(data);
-        return result;
-      })
-      : Promise.reject(error("local_lock"));
-    return { key, read, change };
+    const edit = fn => {
+      if (!owner.current()) throw error("sport_owner_changed");
+      const data = read();
+      const result = fn(data);
+      if (result !== false) write(data);
+      return result;
+    };
+    let watch = null;
+    const watchLockHeld = () => Boolean(watch?.release);
+    function releaseWatchLock() {
+      const current = watch;
+      if (!current) return;
+      watch = null;
+      current.controller.abort();
+      current.settle(false);
+      current.release?.();
+    }
+    function holdWatchLock(onReady) {
+      if (watch || !navigator.locks) return;
+      const current = { controller: new AbortController(), release: null };
+      current.ready = new Promise(settle => { current.settle = settle; });
+      watch = current;
+      // Claim the same journal lock before activating the Android player. While it
+      // is held, edits on this JS thread can commit without a background lock task.
+      void navigator.locks.request(key, { signal: current.controller.signal }, () => {
+        if (watch !== current || !owner.current()) return;
+        return new Promise(release => {
+          current.release = release;
+          current.settle(true);
+          try { onReady(); } catch { releaseWatchLock(); }
+        });
+      }).catch(() => {}).finally(() => {
+        current.settle(false);
+        if (watch === current) watch = null;
+      });
+    }
+    async function change(fn) {
+      if (watchLockHeld()) return edit(fn);
+      const pending = watch;
+      if (pending && await pending.ready && watch === pending && watchLockHeld()) return edit(fn);
+      if (!navigator.locks) throw error("local_lock");
+      return navigator.locks.request(key, () => edit(fn));
+    }
+    const changeFromWatch = fn => watchLockHeld() ? edit(fn) : false;
+    return { key, read, change, holdWatchLock, releaseWatchLock, watchLockHeld, changeFromWatch };
   }
 
   function view(record, now = Date.now()) {
@@ -407,9 +442,12 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
         this.inline.scrollFrame = requestAnimationFrame(() => { this.inline.scrollFrame = 0; this.syncInline(); });
       }, { signal, capture: true, passive: true });
       window.addEventListener("pageshow", () => this.syncSoon(), { signal });
+      window.addEventListener("pagehide", () => this.publishWatch(null), { signal });
       window.addEventListener("flow:resume", () => {
         if (this.nativeSetOpening) void this.resumeAfterNativeSet();
+        this.publishWatch(undefined, true);
       }, { signal });
+      window.addEventListener("flow:sport-watch-setting", () => this.publishWatch(undefined, true), { signal });
       document.addEventListener("visibilitychange", () => {
         if (this.nativeSetOpening) return;
         if (!document.hidden) { this.tick(); this.syncSoon(); }
@@ -419,6 +457,8 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
     }
 
     dispose() {
+      this.storage.releaseWatchLock();
+      this.publishWatch(null);
       this.close();
       this.listeners.abort();
       clearTimeout(this.retryTimer);
@@ -930,6 +970,132 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
       return result;
     }
 
+    watchState(record = this.read(), model) {
+      if (!record || record.complete || record.abandon || record.undo || this.conflict
+        || this.interruption || this.confirmId || this.nativeSetOpening) return null;
+      model ??= view(record);
+      const slot = model.current ?? model.next;
+      if (!slot || !["preparing", "work", "rest"].includes(model.phase)) return null;
+      const exercise = slot.exercise;
+      const upcoming = model.phase === "preparing" ? slot
+        : model.phase === "rest" && model.next && model.next.plan_exercise_id !== slot.plan_exercise_id ? model.next : null;
+      const reps = String(exercise.reps ?? "").trim();
+      const numericReps = /^\d+(?:\s*[-–—]\s*\d+)?$/.test(reps);
+      let target = reps;
+      if (exercise.mode === "timed") target = exercise.work_seconds ? `${exercise.work_seconds} с` : "";
+      else if (numericReps) target = `${reps}${exercise.exercise_id === "db_one_arm_row" ? " на руку" : " повт."}`;
+      return {
+        session: record.id,
+        step: phaseSignature(model),
+        phase: model.phase,
+        title: String(slot.exercise.name).slice(0, 120),
+        exerciseKey: slot.plan_exercise_id,
+        upcoming: upcoming && { key: upcoming.plan_exercise_id, title: upcoming.exercise.name.slice(0, 120) },
+        target: target.slice(0, 40),
+        next: !model.paused && model.phase === "work" && !!model.replay.open && slot.exercise.mode === "reps",
+        skipRest: model.phase === "rest" && !this.presentation?.editingRest?.(),
+        deadline: !model.paused && (model.phase === "preparing" || model.phase === "rest")
+          ? model.deadline : null,
+        pausedRestMs: model.phase === "rest" && model.paused ? Math.max(0, model.remainingMs) : null,
+      };
+    }
+
+    publishWatch(record, force = false, model) {
+      const android = window.SorokaAndroid;
+      if (!this.presentation?.confirmPlanOnRest || !android?.sportWatch) return;
+      if (force || this.watchEnabled === undefined) this.watchEnabled = android.sportWatch("enabled") === true;
+      const state = this.watchEnabled && this.watchState(record, model);
+      if (!state) {
+        this.storage.releaseWatchLock();
+        if (this.watchPacket) android.sportWatch("stop", "");
+        this.watchPacket = null;
+        return;
+      }
+      if (!this.storage.watchLockHeld()) {
+        if (!document.hidden) this.storage.holdWatchLock(() => this.publishWatch(undefined, true));
+        return;
+      }
+      const packet = JSON.stringify(state);
+      if (!force && this.watchPacket === packet) return;
+      android.sportWatch("publish", packet);
+      this.watchPacket = packet;
+    }
+
+    // One edit of the real journal. Starts/ends for otherwise untracked sets share the
+    // confirmation timestamp, so they don't invent measured work or rest durations.
+    completeWatchExercise(record, model, now) {
+      const exerciseId = model.current.plan_exercise_id;
+      for (const row of model.projection.sets) {
+        if (row.plan_exercise_id !== exerciseId || row.status !== "unconfirmed" || !row.work_ended_at) continue;
+        const key = keyOf(row);
+        const result = this.restResult({ ...model, prior: row }, record.drafts[key] ?? {});
+        if (!result) return false;
+        this.append(record, [{ type: "set_confirmed", key: row, payload: result }], now);
+        delete record.drafts[key];
+      }
+
+      while (model.current?.plan_exercise_id === exerciseId && model.phase === "work") {
+        const ended = C().sportRunEvents(model, { type: "done" });
+        if (!ended.length) return false;
+        this.append(record, ended, now);
+        model = view(record, now);
+        if (!model.prior || model.phase !== "rest") return false;
+        const key = keyOf(model.prior);
+        const result = this.restResult(model, record.drafts[key] ?? {});
+        if (!result) return false;
+        const advance = C().sportRunEvents(model, { type: "advance", result });
+        const sameExercise = model.next?.plan_exercise_id === exerciseId;
+        const steps = sameExercise ? advance
+          : advance.filter(step => step.type === "load_changed" || step.type === "set_confirmed");
+        if (!steps.length) return false;
+        this.append(record, steps, now);
+        delete record.drafts[key];
+        if (!sameExercise) return true;
+        model = view(record, now);
+      }
+      return false;
+    }
+
+    applyWatchCommand(command) {
+      if (!this.owner.current() || !this.presentation?.confirmPlanOnRest
+        || this.busy || this.flashing || this.compactBusy) return false;
+      return this.storage.changeFromWatch(data => {
+        const record = data.records[data.active];
+        const now = Date.now();
+        const model = record && view(record, now);
+        const state = this.watchState(record ?? null, model);
+        if (!state || state.session !== command.session || state.step !== command.step
+          || !Number.isSafeInteger(command.expiresAt) || command.expiresAt < now
+          || record.watchCommand === command.id) return false;
+        let nextTitle;
+        if (command.action === "next") {
+          if (!state.next || !this.completeWatchExercise(record, model, now)) return false;
+          nextTitle = view(record, now).next?.exercise.name.slice(0, 120);
+        } else if (command.action === "skipRest") {
+          if (!state.skipRest || !model.prior) return false;
+          const key = keyOf(model.prior);
+          const result = this.restResult(model, record.drafts[key] ?? {}, true);
+          const steps = C().sportRunEvents(model, { type: "advance", result });
+          if (!steps.length) return false;
+          this.append(record, steps, now);
+          delete record.drafts[key];
+        } else if (command.action === "pauseRest" || command.action === "resumeRest") {
+          const resume = command.action === "resumeRest";
+          if (state.phase !== "rest" || resume !== (state.pausedRestMs != null)
+            || !resume && !(state.deadline > now)) return false;
+          const steps = C().sportRunEvents(model, { type: "pause" });
+          if (!steps.length) return false;
+          this.append(record, steps, now);
+        } else {
+          if (state.deadline == null || state.deadline > now
+            || state.phase === "rest" && this.presentation?.editingRest?.()
+            || !this.advanceClock(record, now)) return false;
+        }
+        record.watchCommand = command.id;
+        return { nextTitle };
+      });
+    }
+
     draftTarget(model) {
       if (this.presentation?.workDraft && model?.phase === "work" && model.replay.open) return model.current;
       return model?.prior;
@@ -1366,14 +1532,16 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
     tick() {
       if (!this.owner.current()) { this.dispose(); return; }
       if (this.nativeSetOpening || this.busy || this.conflict || this.interruption || this.flashing || this.confirmId) return;
+      if (document.hidden && this.watchEnabled && this.watchPacket) return;
       let record;
       try { record = this.read(); } catch { return; }
-      if (!record || record.abandon || terminal(view(record).projection.phase)) {
+      const model = record ? view(record) : null;
+      this.publishWatch(record ?? null, false, model);
+      if (!record || record.abandon || terminal(model.projection.phase)) {
         this.clearCompact();
         this.stopClock();
         return;
       }
-      const model = view(record);
       this.paintCompact(record, model);
       this.paintClock(model);
       this.paintLoadout(model);
@@ -2606,6 +2774,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
         record = displayed && terminal(displayed.base?.projection.phase) ? displayed : data.records[data.active];
       } catch { record = null; }
       const model = record ? view(record) : null;
+      this.publishWatch(record ?? null, false, model);
       setSportRotation(Boolean(record && model && !record.abandon && !terminal(model.projection.phase)));
       const closing = record?.abandon || terminal(model?.projection.phase);
       if (closing) {
@@ -3087,7 +3256,26 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
     }
   }
   if (window.__flowCoachEyesInline) inlineStateEvent(window.__flowCoachEyesInline);
-  window.SportRunReview = { owner, acquire, request };
+  function receiveWatchCommand(command) {
+    const active = runner;
+    const android = window.SorokaAndroid;
+    if (!active?.owner.current() || !android?.sportWatch || !command || typeof command.id !== "string"
+      || !["next", "deadline", "skipRest", "pauseRest", "resumeRest"].includes(command.action)) return false;
+    let result;
+    try { result = active.applyWatchCommand(command); } catch {}
+    android.sportWatch("reply", JSON.stringify({ id: command.id, accepted: !!result, nextTitle: result?.nextTitle }));
+    if (result) {
+      active.publishWatch(undefined, true);
+      active.syncSoon();
+      if (!document.hidden) {
+        active.refresh();
+        if (!active.modal?.open) refreshSportSurface();
+      }
+    }
+    return true;
+  }
+
+  window.SportRunReview = { owner, acquire, request, receiveWatchCommand };
 
   function refreshSportSurface() {
     if (connectedHost) { connectedHost.refresh(); return; }
