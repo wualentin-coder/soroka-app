@@ -97,7 +97,7 @@ openFS = mode => {
   searchVersion++;
   rawFind(mode);
   $('#fsres').candidates = null;
-  $('#fsres').innerHTML = '<button class="btn glass" data-film-manual>Добавить вручную</button>';
+  $('#fsres').replaceChildren();
 };
 let searchDelay;
 $('#fsq').oninput = event => {
@@ -107,9 +107,8 @@ $('#fsq').oninput = event => {
   const version = ++searchVersion;
   const lease = libraryLease();
   const box = $('#fsres');
-  const manual = '<button class="btn glass" data-film-manual>Добавить вручную</button>';
   const mine = term ? FILMS.filter(film => norm(film.t).includes(norm(term))).map(f => fsRow(f, true)).join('') : '';
-  box.innerHTML = mine + manual;
+  box.innerHTML = mine;
   if (term.length < 2) return;
   searchDelay = setTimeout(async () => {
     try {
@@ -117,23 +116,17 @@ $('#fsq').oninput = event => {
       if (version !== searchVersion || lease !== libraryLease() || !$('#fsheet').classList.contains('on')) return;
       const candidates = (answer.found || []).filter(item => item?.title).map(catalogueItem).filter(c => !match(c));
       const rows = candidates.map((c, i) => fsRow({ ...catFilm(c), i: String(i), s: c.s }, false)).join('');
-      box.innerHTML = mine + rows + (!rows && !mine ? '<div class="empty">Ничего не нашлось</div>' : '') + manual;
+      box.innerHTML = mine + rows + (!rows && !mine ? '<div class="empty">Ничего не нашлось</div>' : '');
       box.candidates = candidates;
     } catch {
-      if (version === searchVersion && lease === libraryLease() && $('#fsheet').classList.contains('on')) box.innerHTML = mine + '<div class="empty">Каталог недоступен</div>' + manual;
+      if (version === searchVersion && lease === libraryLease() && $('#fsheet').classList.contains('on')) box.innerHTML = mine + '<div class="empty">Каталог недоступен</div>';
     }
   }, 300);
 };
 $('#fsres').addEventListener('click', async event => {
   const add = event.target.closest('[data-addc]');
-  const manual = event.target.closest('[data-film-manual]');
-  if (!add && !manual) return;
+  if (!add) return;
   event.stopImmediatePropagation();
-  if (manual) {
-    closeFS();
-    openRecordEditor('movies', null, { saved: id => openFilm(rowId(id)) });
-    return;
-  }
   const candidate = $('#fsres').candidates?.[Number(add.dataset.addc)];
   if (!candidate) return;
   const id = await saveCandidate(candidate, 'want', add);
@@ -339,7 +332,7 @@ bindReco = screen => {
   const go = $('#rgo', screen);
   const list = $('#rlist', screen);
   let filter = 0;
-  const setFilter = () => { filter++; go.disabled = false; go.classList.remove('busy'); renderPicks(list, [], 'Нажмите «Подобрать»'); };
+  const setFilter = () => { filter++; go.disabled = false; go.classList.remove('busy'); list.replaceChildren(); };
   bindCaps(screen, 'data-rkind', key => { S.rkind = key; setFilter(); });
   $$('[data-rgen]', screen).forEach(button => {
     button.onclick = () => {
@@ -495,7 +488,6 @@ bindMarNew = screen => {
   const query = $('#mnq', screen);
   const shelf = $('#mnauto', screen);
   const results = $('#mnres', screen);
-  const message = $('[data-mn-status]', screen);
   const active = () => curId() === 'marnew' && S.mnew === draft && query.isConnected;
   let choices = [];
   let starters = [];
@@ -524,27 +516,30 @@ bindMarNew = screen => {
     if (focused) $('[data-mn-mode][aria-pressed="true"]', screen)?.focus({ preventScroll: true });
     markUnplaced(screen, draft.items, draft.orderMode, 'data-ci');
   };
-  function renderChoices() {
+  function renderChoices(reveal = false) {
     shelf.innerHTML = choices.map((choice, index) => {
       const art = (choice.preview || []).map(part => `<span class="mpa">${poster(catFilm(marathonItem(part)), 'sm')}</span>`).join('');
       return `<button type="button" class="glass mna${query.value.trim() ? ' hit' : ''}" data-mn-choice="${index}" aria-label="${esc2(choice.title)}"${busy ? ' disabled' : ''}>
         ${art ? `<span class="mnas" aria-hidden="true">${art}</span>` : ''}<b>${esc2(choice.title)}</b><em>${Number(choice.count) || (directorCollection(choice.source) ? 'Фильмы' : '')}</em></button>`;
     }).join('');
     instantImgs(shelf);
+    if (reveal) revealMarathonMatches(shelf, '.mna.hit');
   }
   function renderStatus() {
     const term = query.value.trim();
-    message.textContent = selectionMessage || (
-      pending.size ? 'Ищу…' :
+    const searching = !selectionMessage && term.length >= 2 && (timer !== undefined || pending.size > 0);
+    showMarathonSearch(query, searching, selectionMessage || (
       failed.size === 2 ? 'Каталог недоступен. Повторите поиск' :
       failed.has('collections') ? 'Подборки сейчас недоступны' :
       failed.has('films') ? 'Поиск отдельных фильмов недоступен' :
       term.length >= 2 && !choices.length && !movies.size ? 'Ничего не нашлось' : ''
-    );
+    ));
   }
   function resetSearch(immediate = false) {
     clearTimeout(timer);
+    timer = undefined;
     const version = ++request;
+    const lease = libraryLease();
     const term = query.value.trim(), key = norm(term);
     pending.clear();
     failed.clear();
@@ -554,9 +549,23 @@ bindMarNew = screen => {
       .some(value => norm(value).includes(key))).map(film => [film.i, film]) : []);
     renderChoices();
     results.innerHTML = renderMatches();
-    renderStatus();
-    if (term.length === 1 || !term && starters.length) return;
-    const current = () => active() && version === request;
+    if (term.length === 1 || !term && starters.length) {
+      renderStatus();
+      return;
+    }
+    const current = () => active() && version === request && lease === libraryLease();
+    async function findCollections() {
+      const options = { query: term, discover: true };
+      try {
+        return await universe('search', options);
+      } catch (error) {
+        const unavailable = error.message === 'catalog_unavailable' || error.message === 'universe_unavailable' || error.status >= 500;
+        if (!term || !unavailable || !current()) throw error;
+        await new Promise(resolve => setTimeout(resolve, 600));
+        if (!current()) throw error;
+        return universe('search', options);
+      }
+    }
     async function lookup(kind, requestResult, applyResult) {
       pending.add(kind);
       renderStatus();
@@ -570,20 +579,25 @@ bindMarNew = screen => {
       }
     }
     const start = () => {
+      timer = undefined;
       if (!current()) return;
-      void lookup('collections', () => universe('search', { query: term, discover: true }), answer => {
+      void lookup('collections', findCollections, answer => {
         choices = (answer.items || []).filter(choice => choice?.source && choice.title);
         if (!term) starters = choices;
-        renderChoices();
+        renderChoices(Boolean(term));
       });
       if (term) void lookup('films', () => movieCall('movie_find', { query: term }), answer => {
         for (const match of (answer.found || []).map(catalogueItem)) if (match.i) movies.set(match.i, match);
         results.innerHTML = renderMatches();
         instantImgs(results);
+        revealMarathonMatches(results, '.fsr');
       });
     };
     if (immediate) start();
-    else timer = setTimeout(start, 300);
+    else {
+      timer = setTimeout(start, 300);
+      renderStatus();
+    }
   }
   query.oninput = event => {
     if (!event.isComposing) resetSearch();

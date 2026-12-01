@@ -948,10 +948,7 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .rhero2{position:relative;height:170px;margin:-64px -16px 0;display:grid;place-items:center;padding-top:64px}
 .rstar{position:relative;width:76px;height:76px;color:var(--a4);filter:drop-shadow(0 0 18px var(--a3)) drop-shadow(0 0 44px var(--a2));animation:rspin 14s linear infinite}
 .rstar svg{width:100%;height:100%}
-.tastes{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin-top:10px}
-.tastes span{height:26px;display:inline-flex;align-items:center;padding:0 10px;border-radius:9px;font-size:12px;font-weight:700;color:var(--muted);background:rgba(255,255,255,.05)}
-.tastes span.top{color:var(--a4);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a3) 45%,transparent);text-shadow:0 0 8px var(--a3)}
-.rsrow{margin-top:16px}.rsrow .kseg{flex:1}
+.rsrow{margin-top:16px}
 .rgens{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:10px -16px 0;padding:2px 16px 4px;
   -webkit-mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
 .rgens::-webkit-scrollbar{display:none}
@@ -961,7 +958,6 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .rgo.busy .rgoi{animation:rspin .9s linear infinite}
 .rgo.busy{filter:saturate(1.2) brightness(1.05)}
 .rlist{display:flex;flex-direction:column;margin-top:4px}
-.rempty{margin-top:12px}
 .rcc{position:relative;display:grid;grid-template-columns:92px 1fr;gap:14px;margin-top:10px;padding:12px;border-radius:26px;overflow:hidden;touch-action:pan-y;
   background:rgba(255,255,255,.045);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 1px rgba(255,255,255,.06);transition:transform .35s var(--ease)}
 .rcc .wpost{width:92px;height:138px}
@@ -1268,7 +1264,7 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .fsheet.reco .fsh .search{display:none}
 .fsheet.reco .fsh .fsmode{order:2;flex:1 1 0}
 .fsheet.reco #fsres,.fsheet:not(.reco) #fsreco{display:none}
-.fsreco .tastes{margin-top:6px}.fsreco .rsrow{margin-top:12px}.fsreco .rgens{margin-left:-8px;margin-right:-8px;padding-left:8px;padding-right:8px}
+.fsreco .rsrow{margin-top:12px}.fsreco .rgens{margin-left:-8px;margin-right:-8px;padding-left:8px;padding-right:8px}
 .fsh .ib{width:44px;height:44px}
 .fsh .search{flex:1;height:46px;border-radius:17px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
 .fsres{position:relative;z-index:5;flex:1;overflow-y:auto;overscroll-behavior:contain;padding:2px 8px 14px;scrollbar-width:none}
@@ -1292,10 +1288,10 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .mp2.ghost{background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.14);border:1.5px dashed rgba(255,255,255,.18)}
 .mnt{text-align:center;margin-top:6px}
 /* автоподбор — ряд стеклянных подсказок под названием */
-.mnauto{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:10px -16px -8px;padding:6px 16px 14px;
-  -webkit-mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
+.mnauto{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px -10px;padding:16px}
 .mnauto::-webkit-scrollbar{display:none}
 .mna{flex:none;display:flex;align-items:center;gap:9px;height:48px;padding:0 12px 0 8px;border-radius:17px;font-size:13px;transition:transform .25s var(--ease),opacity .3s}
+.mna.glass{--glass-fill:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.055) 48%,rgba(255,255,255,.09))}
 .mna:active{transform:scale(.95)}
 .mna b{font-weight:700;white-space:nowrap;position:relative;z-index:5}
 .mna em{font-style:normal;font-size:11.5px;font-weight:800;color:var(--faint);position:relative;z-index:5;display:grid;place-items:center;min-width:14px}
@@ -1303,7 +1299,8 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .mnas{position:relative;z-index:5;flex:none;width:38px;height:34px}
 .mpa{position:absolute;top:2px;width:21px;height:31px;border-radius:5px;overflow:hidden;box-shadow:0 4px 10px rgba(0,0,0,.5)}
 .mpa:nth-child(1){left:0;transform:rotate(-7deg)}.mpa:nth-child(2){left:9px;z-index:2}.mpa:nth-child(3){left:18px;transform:rotate(7deg);z-index:1}
-.mna.hit{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--a3) 75%,transparent),0 0 22px color-mix(in srgb,var(--a3) 35%,transparent);background:radial-gradient(120% 120% at 50% 140%,color-mix(in srgb,var(--a3) 40%,transparent),transparent 70%)}
+.mna.hit{background:radial-gradient(110% 100% at 50% 132%,color-mix(in srgb,var(--a3) 36%,transparent),transparent 76%),var(--glass-fill);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 14px color-mix(in srgb,var(--a3) 36%,transparent)}
 .mna.hit b{color:var(--a4);text-shadow:0 0 10px color-mix(in srgb,var(--a3) 60%,transparent)}
 .mna.used{opacity:.5}
 .mna.busy{animation:mnabusy .9s ease-in-out infinite}
@@ -1314,6 +1311,17 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .mnorder{margin:14px 0 10px}
 .mnorder-note:empty,.mncollection-note:empty,#mnauto:empty{display:none}
 .mnorder-note,.mncollection-note{margin:8px 2px;color:var(--muted);font-size:13px;line-height:1.35}
+.mnsearch[data-searching] + .mncollection-note{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.mnsearch-light{position:absolute;inset:0;z-index:3;overflow:hidden;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .22s ease-out;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--a3) 55%,transparent),transparent) center bottom / 100% 1px no-repeat}
+.mnsearch[data-searching] .mnsearch-light{opacity:1;transition-duration:.08s}
+.mnsearch-light::before{content:"";position:absolute;left:0;bottom:0;width:54%;height:28px;transform:translateX(43%);
+  background:radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--a3) 55%,transparent),transparent 69%),
+    linear-gradient(90deg,transparent,var(--a2) 28%,var(--a4) 57%,transparent) center bottom / 100% 2px no-repeat}
+.mnsearch[data-searching] .mnsearch-light::before{animation:mnsearch-sweep 1.1s linear infinite}
+@keyframes mnsearch-sweep{from{transform:translateX(-46%)}to{transform:translateX(161%)}}
+.phone.calm .mnsearch[data-searching] .mnsearch-light::before{animation:none}
+@media(prefers-reduced-motion:reduce){.mnsearch-light{transition:none}.mnsearch[data-searching] .mnsearch-light::before{animation:none}}
 #mnres{margin-top:4px}
 .mnwant{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px 6px}
 .mnwant::-webkit-scrollbar{display:none}
@@ -1983,10 +1991,12 @@ input[type=range]{width:100%;accent-color:var(--a3)}
 .stlg b{margin-left:auto;color:var(--text);font-variant-numeric:tabular-nums}
 
 /* капсула-переключатель по размеру содержимого: неактивные — только значок, активная — значок и подпись; одна в ряду — по центру */
-.glass.kseg,.wsrow .kseg,.rsrow .kseg{flex:0 0 auto;width:auto;max-width:100%}
+.glass.kseg,.wsrow .kseg{flex:0 0 auto;width:auto;max-width:100%}
 .kseg button{flex:0 0 40px}
 .kseg button.on{flex:0 0 auto;padding:0 14px 0 12px}
-.wsrow,.rsrow{justify-content:center}
+.wsrow{justify-content:center}
+.rsrow .kseg{flex:1 1 0}
+.rsrow .kseg button.on{flex:1 1 auto}
 #rBody,#fnBody{margin-top:12px}
 
 .nrscan{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:12px;padding:12px 14px;border-radius:20px}
@@ -4023,13 +4033,27 @@ const mnRows=()=>S.mnew.items.length?S.mnew.items.map((c,i)=>`<div class="mrow2 
   <button class="ldel" data-rm aria-label="Убрать: ${esc2(c.t)}">${LI('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div>`).join(''):'<div class="empty mnempty">Добавьте фильмы — порядок можно менять перетаскиванием</div>';
 R.marnew=()=>`<div class="mhero mnhero"><i class="fback" style="--p1:var(--a3);--p2:var(--a1)"></i><div class="mfan" id="mnfan">${mnFan()}</div></div>
   <input class="ntitle mnt" id="mnt" placeholder="Название марафона" autocomplete="off" enterkeyhint="next" value="${esc2(S.mnew.t)}">
-  <label class="glass search mnsearch"><span>${ic.search}</span><input id="mnq" type="search" placeholder="Фильм, режиссёр или франшиза" aria-label="Фильм, режиссёр или франшиза" autocomplete="off" enterkeyhint="search"></label>
+  <label class="glass search mnsearch"><span>${ic.search}</span><input id="mnq" type="search" placeholder="Фильм, режиссёр или франшиза" aria-label="Фильм, режиссёр или франшиза" autocomplete="off" enterkeyhint="search"><span class="mnsearch-light" aria-hidden="true"></span></label>
   <p class="mncollection-note" data-mn-status role="status"></p>
   <div class="mnauto" id="mnauto">${mnAuto()}</div>
   <div id="mnres"></div><div id="mnwant">${mnWant()}</div>
   ${marathonOrderControls(S.mnew)}
   <div class="glass mlist" id="mnlist">${mnRows()}</div>`;
 function mnBar(){const n=S.mnew.items.length,b=$('#mnsave');b.disabled=n<2;b.textContent=n<2?(n?'Добавьте ещё фильм':'Создать марафон'):`Создать марафон · ${n}`}
+function showMarathonSearch(query,searching,message=''){
+  query.closest('.mnsearch').toggleAttribute('data-searching',searching);
+  const status=$('[data-mn-status]',query.closest('.screen'));
+  const text=searching?'Поиск выполняется':message;
+  if(status.textContent!==text)status.textContent=text;
+}
+function revealMarathonMatches(container,selector){
+  if(!filmMotion())return;
+  const blur=mbK&&fadeFilmContent();
+  $$(selector,container).forEach((item,index)=>item.animate([
+    {opacity:.15,translate:'0 9px',...(blur?{filter:'blur(3px)'}:{})},
+    {opacity:1,translate:'0 0',...(blur?{filter:'blur(0)'}:{})},
+  ],{duration:320,delay:Math.min(index,5)*24,fill:'backwards',easing:'cubic-bezier(.22,.65,.26,1)'}));
+}
 function bindMarNew(el,{localCollections=true,renderMatches=mnRes,findMovie=id=>CATF.find(c=>c.i===id)}={}){
   const list=$('#mnlist',el),q=$('#mnq',el),res=$('#mnres',el);
   const refresh=(flipFrom)=>{const first=flipFrom||new Map($$('[data-ci]',list).map(r=>[r.dataset.ci,r.getBoundingClientRect().top]));
@@ -4042,6 +4066,7 @@ function bindMarNew(el,{localCollections=true,renderMatches=mnRes,findMovie=id=>
   const reauto=()=>{if(!localCollections)return;const first=new Map($$('[data-fr]',auto).map(b=>[b.dataset.fr,b.getBoundingClientRect().left]));const was=new Set($$('.mna.hit',auto).map(b=>b.dataset.fr));
     auto.innerHTML=mnAuto();let anyNew=false;
     $$('[data-fr]',auto).forEach(b=>{const f=first.get(b.dataset.fr),dx=f==null?0:f-b.getBoundingClientRect().left;
+      if(!filmMotion())return;
       if(Math.abs(dx)>1)b.animate([{transform:`translateX(${dx}px)`},{transform:'none'}],{duration:480,easing:'cubic-bezier(.19,1,.22,1)'});
       if(b.classList.contains('hit')&&!was.has(b.dataset.fr)){anyNew=true;b.animate([{boxShadow:'0 0 0 0 color-mix(in srgb,var(--a3) 70%,transparent)'},{boxShadow:'0 0 0 12px transparent'}],{duration:700,easing:'cubic-bezier(.19,1,.22,1)'})}});
     if(anyNew){auto.scrollTo({left:0,behavior:'smooth'});sfx('tick')}};
@@ -4070,7 +4095,20 @@ function bindMarNew(el,{localCollections=true,renderMatches=mnRes,findMovie=id=>
     $('#mnfan',el).animate([{transform:'scale(.94)'},{transform:'scale(1.03)',offset:.6},{transform:'none'}],{duration:520,easing:'cubic-bezier(.2,.9,.3,1.2)'});picking=false};
   auto.onclick=e=>{const b=e.target.closest('[data-fr]');b&&autoPick(b)};
   $('#mnt',el).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();kbFocus(q)}};
-  let t;q.oninput=()=>{clearTimeout(t);t=setTimeout(()=>res.innerHTML=mnRes(q.value),110);reautoSoon()};
+  let t;
+  const search=()=>{
+    clearTimeout(t);clearTimeout(ta);
+    const term=q.value.trim();
+    const complete=()=>{
+      res.innerHTML=mnRes(term);reauto();showMarathonSearch(q,false);
+      revealMarathonMatches(res,'.fsr');
+    };
+    if(!term){complete();return}
+    showMarathonSearch(q,true);
+    t=setTimeout(complete,300);
+  };
+  q.oninput=e=>{if(!e.isComposing)search()};
+  q.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();search()}};
   const add=id=>{const c=findMovie(id);if(!c||S.mnew.items.some(x=>x.i===id)||S.mnew.items.length>=200)return;S.mnew.items.push(c);sfx('pick');buzz([8,30,8]);refresh();
     $('#mnfan',el).animate([{transform:'scale(.94)'},{transform:'none'}],{duration:420,easing:'cubic-bezier(.2,.9,.3,1.2)'})};
   el.onpointerdown=e=>{if(e.target.closest('[data-mnadd]'))e.preventDefault()};   // клавиатура не прячется при добавлении
@@ -4642,8 +4680,6 @@ const RECO=[
 const RGEN=['Фантастика','Драма','Комедия','Триллер','Анимация','Мюзикл','Криминал'];
 const RPHR=['Смотрю ваши оценки…','Ищу похожее на «Дюну»…','Отбрасываю то, что вы видели…','Сверяю с КП и IMDb…','Собираю подборку…'];
 S.rkind='all';S.rgen=new Set();S.rpicks=[];S.rgone=new Set();
-// вкус: жанр фильма с оценкой выше 6 поднимается, ниже — опускается
-function taste(){const m=new Map();FILMS.forEach(f=>{if(!f.r)return;const g=f.g.split(' · ')[0];m.set(g,(m.get(g)||0)+(f.r-6))});return [...m].filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
 const recoPool=()=>RECO.filter(r=>!inColl(r)&&!S.rgone.has(r.i)&&(S.rkind==='all'||(S.rkind==='s'?r.s:S.rkind==='a'?r.a:!r.s&&!r.a))&&(!S.rgen.size||S.rgen.has(r.g)));
 function recoCard(r,j){const cf=catFilm(r);
   return `<div class="rcc in" data-rc="${r.i}" style="--p1:${cf.p[0]};--p2:${cf.p[1]};animation-delay:${j*90}ms"><i class="wglow"></i>
@@ -4654,13 +4690,12 @@ function recoCard(r,j){const cf=catFilm(r);
     <i class="stamp yes">Хочу</i><i class="stamp no">Мимо</i></div>`}
 const recoSkel=()=>Array.from({length:3},(_,j)=>`<div class="rsk" style="animation-delay:${j*120}ms"><i></i><span><b></b><b></b><b></b></span></div>`).join('');
 const recoBtnTxt=()=>S.rpicks.length?'Подобрать другие':'Подобрать';
-function recoBody(){return S.rpicks.length?S.rpicks.map(recoCard).join(''):`<div class="glass empty rempty">${recoPool().length?'Нажмите «Подобрать» — найду то, что вам понравится':'С такими фильтрами подбирать нечего'}</div>`}
+function recoBody(){return S.rpicks.map(recoCard).join('')}
 R.reco=()=>`<div class="rhero2"><i class="fback" style="--p1:var(--a3);--p2:var(--a1)"></i><span class="rstar">${pic().star}</span></div>
   <h2 class="ftitle">Новое для вас</h2>${recoInner()}`;
 // содержимое подбора — общее для экрана и для вкладки «Подобрать» в меню «+»
-function recoInner(){const t=taste();
-  return `<div class="tastes">${t.map((g,i)=>`<span class="${i<2?'top':''}">${g}</span>`).join('')}</div>
-  <div class="srow rsrow">${capsHTML([['all','Всё'],['f','Фильмы'],['s','Сериалы'],['a','Анимация']],S.rkind,'data-rkind',KIC)}</div>
+function recoInner(){
+  return `<div class="srow rsrow">${capsHTML([['all','Всё'],['f','Фильмы'],['s','Сериалы'],['a','Анимация']],S.rkind,'data-rkind',KIC)}</div>
   <div class="rgens">${RGEN.map(g=>`<button class="chip${S.rgen.has(g)?' on':''}" data-rgen="${g}">${g}</button>`).join('')}</div>
   <button class="btn main rgo" id="rgo"><span class="rgoi">${pic().star}</span><span id="rgot">${recoBtnTxt()}</span></button>
   <div class="rlist" id="rlist">${recoBody()}</div>`}
