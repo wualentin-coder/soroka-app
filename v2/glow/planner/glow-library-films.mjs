@@ -11,8 +11,10 @@ const candidateIds = new Map();
 let searchVersion = 0;
 let marathonsLoaded = false;
 let marathonsPending;
+let marathonsRevision = 0;
 let marathonDraft;
 let editingMarathon = null;
+const storyOrders = new Map();
 let lookupOwner;
 
 function movieGenres(row) {
@@ -48,6 +50,7 @@ export function adoptMovies(snapshot) {
     S.marArrival = null;
     marathonsLoaded = false;
     marathonsPending = marathonDraft = editingMarathon = null;
+    storyOrders.clear();
     candidateIds.clear();
     seasonSelection.clear();
     lookupOwner = null;
@@ -379,10 +382,59 @@ async function universe(action, data = {}) {
   return answer;
 }
 function makeMarathon(row) {
-  const items = (row.parts || []).map(part => ({ ...catalogueItem(part), i: part.imdbId, part }));
+  const items = (row.parts || []).map(marathonItem);
   return { id: rowId(row.id), t: esc2(titleOf(row)), p: palette, record: row,
     items, seen: new Set(items.filter(part => row.progress?.[part.i] === true).map(part => part.i)) };
 }
+const marathonItem = part => ({ ...catalogueItem(part), i: part.imdbId, part });
+const toPart = choice => choice.part || {
+  imdbId: choice.i, title: choice.t, kind: choice.s ? 'series' : 'movie', year: choice.y || null,
+  coverPath: safeURL(choice.record.poster || choice.record.coverPath), originalTitle: choice.record.originalTitle || '',
+};
+const storyKey = items => items.map(item => item.i).sort().join('|');
+const releaseDate = item => item.part?.released || item.record.released || (item.y ? item.y + '-01-01' : '9999');
+const releaseOrder = items => [...items].sort((a, b) => releaseDate(a).localeCompare(releaseDate(b)));
+const orderItems = (items, mode) => {
+  if (mode === 'release') return releaseOrder(items);
+  if (mode !== 'story') return items;
+  const story = storyOrders.get(storyKey(items));
+  if (!story) return releaseOrder(items);
+  const byId = new Map(items.map(item => [item.i, item]));
+  return [...story.order.map(id => byId.get(id)), ...releaseOrder(story.unplaced.map(id => byId.get(id)))];
+};
+async function findStory(items) {
+  const key = storyKey(items);
+  if (storyOrders.has(key)) return true;
+  const answer = await universe('order', { parts: items.map(toPart) });
+  if (answer.status !== 'ready' || !Array.isArray(answer.order) || answer.order.length < 2 || !Array.isArray(answer.unplaced)) return false;
+  const ids = [...answer.order, ...answer.unplaced];
+  if (ids.length !== items.length || [...new Set(ids)].sort().join('|') !== key) return false;
+  if (storyOrders.size >= 24) storyOrders.delete(storyOrders.keys().next().value);
+  storyOrders.set(key, answer);
+  return true;
+}
+const directorCollection = source => source?.startsWith('director:');
+const orderLabel = { release: 'По выходу', story: 'Хронология' };
+const showOrder = model => !!model.record || !!model.collection;
+marathonOrderControls = model => {
+  if (!showOrder(model) || model.items.length < 2) return '<div data-mn-order hidden></div>';
+  const source = model.record?.source || model.collection?.source;
+  const mode = model.record?.order_mode || model.orderMode;
+  return `<div data-mn-order class="mnorder">${directorCollection(source) ? '' : `
+    <div class="seg" style="--n:2;--i:${mode === 'story' ? 1 : 0}" role="group" aria-label="Порядок просмотра">
+    ${mode === 'manual' || !mode ? '' : '<i class="lamp"></i>'}
+    ${Object.entries(orderLabel).map(([key, title]) => `<button type="button" class="${mode === key ? 'on' : ''}" data-mn-mode="${key}" aria-pressed="${mode === key}">${title}</button>`).join('')}</div>`}
+    <p class="mnorder-note" data-mn-order-note role="status">${directorCollection(source) ? orderLabel.release : ''}</p>
+    </div>`;
+};
+const markUnplaced = (screen, items, mode, rowData) => {
+  if (mode !== 'story') return;
+  const unplaced = storyOrders.get(storyKey(items))?.unplaced || [];
+  for (const id of unplaced) {
+    const meta = $(`[${rowData}="${CSS.escape(id)}"] .mb small`, screen);
+    if (meta) meta.textContent += ' · Место не подтверждено';
+  }
+};
 function refreshMarathonCards() {
   if (curId() !== 'savedCat' || S.cat !== 'movies') return;
   const screen = $('.screen.on[data-s="savedCat"]');
@@ -410,71 +462,268 @@ function refreshMarathonCards() {
 }
 async function loadMarathons() {
   const lease = libraryLease();
+  const revision = marathonsRevision;
   marathonsPending = universe('lists');
   try {
     const answer = await marathonsPending;
     if (lease !== libraryLease() || !Array.isArray(answer.lists)) return;
     marathonsLoaded = true;
+    if (revision !== marathonsRevision) {
+      marathonsLoaded = false;
+      return;
+    }
     MARATHONS.splice(0, MARATHONS.length, ...answer.lists.map(makeMarathon));
     refreshMarathonCards();
   } catch {
     if (lease === libraryLease() && curId() === 'savedCat' && S.cat === 'movies') toast('Не удалось загрузить марафоны');
-  } finally { if (lease === libraryLease()) marathonsPending = null; }
+  } finally {
+    if (lease === libraryLease()) {
+      marathonsPending = null;
+      if (revision !== marathonsRevision && !marathonsLoaded) void loadMarathons();
+    }
+  }
 }
 const rawMarathon = R.marathon;
-R.marathon = () => marById(S.mar) ? rawMarathon() : '<div class="glass empty">Марафон недоступен</div>';
+R.marathon = () => {
+  const m = marById(S.mar);
+  return m ? rawMarathon({ ...m, items: orderItems(m.items, m.record.order_mode) }) : '<div class="glass empty">Марафон недоступен</div>';
+};
 const rawMarNew = bindMarNew;
 bindMarNew = screen => {
-  rawMarNew(screen);
-  const input = $('#mnq', screen);
-  const nativeInput = input.oninput;
+  const draft = S.mnew;
+  const title = $('#mnt', screen);
+  const query = $('#mnq', screen);
+  const shelf = $('#mnauto', screen);
+  const results = $('#mnres', screen);
+  const message = $('[data-mn-status]', screen);
+  const active = () => curId() === 'marnew' && S.mnew === draft && query.isConnected;
+  let choices = [];
+  let starters = [];
+  let movies = new Map();
+  let selectionMessage = '';
   let request = 0;
-  input.oninput = event => {
-    nativeInput(event);
-    const current = ++request;
-    const query = input.value.trim();
-    if (query.length < 2) return;
-    setTimeout(async () => {
-      if (current !== request || curId() !== 'marnew') return;
-      try {
-        const answer = await movieCall('movie_find', { query });
-        if (current !== request || curId() !== 'marnew') return;
-        CATF.splice(0, CATF.length, ...new Map([...FILMS, ...S.mnew.items, ...(answer.found || []).map(catalogueItem)]
-          .filter(choice => choice.i).map(choice => [choice.i, choice])).values());
-        $('#mnres', screen).innerHTML = mnRes(query);
-      } catch { if (current === request && curId() === 'marnew') toast('Каталог недоступен'); }
-    }, 300);
+  let timer;
+  let busy = false;
+  const pending = new Set();
+  const failed = new Set();
+  const availableMovies = () => {
+    const have = new Set(draft.items.map(item => item.i));
+    return [...movies.values()].filter(item => !have.has(item.i)).slice(0, 8);
   };
+  const renderMatches = () => mnRes(query.value, availableMovies(), false);
+  const refresh = rawMarNew(screen, {
+    localCollections: false, renderMatches, findMovie: id => movies.get(id) || FILMS.find(film => film.i === id),
+  });
+  const initialIds = () => draft.items.map(item => item.i).join('|');
+  let orderedIds = initialIds();
+  const repaintOrder = () => {
+    const previous = $('[data-mn-order]', screen);
+    const focused = previous.contains(document.activeElement);
+    previous.outerHTML = marathonOrderControls(draft);
+    bindOrder();
+    if (focused) $('[data-mn-mode][aria-pressed="true"]', screen)?.focus({ preventScroll: true });
+    markUnplaced(screen, draft.items, draft.orderMode, 'data-ci');
+  };
+  function renderChoices() {
+    shelf.innerHTML = choices.map((choice, index) => {
+      const art = (choice.preview || []).map(part => `<span class="mpa">${poster(catFilm(marathonItem(part)), 'sm')}</span>`).join('');
+      return `<button type="button" class="glass mna${query.value.trim() ? ' hit' : ''}" data-mn-choice="${index}" aria-label="${esc2(choice.title)}"${busy ? ' disabled' : ''}>
+        ${art ? `<span class="mnas" aria-hidden="true">${art}</span>` : ''}<b>${esc2(choice.title)}</b><em>${Number(choice.count) || (directorCollection(choice.source) ? 'Фильмы' : '')}</em></button>`;
+    }).join('');
+    instantImgs(shelf);
+  }
+  function renderStatus() {
+    const term = query.value.trim();
+    message.textContent = selectionMessage || (
+      pending.size ? 'Ищу…' :
+      failed.size === 2 ? 'Каталог недоступен. Повторите поиск' :
+      failed.has('collections') ? 'Подборки сейчас недоступны' :
+      failed.has('films') ? 'Поиск отдельных фильмов недоступен' :
+      term.length >= 2 && !choices.length && !movies.size ? 'Ничего не нашлось' : ''
+    );
+  }
+  function resetSearch(immediate = false) {
+    clearTimeout(timer);
+    const version = ++request;
+    const term = query.value.trim(), key = norm(term);
+    pending.clear();
+    failed.clear();
+    selectionMessage = '';
+    choices = key ? starters.filter(choice => norm(choice.title).includes(key)) : starters;
+    movies = new Map(key ? FILMS.filter(film => film.i && [film.t, film.record.originalTitle || '']
+      .some(value => norm(value).includes(key))).map(film => [film.i, film]) : []);
+    renderChoices();
+    results.innerHTML = renderMatches();
+    renderStatus();
+    if (term.length === 1 || !term && starters.length) return;
+    const current = () => active() && version === request;
+    async function lookup(kind, requestResult, applyResult) {
+      pending.add(kind);
+      renderStatus();
+      try {
+        const answer = await requestResult();
+        if (current()) applyResult(answer);
+      } catch {
+        if (current()) failed.add(kind);
+      } finally {
+        if (current()) { pending.delete(kind); renderStatus(); }
+      }
+    }
+    const start = () => {
+      if (!current()) return;
+      void lookup('collections', () => universe('search', { query: term, discover: true }), answer => {
+        choices = (answer.items || []).filter(choice => choice?.source && choice.title);
+        if (!term) starters = choices;
+        renderChoices();
+      });
+      if (term) void lookup('films', () => movieCall('movie_find', { query: term }), answer => {
+        for (const match of (answer.found || []).map(catalogueItem)) if (match.i) movies.set(match.i, match);
+        results.innerHTML = renderMatches();
+        instantImgs(results);
+      });
+    };
+    if (immediate) start();
+    else timer = setTimeout(start, 300);
+  }
+  query.oninput = event => {
+    if (!event.isComposing) resetSearch();
+  };
+  query.onkeydown = event => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    resetSearch(true);
+  };
+  shelf.addEventListener('pointerdown', event => {
+    if (event.target.closest('[data-mn-choice]')) event.preventDefault();
+  });
+  shelf.addEventListener('click', async event => {
+    const card = event.target.closest('[data-mn-choice]');
+    const selected = card && choices[Number(card.dataset.mnChoice)];
+    if (busy || draft.saving || !selected) return;
+    busy = true;
+    draft.collectionBusy = true;
+    mnBar();
+    card.disabled = true;
+    const searchVersion = request;
+    selectionMessage = 'Загружаю состав…';
+    renderStatus();
+    try {
+      const answer = await universe('open', { source: selected.source });
+      if (!active()) return;
+      const have = new Set(draft.items.map(item => item.i));
+      const parts = (answer.parts || []).filter(part => /^tt\d{1,12}$/.test(part.imdbId) && part.title);
+      if (parts.length < 2) { selectionMessage = 'В каталоге меньше двух подтверждённых частей'; return; }
+      const added = [];
+      for (const part of parts) {
+        if (have.has(part.imdbId) || have.size >= 200) continue;
+        have.add(part.imdbId);
+        added.push(marathonItem(part));
+      }
+      if (!added.length) { selectionMessage = 'Эта подборка уже в марафоне'; return; }
+      if (!draft.t.trim()) title.value = draft.t = answer.title || selected.title;
+      const collectionIds = [...new Set(parts.map(part => part.imdbId))].sort().join('|');
+      draft.collection = { source: answer.source || selected.source, key: collectionIds, description: answer.description };
+      draft.items = releaseOrder([...draft.items, ...added]);
+      draft.orderMode = 'release';
+      orderedIds = initialIds();
+      refresh();
+      repaintOrder();
+      instantImgs(screen);
+      if (request === searchVersion) {
+        document.activeElement?.blur();
+        kbShow(false);
+      }
+      sfx('pick');
+      buzz(8);
+      selectionMessage = answer.limited ? 'Показаны первые 200 частей' : '';
+    } catch {
+      selectionMessage = 'Не удалось загрузить состав. Нажмите на подборку ещё раз';
+    } finally {
+      busy = draft.collectionBusy = false;
+      if (active()) {
+        if (request !== searchVersion) selectionMessage = '';
+        renderChoices();
+        renderStatus();
+        mnBar();
+      }
+    }
+  });
+  function bindOrder() {
+    const panel = $('[data-mn-order]', screen);
+    if (!panel) return;
+    panel.onclick = async event => {
+      const button = event.target.closest('[data-mn-mode]');
+      const mode = button?.dataset.mnMode;
+      if (!mode || busy || draft.saving || draft.items.length < 2 || mode === draft.orderMode && initialIds() === orderedIds && (mode !== 'story' || storyOrders.has(storyKey(draft.items)))) return;
+      const note = $('[data-mn-order-note]', panel);
+      const expected = initialIds();
+      busy = true;
+      draft.collectionBusy = true;
+      mnBar();
+      try {
+        if (mode === 'story') {
+          note.textContent = 'Проверяю хронологию…';
+          if (!await findStory(draft.items)) {
+            if (active()) note.textContent = 'Подтверждённой хронологии пока нет';
+            return;
+          }
+        }
+        if (!active() || expected !== initialIds()) return;
+        draft.items = orderItems(draft.items, mode);
+        draft.orderMode = mode;
+        orderedIds = initialIds();
+        refresh();
+        repaintOrder();
+      } catch {
+        if (active()) note.textContent = 'Не удалось проверить хронологию. Нажмите ещё раз';
+      } finally { busy = draft.collectionBusy = false; if (active()) mnBar(); }
+    };
+  }
+  draft.readOrderMode = () => initialIds() === orderedIds ? draft.orderMode || 'manual' : 'manual';
+  bindOrder();
+  resetSearch(true);
+};
+const rawMarBar = mnBar;
+mnBar = () => {
+  rawMarBar();
+  const button = $('#mnsave');
+  if (S.mnew.collectionBusy || S.mnew.saving) button.disabled = true;
+  if (editingMarathon && S.mnew.items.length >= 2 && !S.mnew.saving) button.textContent = 'Сохранить марафон';
 };
 function replaceMarathon(row) {
   const m = makeMarathon(row);
   const i = MARATHONS.findIndex(item => item.id === m.id);
   if (i < 0) MARATHONS.unshift(m);
   else MARATHONS[i] = m;
+  marathonsRevision++;
   return m;
 }
 saveMarathon = async () => {
-  if (S.mnew.items.length < 2) return;
+  const draft = S.mnew;
+  if (draft.items.length < 2 || draft.collectionBusy || draft.saving) return;
   const button = $('#mnsave');
   if (button.disabled) return;
-  button.disabled = true;
+  draft.saving = button.disabled = true;
   marathonDraft ||= crypto.randomUUID();
   const raw = editingMarathon?.record;
-  const parts = S.mnew.items.map(choice => choice.part || {
-    imdbId: choice.i, title: choice.t, kind: choice.s ? 'series' : 'movie',
-    coverPath: safeURL(choice.record.poster || choice.record.coverPath), year: choice.y || null, originalTitle: choice.record.originalTitle || '',
-  });
+  const parts = draft.items.map(toPart);
+  const collection = draft.collection?.key === storyKey(draft.items) ? draft.collection : null;
+  const mode = draft.readOrderMode?.() || 'manual';
   try {
     const answer = await universe('save', { id: raw?.id || marathonDraft, version: raw?.version,
-      title: S.mnew.t.trim() || 'Новый марафон', parts, order_mode: 'manual', source: raw?.source,
-      description: raw?.description, include_series: raw?.include_series, progress: raw?.progress });
+      title: draft.t.trim() || 'Новый марафон', parts, order_mode: mode,
+      source: mode === 'manual' ? null : collection?.source || null, description: collection?.description || raw?.description,
+      include_series: raw?.include_series, progress: raw?.progress });
     const m = replaceMarathon(answer.list);
     if (editingMarathon && curId() === 'marnew') placeMarathonAfterMark(m, marathonComplete(editingMarathon));
     marathonDraft = editingMarathon = null;
     if (curId() === 'marnew') { S.mar = m.id; go('marathon'); }
     else refreshMarathonCards();
   } catch { if (curId() === 'marnew') toast('Не удалось сохранить марафон'); }
-  finally { button.disabled = false; }
+  finally {
+    draft.saving = false;
+    if (curId() === 'marnew' && S.mnew === draft) mnBar();
+  }
 };
 
 function showMarathonPart(part) {
@@ -506,7 +755,38 @@ bindMarathon = screen => {
   const m = marById(S.mar);
   if (!m) return;
   const list = $('#mlist', screen);
+  const panel = $('[data-mn-order]', screen);
+  const mode = m.record.order_mode;
+  const active = () => curId() === 'marathon' && S.mar === m.id && list.isConnected;
   let busy = false;
+  const note = $('[data-mn-order-note]', panel);
+  async function changeOrder(next, persist) {
+    if (busy) return;
+    busy = true;
+    try {
+      if (next === 'story') {
+        note.textContent = 'Проверяю хронологию…';
+        if (!await findStory(m.items)) {
+          if (active()) note.textContent = persist ? 'Подтверждённой хронологии пока нет' : 'Хронология недоступна. Ниже порядок выхода';
+          return;
+        }
+      }
+      if (!active()) return;
+      if (persist) {
+        const answer = await universe('save', { ...m.record, order_mode: next, parts: orderItems(m.items, next).map(toPart) });
+        replaceMarathon(answer.list);
+      }
+      if (active()) refreshLibraryScreen('marathon');
+    } catch {
+      if (active()) note.textContent = persist ? 'Не удалось изменить порядок. Нажмите ещё раз' : 'Не удалось проверить хронологию. Ниже порядок выхода';
+    } finally { busy = false; }
+  }
+  panel.onclick = event => {
+    const next = event.target.closest('[data-mn-mode]')?.dataset.mnMode;
+    if (next && (next !== mode || next === 'story' && !storyOrders.has(storyKey(m.items)))) void changeOrder(next, next !== mode);
+  };
+  if (mode === 'story' && note && !storyOrders.has(storyKey(m.items))) void changeOrder(mode, false);
+  markUnplaced(screen, m.items, mode, 'data-mi');
   for (const row of $$('[data-mi]', list)) {
     const heading = $('.mb', row);
     heading.setAttribute('role', 'button');
@@ -546,7 +826,8 @@ export function editMarathon() {
     <button class="btn glass" data-mardelete>Удалить</button></div>`, sheet => {
     $('[data-maredit]', sheet).onclick = () => {
       editingMarathon = m;
-      S.mnew = { t: m.record.title, items: m.items.slice() };
+      S.mnew = { t: m.record.title, items: orderItems(m.items, m.record.order_mode).slice(), orderMode: m.record.order_mode,
+        collection: { source: m.record.source, key: storyKey(m.items), description: m.record.description } };
       closeSy();
       go('marnew');
     };
@@ -557,6 +838,7 @@ export function editMarathon() {
       try {
         await universe('delete', { id: m.record.id, version: m.record.version });
         MARATHONS.splice(MARATHONS.indexOf(m), 1);
+        marathonsRevision++;
         closeSy();
         if (curId() === 'marathon') pop();
         else refreshMarathonCards();

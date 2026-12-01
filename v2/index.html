@@ -1311,6 +1311,9 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .mnfly{position:fixed;z-index:999;pointer-events:none;border-radius:8px;overflow:hidden;box-shadow:0 14px 30px rgba(0,0,0,.55),0 0 24px color-mix(in srgb,var(--a3) 45%,transparent)}
 .mnfly .poster-art{width:100%;height:100%}
 .mnsearch{margin-top:12px;height:50px;border-radius:19px}
+.mnorder{margin:14px 0 10px}
+.mnorder-note:empty,.mncollection-note:empty,#mnauto:empty{display:none}
+.mnorder-note,.mncollection-note{margin:8px 2px;color:var(--muted);font-size:13px;line-height:1.35}
 #mnres{margin-top:4px}
 .mnwant{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px 6px}
 .mnwant::-webkit-scrollbar{display:none}
@@ -1333,6 +1336,10 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .mnbar .btn{width:100%;height:52px;position:relative;z-index:5}
 .mnbar .btn:disabled{opacity:.4;filter:saturate(.2)}
 .phone.marnewing #mnbar{opacity:1;pointer-events:auto;transform:none}
+.phone.marnewing.kbon #mnbar{display:none}
+@media(pointer:coarse) and (max-height:580px){
+  .phone.marnewing:has(.screen[data-s="marnew"] input:focus) #mnbar{display:none}
+}
 .phone.marnewing .dock{transform:translateY(140%);opacity:0;pointer-events:none}
 .phone .screen[data-s="marnew"]{padding-bottom:calc(var(--kb) + 120px)}
 /* марафон */
@@ -3976,9 +3983,11 @@ function marRows(M){const next=M.items.find(c=>!M.seen.has(c.i));
     return `<div class="mrow2${d?' done':''}${c===next?' next':''}" data-mi="${c.i}"><span class="mn">${i+1}</span><span class="mpost">${poster(f,'sm')}</span>
       <span class="mb"><b>${esc2(c.t)}</b><small>${c.y}${c===next?' · следующий':''}</small><span class="rcs">${rchips(c)}</span></span>
       <button class="chk" data-mchk aria-label="${d?'Не смотрел':'Посмотрел'}: ${esc2(c.t)}">${ic.check}</button></div>`}).join('')}
-R.marathon=()=>{const M=marById(S.mar);
+let marathonOrderControls=()=>'';
+R.marathon=(view)=>{const M=view||marById(S.mar);
   return `<div class="mhero" style="--p1:${M.p[0]};--p2:${M.p[1]}"><i class="fback"></i><div class="mfan">${M.items.slice(0,3).map(c=>`<span class="mp2">${poster(catFilm(c),'sm')}</span>`).join('')}</div></div>
   <h2 class="ftitle">${M.t}</h2><div class="fmeta" id="mcount">${M.seen.size} из ${M.items.length}</div><span class="lbar2 mbar"><i id="mbar" style="--v:${M.seen.size/M.items.length}"></i></span>
+  ${marathonOrderControls(M)}
   <div class="glass mlist" id="mlist">${marRows(M)}</div>`};
 /* ── новый марафон: название, поиск/«Хочу» для добавления, порядок перетаскиванием ── */
 S.mnew={t:'',items:[]};S.mnFly=new Set();S.marArrival=null;
@@ -4004,31 +4013,33 @@ function mnAuto(){const q=[S.mnew.t,$('#mnq')?.value||''];const hit=f=>q.some(x=
       <b>${f.t}</b><em>${left?f.items.length:ic.check}</em></button>`}).join('')}
 const mnCands=q=>{const n=norm(q.trim()),have=new Set(S.mnew.items.map(c=>c.i));return n?CATF.filter(c=>!have.has(c.i)&&norm(c.t).includes(n)).slice(0,8):[]};
 const mnFan=()=>{const it=S.mnew.items.slice(0,3);return it.length?it.map(c=>`<span class="mp2">${poster(catFilm(c),'sm')}</span>`).join(''):'<span class="mp2 ghost"></span><span class="mp2 ghost"></span><span class="mp2 ghost"></span>'};
-const mnRes=q=>{const r=mnCands(q);return r.length?r.map(c=>`<div class="fsr"><span class="fsp">${poster(catFilm(c),'sm')}</span><span class="fsb"><b>${esc2(c.t)}</b><small>${c.y}${c.s?' · сериал':''}</small><span class="rcs">${rchips(c)}</span></span>
-  <button class="fadd" data-mnadd="${c.i}" aria-label="Добавить в марафон: ${esc2(c.t)}">${ic.plus}</button></div>`).join(''):(q.trim()?'<div class="empty">Ничего не нашлось</div>':'')};
+const mnRes=(q,r=mnCands(q),showEmpty=true)=>r.length?r.map(c=>`<div class="fsr"><span class="fsp">${poster(catFilm(c),'sm')}</span><span class="fsb"><b>${esc2(c.t)}</b><small>${c.y}${c.s?' · сериал':''}</small><span class="rcs">${rchips(c)}</span></span>
+  <button type="button" class="fadd" data-mnadd="${c.i}" aria-label="Добавить в марафон: ${esc2(c.t)}">${ic.plus}</button></div>`).join(''):(showEmpty&&q.trim()?'<div class="empty">Ничего не нашлось</div>':'');
 const mnWant=()=>{const have=new Set(S.mnew.items.map(c=>c.i));const w=FILMS.filter(f=>f.st==='want'&&f.i&&!have.has(f.i));
   return w.length?`<div class="fsl">Из «Хочу»</div><div class="mnwant">${w.map(f=>`<button class="mnw" data-mnadd="${f.i}" aria-label="Добавить: ${esc2(f.t)}">${poster(f,'sm')}<span class="mnwp">${ic.plus}</span></button>`).join('')}</div>`:''};
 const mnRows=()=>S.mnew.items.length?S.mnew.items.map((c,i)=>`<div class="mrow2 mnr" data-ci="${c.i}"><span class="mn">${i+1}</span><span class="mpost"${S.mnFly.has(c.i)?' style="opacity:0"':''}>${poster(catFilm(c),'sm')}</span>
-  <span class="mb"><b>${esc2(c.t)}</b><small>${c.y}</small></span>
+  <span class="mb"><b>${esc2(c.t)}</b><small>${c.y}${c.s?' · сериал':''}</small></span>
   <span class="mnh" data-drag role="button" tabindex="0" aria-label="Перетащить: ${esc2(c.t)}">${LI('<path d="M8 7h8M8 12h8M8 17h8"/>')}</span>
   <button class="ldel" data-rm aria-label="Убрать: ${esc2(c.t)}">${LI('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div>`).join(''):'<div class="empty mnempty">Добавьте фильмы — порядок можно менять перетаскиванием</div>';
 R.marnew=()=>`<div class="mhero mnhero"><i class="fback" style="--p1:var(--a3);--p2:var(--a1)"></i><div class="mfan" id="mnfan">${mnFan()}</div></div>
   <input class="ntitle mnt" id="mnt" placeholder="Название марафона" autocomplete="off" enterkeyhint="next" value="${esc2(S.mnew.t)}">
+  <label class="glass search mnsearch"><span>${ic.search}</span><input id="mnq" type="search" placeholder="Фильм, режиссёр или франшиза" aria-label="Фильм, режиссёр или франшиза" autocomplete="off" enterkeyhint="search"></label>
+  <p class="mncollection-note" data-mn-status role="status"></p>
   <div class="mnauto" id="mnauto">${mnAuto()}</div>
-  <label class="glass search mnsearch"><span>${ic.search}</span><input id="mnq" type="search" placeholder="Найти фильм" autocomplete="off" enterkeyhint="search"></label>
   <div id="mnres"></div><div id="mnwant">${mnWant()}</div>
+  ${marathonOrderControls(S.mnew)}
   <div class="glass mlist" id="mnlist">${mnRows()}</div>`;
 function mnBar(){const n=S.mnew.items.length,b=$('#mnsave');b.disabled=n<2;b.textContent=n<2?(n?'Добавьте ещё фильм':'Создать марафон'):`Создать марафон · ${n}`}
-function bindMarNew(el){
+function bindMarNew(el,{localCollections=true,renderMatches=mnRes,findMovie=id=>CATF.find(c=>c.i===id)}={}){
   const list=$('#mnlist',el),q=$('#mnq',el),res=$('#mnres',el);
   const refresh=(flipFrom)=>{const first=flipFrom||new Map($$('[data-ci]',list).map(r=>[r.dataset.ci,r.getBoundingClientRect().top]));
-    list.innerHTML=mnRows();$('#mnfan',el).innerHTML=mnFan();$('#mnwant',el).innerHTML=mnWant();res.innerHTML=mnRes(q.value);mnBar();
+    list.innerHTML=mnRows();$('#mnfan',el).innerHTML=mnFan();$('#mnwant',el).innerHTML=mnWant();res.innerHTML=renderMatches(q.value);mnBar();
     $$('[data-fr]',el).forEach(b=>{const f=FR.find(x=>x.id===b.dataset.fr),left=frLeft(f).length;b.classList.toggle('used',!left);$('em',b).innerHTML=left?f.items.length:ic.check});
     $$('[data-ci]',list).forEach(r=>{const f=first.get(r.dataset.ci);if(f==null){r.animate([{opacity:0,transform:'translateY(-10px)',filter:'blur(5px)',background:'color-mix(in srgb,var(--a3) 30%,transparent)'},{opacity:1,transform:'none',filter:'blur(0)',background:'transparent'}],{duration:600,easing:'cubic-bezier(.19,1,.22,1)'});return}
       const dy=f-r.getBoundingClientRect().top;if(Math.abs(dy)>1)r.animate([{transform:`translateY(${dy}px)`},{transform:'none'}],{duration:420,easing:'cubic-bezier(.19,1,.22,1)'})})};
   const auto=$('#mnauto',el);
   // подсказки перестраиваются при вводе: совпавшие плавно выезжают в начало (FLIP)
-  const reauto=()=>{const first=new Map($$('[data-fr]',auto).map(b=>[b.dataset.fr,b.getBoundingClientRect().left]));const was=new Set($$('.mna.hit',auto).map(b=>b.dataset.fr));
+  const reauto=()=>{if(!localCollections)return;const first=new Map($$('[data-fr]',auto).map(b=>[b.dataset.fr,b.getBoundingClientRect().left]));const was=new Set($$('.mna.hit',auto).map(b=>b.dataset.fr));
     auto.innerHTML=mnAuto();let anyNew=false;
     $$('[data-fr]',auto).forEach(b=>{const f=first.get(b.dataset.fr),dx=f==null?0:f-b.getBoundingClientRect().left;
       if(Math.abs(dx)>1)b.animate([{transform:`translateX(${dx}px)`},{transform:'none'}],{duration:480,easing:'cubic-bezier(.19,1,.22,1)'});
@@ -4060,7 +4071,7 @@ function bindMarNew(el){
   auto.onclick=e=>{const b=e.target.closest('[data-fr]');b&&autoPick(b)};
   $('#mnt',el).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();kbFocus(q)}};
   let t;q.oninput=()=>{clearTimeout(t);t=setTimeout(()=>res.innerHTML=mnRes(q.value),110);reautoSoon()};
-  const add=id=>{const c=CATF.find(x=>x.i===id);if(!c||S.mnew.items.some(x=>x.i===id))return;S.mnew.items.push(c);sfx('pick');buzz([8,30,8]);refresh();
+  const add=id=>{const c=findMovie(id);if(!c||S.mnew.items.some(x=>x.i===id)||S.mnew.items.length>=200)return;S.mnew.items.push(c);sfx('pick');buzz([8,30,8]);refresh();
     $('#mnfan',el).animate([{transform:'scale(.94)'},{transform:'none'}],{duration:420,easing:'cubic-bezier(.2,.9,.3,1.2)'})};
   el.onpointerdown=e=>{if(e.target.closest('[data-mnadd]'))e.preventDefault()};   // клавиатура не прячется при добавлении
   el.onclick=e=>{const a=e.target.closest('[data-mnadd]');if(a){add(a.dataset.mnadd);return}
@@ -4080,6 +4091,7 @@ function bindMarNew(el){
     const id=h.closest('[data-ci]').dataset.ci,i=S.mnew.items.findIndex(c=>c.i===id),j=i+(e.key==='ArrowUp'?-1:1);if(j<0||j>=S.mnew.items.length)return;
     const it=S.mnew.items.splice(i,1)[0];S.mnew.items.splice(j,0,it);refresh();$(`[data-ci="${id}"] [data-drag]`,list).focus()};
   mnBar();
+  return refresh;
 }
 function saveMarathon(){const n=S.mnew.items.length;if(n<2)return;let t=S.mnew.t.trim()||'Новый марафон';t=t[0].toUpperCase()+t.slice(1);
   const cf=catFilm(S.mnew.items[0]),m={id:'m'+Date.now(),t,p:cf.p,list:S.mnew.items.map(c=>c.t),items:S.mnew.items.slice(),seen:new Set()};
@@ -7638,7 +7650,13 @@ function bindFilms(el){preloadDeck();instantImgs(el);{const ks=$('#kseg',el),l=k
     });
   }
   $('[data-newmar]',el).onclick=e=>{e.currentTarget.animate([{transform:'scale(.94)'},{transform:'none'}],{duration:300,easing:'cubic-bezier(.19,1,.22,1)'});
-    S.mnew={t:'',items:[]};S.mnFly.clear();setTimeout(()=>{go('marnew');setTimeout(()=>kbFocus($('#mnt')),560)},120)};
+    const draft=S.mnew={t:'',items:[]};S.mnFly.clear();setTimeout(()=>{
+      if(curId()!=='savedCat'||S.cat!=='movies'||S.mnew!==draft)return;
+      go('marnew');
+      setTimeout(()=>{
+        if(curId()==='marnew'&&S.mnew===draft&&!isField(document.activeElement)&&!draft.items.length)kbFocus($('#mnt'));
+      },560);
+    },120)};
 }
 /* ── фильм: статус, оценка звёздами (тап и протяжка), сезоны и серии ── */
 function bindFilm(el){const f=filmById(S.film);instantImgs(el);
