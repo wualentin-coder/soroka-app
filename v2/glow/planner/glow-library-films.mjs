@@ -45,6 +45,7 @@ export function adoptMovies(snapshot) {
     S.rpicks = [];
     S.rgone.clear();
     S.mnew = { t: '', items: [] };
+    S.marArrival = null;
     marathonsLoaded = false;
     marathonsPending = marathonDraft = editingMarathon = null;
     candidateIds.clear();
@@ -378,9 +379,34 @@ async function universe(action, data = {}) {
   return answer;
 }
 function makeMarathon(row) {
+  const items = (row.parts || []).map(part => ({ ...catalogueItem(part), i: part.imdbId, part }));
   return { id: rowId(row.id), t: esc2(titleOf(row)), p: palette, record: row,
-    items: (row.parts || []).map(part => ({ ...catalogueItem(part), i: part.imdbId, part })),
-    seen: new Set(Object.keys(row.progress || {}).filter(key => row.progress[key] === true)) };
+    items, seen: new Set(items.filter(part => row.progress?.[part.i] === true).map(part => part.i)) };
+}
+function refreshMarathonCards() {
+  if (curId() !== 'savedCat' || S.cat !== 'movies') return;
+  const screen = $('.screen.on[data-s="savedCat"]');
+  if (!screen) return;
+  const row = $('.mrow', screen);
+  const add = row && $('[data-newmar]', row);
+  if (add) {
+    $$('[data-mar]', row).forEach(card => card.remove());
+    add.insertAdjacentHTML('beforebegin', filmMarathonCards());
+    instantImgs(row);
+    bindFilmMarathons(row);
+  }
+  const grid = $('#fgrid', screen);
+  if (!grid || S.fst !== 'done') return;
+  $$('[data-mar]', grid).forEach(card => card.remove());
+  const archive = marathonArchiveCards();
+  if (archive) {
+    $('.empty', grid)?.remove();
+    grid.insertAdjacentHTML('afterbegin', archive);
+  } else if (!grid.firstElementChild) {
+    grid.innerHTML = filmGrid();
+  }
+  instantImgs(grid);
+  bindFilmMarathons(grid);
 }
 async function loadMarathons() {
   const lease = libraryLease();
@@ -390,15 +416,7 @@ async function loadMarathons() {
     if (lease !== libraryLease() || !Array.isArray(answer.lists)) return;
     marathonsLoaded = true;
     MARATHONS.splice(0, MARATHONS.length, ...answer.lists.map(makeMarathon));
-    if (curId() === 'savedCat' && S.cat === 'movies') {
-      const row = $('.screen.on[data-s="savedCat"] .mrow');
-      const add = row && $('[data-newmar]', row);
-      if (add) {
-        for (const card of $$('[data-mar]', row)) card.remove();
-        add.insertAdjacentHTML('beforebegin', filmMarathonCards());
-        bindFilmMarathons(row);
-      }
-    }
+    refreshMarathonCards();
   } catch {
     if (lease === libraryLease() && curId() === 'savedCat' && S.cat === 'movies') toast('Не удалось загрузить марафоны');
   } finally { if (lease === libraryLease()) marathonsPending = null; }
@@ -451,8 +469,10 @@ saveMarathon = async () => {
       title: S.mnew.t.trim() || 'Новый марафон', parts, order_mode: 'manual', source: raw?.source,
       description: raw?.description, include_series: raw?.include_series, progress: raw?.progress });
     const m = replaceMarathon(answer.list);
+    if (editingMarathon && curId() === 'marnew') placeMarathonAfterMark(m, marathonComplete(editingMarathon));
     marathonDraft = editingMarathon = null;
     if (curId() === 'marnew') { S.mar = m.id; go('marathon'); }
+    else refreshMarathonCards();
   } catch { if (curId() === 'marnew') toast('Не удалось сохранить марафон'); }
   finally { button.disabled = false; }
 };
@@ -509,8 +529,11 @@ bindMarathon = screen => {
       const answer = await universe('save', { id: raw.id, version: raw.version, title: raw.title, parts: raw.parts, source: raw.source,
         description: raw.description, order_mode: raw.order_mode, include_series: raw.include_series,
         progress: { ...raw.progress, [id]: !m.seen.has(id) } });
-      replaceMarathon(answer.list);
-      refreshLibraryScreen('marathon');
+      const updated = replaceMarathon(answer.list);
+      if (curId() === 'marathon' && S.mar === m.id) {
+        placeMarathonAfterMark(updated, marathonComplete(m));
+        refreshLibraryScreen('marathon');
+      } else refreshMarathonCards();
     } catch { toast('Не удалось сохранить отметку'); }
     finally { busy = false; }
   };
@@ -536,6 +559,7 @@ export function editMarathon() {
         MARATHONS.splice(MARATHONS.indexOf(m), 1);
         closeSy();
         if (curId() === 'marathon') pop();
+        else refreshMarathonCards();
       } catch { toast('Не удалось удалить марафон'); }
       finally { remove.disabled = false; }
     };
