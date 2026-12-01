@@ -77,6 +77,7 @@
     ['bg', 'flow-glow-background-v1'],
     ['crt', 'flow-glow-crt-v1'],
     ['mb', 'flow-glow-motion-blur-v1'],
+    ['rim', 'flow-glow-glass-rim-v1'],
     ['motion', 'flow-glow-motion-v1'],
     ['snd', 'flow-glow-sound-v1'],
   ];

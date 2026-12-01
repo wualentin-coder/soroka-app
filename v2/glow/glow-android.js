@@ -50,7 +50,7 @@
 
     /* Restore the prototype rim on visible panels, using the static border during navigation. */
     @media (prefers-reduced-motion: no-preference) {
-      #phone:not(.calm, .glow-rim-paused, .glow-transitioning) .screen.on:not(.glow-sliding) [data-glow-rim]::before {
+      #phone:not(.calm, .rim-off, .glow-rim-paused, .glow-transitioning) .screen.on:not(.glow-sliding) [data-glow-rim]::before {
         border: 0;
         padding: 1px;
         background: var(--glass-rim);

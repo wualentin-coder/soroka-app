@@ -111,6 +111,7 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
   animation:rim 16s linear infinite;animation-delay:var(--rd,0s)}
 @keyframes rim{to{--ang:570deg}}
+#phone.rim-off :is(.glass,.agc[data-glow-rim])::before{animation-name:none}
 .glass::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:3;mix-blend-mode:screen;
   background:
     radial-gradient(140px circle at var(--px,50%) var(--py,50%),rgba(255,255,255,calc(.13 * var(--pa))),transparent 70%),
@@ -3250,7 +3251,7 @@ input[type=range]{width:100%;accent-color:var(--a3)}
 .star .ssh{mix-blend-mode:screen}
 .phone.calm .star svg,.phone.calm .star .rays{animation:none}
 </style>
-<script src="./glow/glow-android.js?v=c45ffccf4c"></script>
+<script src="./glow/glow-android.js?v=d5a75b7dd6"></script>
 <script>
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js")
   .then(() => navigator.serviceWorker.ready)
@@ -3448,7 +3449,8 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js")
   <div class="prow"><span>Зерно <b id="gv">13</b>%</span><input type="range" id="gr" min="0" max="40" value="13"></div>
   <div class="prow"><span>Движение<b id="sysNote" style="font-weight:500"></b></span><div class="pseg" id="motion"><button class="on" data-v="full">Полное</button><button data-v="calm">Меньше</button></div></div>
   <div class="prow"><span>Звук и вибрация</span><div class="pseg" id="snd"><button class="on" data-v="1">Вкл</button><button data-v="0">Выкл</button></div></div>
-  <div class="prow"><span>Моушн-блюр</span><div class="pseg" id="mb"><button data-v="0">Выкл</button><button class="on" data-v="1">Вкл</button><button data-v="2">Сильно</button></div></div>
+  <div class="prow"><span>Моушн-блюр переходов</span><div class="pseg" id="mb"><button data-v="0">Выкл</button><button class="on" data-v="1">Вкл</button><button data-v="2">Сильно</button></div></div>
+  <div class="prow"><span>Перелив края плашек</span><div class="pseg" id="rim"><button class="on" data-v="1">Вкл</button><button data-v="0">Выкл</button></div></div>
 </aside>
 
 <script src="./glow/assets/sport-figures.js"></script>
@@ -5469,11 +5471,12 @@ const stRow=(i,t,s,ctl,c)=>`<div class="rw syset" style="--c:${c||'var(--a3)'}">
 const stLine=(t,ctl)=>`<div class="syrow in"><span>${t}</span>${ctl}</div>`;
 const stOk=t=>`<span class="stok">${t}</span>`;
 const STP={
-  look:{t:'Внешний вид',i:'sun',c:'#ff8a5c',v:()=>(PALS.find(x=>x[0]===sideVal('pal'))||[0,''])[1],
+  look:{t:'Оформление',i:'sun',c:'#ff8a5c',v:()=>(PALS.find(x=>x[0]===sideVal('pal'))||[0,''])[1],
     h:()=>`<div class="glass list stv">${stLine('Палитра',`<span class="stpal">${PALS.map(([k,l,c])=>`<button data-stpal="${k}" class="${sideVal('pal')===k?'on':''}" style="--c:${c}" aria-label="${l}" title="${l}"></button>`).join('')}</span>`)}
       ${stLine('Фон',sseg('bg',[['light','Свет'],['forms','Формы'],['ellipse','Эллипсы'],['caustic','Каустика']],sideVal('bg')))}
       ${stLine('CRT на плашках',sseg('crt',[['0','Выкл'],['.6','Мягко'],['1','Сильно']],sideVal('crt')))}
-      ${stLine('Моушн-блюр',sseg('mb',[['0','Выкл'],['1','Вкл'],['2','Сильно']],sideVal('mb')))}
+      ${stLine('Моушн-блюр переходов',sseg('mb',[['0','Выкл'],['1','Вкл'],['2','Сильно']],sideVal('mb')).replace('data-sseg=', 'role="group" aria-label="Моушн-блюр переходов" data-sseg='))}
+      ${stLine('Перелив края плашек',sw(sideVal('rim')==='1','data-stsw="rim" aria-label="Перелив края плашек"'))}
       ${stLine('Плотность',sseg('dense',[['comp','Компактно'],['norm','Обычно']],ST.dense))}</div>
     <div class="glass list">${stLine('Движение',sseg('motion',[['full','Полное'],['calm','Меньше']],sideVal('motion')))}${stLine('Звук и вибрация',sw(sideVal('snd')==='1','data-stsw="snd"'))}</div>`},
   home:{t:'Главный экран',i:'desktop',c:'#6cb6ff',v:()=>({plan:'План',saved:'Сохранённое',more:'Ещё'})[ST.start],
@@ -5530,7 +5533,7 @@ R.settings=()=>`
 R.setp=()=>STP[S.stp].h();
 function stBits(el){
   bindSyBits(el,(b,on)=>{const k=b.dataset.stsw,bk=b.dataset.stblk;if(bk){ST.blocks[bk]=on?1:0;return}
-      if(k==='snd'){$(`#snd [data-v="${on?1:0}"]`).click();return}ST[k]=on?1:0;
+      if(k==='snd'||k==='rim'){$(`#${k} [data-v="${on?1:0}"]`).click();return}ST[k]=on?1:0;
       if(['banks','sms','noai'].includes(k))setTimeout(()=>{el.innerHTML=R.setp();bindSetp(el);stagger(el)},200)},
     (k,v)=>{if(['pal','crt','motion','mb','bg'].includes(k)){$(`#${k} [data-v="${v}"]`).click();return}ST[k]=v;
       if(k==='lock')toast(v==='0'?'Блокирую сразу':`Блокирую через ${v} мин`);if(k==='dense')toast(v==='comp'?'Карточки плотнее':'Обычный размер карточек')})}
@@ -7062,7 +7065,7 @@ function setHead(id,dir){
   phone.classList.toggle('listing',S.sub==='list');if(S.sub==='list')lbarSetup();
   phone.classList.toggle('marnewing',S.sub==='marnew');phone.classList.toggle('recipeing',S.sub==='recipe');
   phone.classList.toggle('noting',S.sub==='note');if(S.sub!=='note'){phone.classList.remove('inking');window.imenu&&imenu(false)}
-  if(dir&&S.sub)h.animate([{opacity:0,transform:`translateX(${24*dir}px)`,filter:'blur(6px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:480,easing:'cubic-bezier(.19,1,.22,1)'});
+  if(dir&&S.sub)h.animate([{opacity:0,transform:`translateX(${24*dir}px)`,filter:mbK?'blur(6px)':'none'},{opacity:1,transform:'none',filter:'none'}],{duration:480,easing:'cubic-bezier(.19,1,.22,1)'});
 }
 $('#back').innerHTML=ic.back;
 
@@ -7999,6 +8002,7 @@ pseg('out',v=>homeSet(v==='home'));
 pseg('asc',v=>{if(S.sub)pop();setTimeout(()=>asStart(+v),S.sub?450:0)});
 pseg('crt',v=>phone.style.setProperty('--crt',v));
 pseg('mb',v=>mbK=+v);
+pseg('rim',v=>phone.classList.toggle('rim-off',v==='0'));
 pseg('snd',v=>{SND.on=v==='1';if(SND.on)sfx('tick')});
 pseg('motion',v=>{reduce=v==='calm';phone.classList.toggle('calm',reduce)});
 if(sysReduce)$('#sysNote').textContent=' · в системе включено «меньше движения»';
@@ -8008,6 +8012,6 @@ $('#gr').oninput=e=>{phone.style.setProperty('--grain',e.target.value/100);$('#g
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
 <script src="./glow/glow-navigation.js?v=fe820e1b2d"></script>
-<script src="./glow/glow-appearance.js?v=c2bcc26a2b"></script>
+<script src="./glow/glow-appearance.js?v=3666335d6e"></script>
 </body>
 </html>
