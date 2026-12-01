@@ -1085,6 +1085,11 @@ export function connectGlowEnglish(env) {
   });
   return {
     open, render, bind, suspend, bindScreen,
+    // Фоновое подключение. Неудача не запоминается: при открытии Английского попытка повторится.
+    prewarm() {
+      if (owner || opening || error) return;
+      void open().then(() => { if (!owner && !(curId() === 'practice' && S.prac === 'english')) error = ''; });
+    },
     leave(from, to) {
       photos.closeEditor();
       if (from === 'enphoto') {

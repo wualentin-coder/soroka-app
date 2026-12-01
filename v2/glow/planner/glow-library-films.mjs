@@ -1,6 +1,18 @@
 import { getModuleHost } from './runtime-session.js';
 import { libraryLease, newId, openExternal, palette, records, refreshLibraryScreen, rowId, safeURL, saveRecord, titleOf } from './glow-library-store.mjs';
 import { openRecordEditor } from './glow-library-form.mjs';
+import { imageLoading, imageShown, warmImages } from './glow-images.mjs';
+
+/* Обложка прототипа. Уже показанная обложка рисуется сразу целиком (без названия-заглушки и без ленивой загрузки). */
+const posterShapes = { sun: '<i class="ps sun"></i><i class="ps hz"></i>', wave: '<i class="ps wave"></i><i class="ps wave w2"></i>',
+  dune: '<i class="ps dune"></i><i class="ps dune d2"></i><i class="ps sun s2"></i>',
+  grid: '<i class="ps grid"></i><i class="ps sun s3"></i>', ring: '<i class="ps ring"></i><i class="ps ring r2"></i>' };
+poster = (f, cls = '') => {
+  const shown = imageShown(f.img);
+  const img = f.img ? `<img class="pimg" src="${esc2(f.img)}" alt="" ${imageLoading(f.img)} referrerpolicy="no-referrer" draggable="false"
+    onload="glowImageShown(this)" onerror="glowImageFailed(this)">` : '';
+  return `<span class="poster-art ${cls}${shown ? ' has-img' : ''}" style="--p1:${f.p[0]};--p2:${f.p[1]}">${posterShapes[f.sh] || ''}<span class="pt">${esc2(f.t)}</span><span class="py">${f.y}</span>${img}</span>`;
+};
 
 const status = { want: 'Хочу посмотреть', watching: 'Смотрю', done: 'Посмотрел', dropped: 'Бросил' };
 const phase = Object.fromEntries(Object.entries(status).map(([key, value]) => [value, key]));
@@ -42,6 +54,9 @@ export function adoptMovies(snapshot) {
       desc: row.plot || row.hook || row.description, d: row.minutes > 0 ? Number(row.minutes) + ' мин' : '', series, record };
   }));
   CATF.splice(0, CATF.length, ...FILMS.filter(film => film.i));
+  // Сначала «Хочу» (колода), затем «Смотрю» и остальное — чтобы обложки были в кэше до первого показа.
+  const order = { want: 0, watching: 1, done: 2 };
+  warmImages([...FILMS].sort((a, b) => (order[a.st] ?? 3) - (order[b.st] ?? 3)).slice(0, 400).map(film => film.img));
   if (!snapshot) {
     MARATHONS.length = RECO.length = FR.length = 0;
     S.rpicks = [];
