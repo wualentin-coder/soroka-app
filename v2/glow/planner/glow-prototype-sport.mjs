@@ -1577,6 +1577,10 @@ export function connectPrototypeSport() {
       const data = measurementRows(api.state() || {});
       const series = (data.find(item => item.field.id === measurementId) || data[0])?.rows || [];
       const points = series.slice(0, 12).reverse().map(row => Number(String(row.value).replace(',', '.'))).filter(Number.isFinite);
+      if (points.length < 2 && $('#spMc', el)) {
+        $('#spMc', el).insertAdjacentHTML('afterend', `<p class="spm-empty">${points.length ? 'Пока один замер — график появится после следующего' : 'Замеров пока нет'}</p>`);
+        $('#spMc', el).remove();
+      }
       if (points.length > 1) {
         curve($('#spMc', el), points.map(value => value - Math.min(...points) + 1));
         const field = (data.find(item => item.field.id === measurementId) || data[0])?.field;
