@@ -144,9 +144,10 @@
       ...before, routine_type: before?.routine_type || kind, title: workout.title, focus: workout.focus,
       exercises: blocks.flatMap(block => block.exercises.map(e => ({
         id: e.plan_exercise_id, plan_exercise_id: e.plan_exercise_id, exercise_id: e.exercise_id,
-        name: e.name, sets: e.sets, mode: e.mode,
+        name: e.name, sets: e.sets, mode: e.mode, sides: e.sides, side_rest_seconds: e.side_rest_seconds,
         sets_reps: e.mode === "manual" && e.sets === 1 ? e.target || "" :
-          e.sets + " × " + (e.mode === "timed" ? e.work_seconds + " сек" : e.mode === "reps" ? e.reps || "" : e.target || ""),
+          (e.sides === 2 ? e.sets / 2 : e.sets) + " × " + (e.mode === "timed" ? e.work_seconds + " сек" : e.mode === "reps" ? e.reps || "" : e.target || "") +
+          (e.sides === 2 ? " на каждую сторону" : ""),
         hold: e.work_seconds, rest: e.rest_seconds, executionSeconds: e.execution_seconds, bodyweight: e.bodyweight,
         weight_kg: e.load?.kg, weight_basis: e.load?.basis, technique: e.technique, muscles: e.muscles,
       }))),
