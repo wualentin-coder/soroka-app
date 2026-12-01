@@ -5,6 +5,11 @@ const shape = { quads: 'legs', hamstrings: 'legs', calves: 'legs', adductors: 'l
   delts_front: 'shoulders', delts_side: 'shoulders', delts_rear: 'shoulders', abs: 'abs', abs_upper: 'abs', abs_lower: 'abs',
   obliques: 'abs', arms: 'arms', biceps: 'arms', triceps: 'arms', forearms: 'arms', traps: 'back', neck: 'back' };
 
+const repsPerHand = (exercise, id = exercise.exercise_id) =>
+  id === 'db_one_arm_row' && exercise.mode !== 'timed'
+  && /^\d+(?:\s*[-–—]\s*\d+)?$/.test(String(exercise.reps ?? '').trim());
+
+
 /* Голос тренера и звуки тренировки. Работают от того же таймера, что и экран (каждые 100 мс):
    отсчёт 3-2-1 перед подходом и в конце удержания, «Подход 2 из 4», «Отдых», «Дальше — …», итог тренировки.
    Режим хранится на телефоне: голос и звуки → только звуки → тихо. */
@@ -190,6 +195,7 @@ export function prototypeExercise(raw, index) {
   const camera = { pushup: 'pushup', squat: 'squat', plank: 'plank', lateral: 'lateral' }[code];
   return { id, i: index, n: label(exercise.name), s: Number(exercise.sets) || 1,
     r: label(exercise.reps ?? exercise.target ?? '—'), hold: exercise.mode === 'timed' ? Number(exercise.work_seconds) : 0,
+    perHand: repsPerHand(exercise, catalogId),
     kg: exercise.load?.kg ?? exercise.weight_kg ?? null, m: label(exercise.muscles?.label || ''), cam: camera,
     z: [...(exercise.muscles?.primary || []), ...(exercise.muscles?.secondary || [])].map(key => shape[key]).filter(Boolean) };
 }
@@ -278,8 +284,11 @@ export function prototypeWorkout({ request, refresh, lastWeight, watch, review }
     if (sheetTrigger?.isConnected) sheetTrigger.focus({ preventScroll: true });
     sheetTrigger = null;
   }
-  const dose = (exercise) => exercise.mode === 'timed' ? spFmt(exercise.work_seconds) + ' с'
-    : exercise.reps != null ? exercise.reps + ' повт.' : exercise.target || 'По самочувствию';
+  const dose = (exercise) => {
+    if (repsPerHand(exercise)) return spScheme({ s: Number(exercise.sets) || 1, r: exercise.reps, perHand: true });
+    if (exercise.mode === 'timed') return spFmt(exercise.work_seconds) + ' с';
+    return exercise.reps != null ? exercise.reps + ' повт.' : exercise.target || 'По самочувствию';
+  };
   const loadUnit = basis => ({ per_dumbbell: 'кг на гантель', additional: 'кг дополнительно', machine: 'кг на тренажёре' })[basis] || 'кг';
   function showNext(event) {
     const entry = nextEntry;
@@ -568,7 +577,7 @@ export function prototypeWorkout({ request, refresh, lastWeight, watch, review }
         manual.nextElementSibling.hidden = true;
         if (!timed) {
           const unit = document.createElement('small');
-          unit.textContent = 'повт.';
+          unit.textContent = exercises[index].perHand ? 'на руку' : 'повт.';
           manual.append(unit);
         }
       } else cameraHeader.prepend(preview);

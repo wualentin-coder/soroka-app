@@ -154,6 +154,7 @@ export function connectPrototypeSport() {
     }
   }
   function coachTip(shift) {
+    if (api.state()?.coachSettings?.dailyTips === false) return '';
     const workout = api.workouts().filter(row => row.date === api.today()).map(row => ({ ...row, kind: row.raw?.kind, workout: row.raw }));
     const tip = window.SportTips.pickToday(api.state(), workout, api.today(), shift && { shifted: true, missed: shift.missed });
     if (!tip || dismissedTips.has(tip.id)) return '';
@@ -184,7 +185,11 @@ export function connectPrototypeSport() {
     const day = SPW[selectedIndex];
     const input = readiness.get(selectedDate);
     Object.assign(SPD, { ready: input?.ready || 0, pain: input?.pain || 'none', zone: input?.zone || null, auto: false, fix: false, warm: false });
-    const exerciseList = (first?.exercises || []).map(prototypeExercise);
+    const exerciseList = (first?.exercises || []).map((exercise, index) => ({
+      ...prototypeExercise(exercise, index), posture: exercise.blockType === 'posture',
+      secondsPerSet: exercise.raw?.execution_seconds, rest: exercise.raw?.rest_seconds,
+    }));
+    const posture = exerciseList.filter(exercise => exercise.posture);
     const previousDay = spDay;
     const oldOn = SPR.on, previousPhase = SPR.phase;
     const current = activeKey();
@@ -201,10 +206,10 @@ export function connectPrototypeSport() {
     let view;
     const preview = first?.readOnly || first?.finished;
     try {
-      view = template(original.today());
+      view = template(original.today(posture));
       if (preview) {
         SPW[selectedIndex] = { ...SPW[selectedIndex], st: 'today' };
-        const details = template(original.today()).content;
+        const details = template(original.today(posture)).content;
         for (const card of details.querySelectorAll('.spcomp:has([data-spex])')) {
           const heading = card.previousElementSibling;
           if (heading?.matches('.sylab')) view.content.append(heading);
@@ -214,13 +219,12 @@ export function connectPrototypeSport() {
     } finally { spDay = previousDay; SPR.on = oldOn; SPR.phase = previousPhase; SPW[selectedIndex] = day; }
     const root = view.content;
     // Muscle map of the day card comes from this workout's main exercises (the prototype draws a fixed
-    // placeholder for other days).
+    // placeholder for other days, and the posture block would light up legs on an upper-body day).
     const mainMoves = exerciseList.filter(exercise => !exercise.posture);
     const dayFigure = root.querySelector('.sphero .ezh1 .spfig');
     if (dayFigure && mainMoves.length) {
       dayFigure.outerHTML = spFig(mainMoves.map(exercise => exercise.z[0]).filter(Boolean), mainMoves.flatMap(exercise => exercise.z.slice(1)));
     }
-    // The sample tips, posture block and streak were storyboard data.
     const week = root.querySelector('.spweek');
     const weekStart = dayTime(weekDays[0]), weekEnd = dayTime(weekDays.at(-1));
     week.dataset.sportCalendarWeek = weekDays[0];
@@ -230,9 +234,6 @@ export function connectPrototypeSport() {
       button.setAttribute('aria-pressed', String(index === selectedIndex));
     });
     remove(root, '.spmot,.sptip,.sprec,.spwarm,.spwarmr');
-    const post = root.querySelector('.sppost');
-    post?.previousElementSibling?.remove();
-    post?.remove();
     if (preview) remove(root, '.spcomp .spsw');
     const earlyStart = root.querySelector('[data-spnow]');
     if (earlyStart && current === first?.key) earlyStart.innerHTML = spI.play + 'Продолжить';
@@ -986,6 +987,28 @@ export function connectPrototypeSport() {
     }
     const retry = $('[data-coach-retry]', el);
     if (retry) retry.onclick = () => spChatSend(failedMessage?.turn.t, true);
+    for (const button of $$('[data-spcy]', el)) {
+      const message = SPC.msgs[Number(button.dataset.spcy)];
+      const swap = message?.scheduleSwap;
+      if (!swap) continue;
+      button.disabled = !!message.applying;
+      button.onclick = async event => {
+        event.stopPropagation();
+        if (message.applying || message.done) return;
+        message.applying = true;
+        button.disabled = true;
+        const cancel = button.parentElement.querySelector('[data-spcn]');
+        if (cancel) cancel.disabled = true;
+        try {
+          await swapSchedule(swap.from.key, swap.to.key, swap.expected_version, swap.plan_id);
+          message.done = 'yes';
+        } catch (error) { toast(error.message); }
+        finally {
+          message.applying = false;
+          if (curId() === 'spchat') spChatPaint();
+        }
+      };
+    }
   };
   spChatSend = async (text, retry = false) => {
     const message = String(text || '').trim();
@@ -1009,11 +1032,16 @@ export function connectPrototypeSport() {
           .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
         context.upcomingWorkouts = next.map(row => ({ title: row.title, date: row.date,
           exercises: row.exercises.slice(0, 32).map(({ name, sets }) => ({ name, sets })) }));
-        args = { mode: 'coach', direction: 'profile', context, messages };
+        args = { mode: 'coach', direction: 'profile', scheduleSwap: true, context, messages };
       }
       const result = await api.request('consult', args);
       if (typeof result?.message !== 'string' || !result.message.trim()) throw Error('Тренер не вернул ответ');
-      SPC.msgs.push({ r: 'ai', t: result.message });
+      const swap = result.swap;
+      const card = swap?.from && swap?.to ? [
+        'Поменять тренировки местами',
+        label(`${dateFormat.format(dayTime(swap.from.date))} ↔ ${dateFormat.format(dayTime(swap.to.date))}`),
+      ] : null;
+      SPC.msgs.push({ r: 'ai', t: result.message, ...(card ? { card, scheduleSwap: swap } : {}) });
     } catch (error) {
       failedMessage = { turn, reason: error?.message || 'Не удалось получить ответ тренера' };
     } finally {
@@ -1116,7 +1144,14 @@ export function connectPrototypeSport() {
       `<div class="syrow in"><span><b>Управление с браслета</b><br><small>⏭ отмечает упражнение или пропускает отдых</small></span>${sw(watch("enabled"), 'data-sport-watch aria-label="Управление с браслета"')}</div>`);
     setText(root, '[data-spgolib] small', libraryCount() || 'Техника упражнений');
     setText(root, '[data-spgoprog] small', api.modern.activePlan()?.title || 'Программы');
-    disabled(root, '[data-spvoice],[data-sptips],[data-sseg="sprest"] button');
+    // Голос тренера отложен, отдых задаёт программа — этих строк нет, чтобы не было кнопок, которые ничего не делают.
+    root.querySelector('[data-spvoice]')?.closest('.syrow')?.remove();
+    root.querySelector('[data-sseg="sprest"]')?.closest('.syrow')?.remove();
+    const tips = root.querySelector('[data-sptips]');
+    if (tips) {
+      const on = api.state()?.coachSettings?.dailyTips !== false;
+      tips.classList.toggle('on', on); tips.setAttribute('aria-checked', String(on));
+    }
     if (!settings || inventorySaving || inventoryLoading || inventoryError) disabled(root, '[data-spcoach],[data-sseg="spcmode"] button');
     if (inventoryError) root.querySelector('[data-spcoach]')?.closest('.syrow')
       ?.insertAdjacentHTML('afterend', '<button type="button" class="btn sm glass" data-sport-settings-retry>Повторить загрузку настроек</button>');
@@ -1134,6 +1169,11 @@ export function connectPrototypeSport() {
         return window.SorokaAndroid?.sportWatch?.(on ? 'enable' : 'disable');
       }
       if (button.hasAttribute('data-spcoach')) return saveCoachPreferences({ enabled: on });
+      if (button.hasAttribute('data-sptips')) {
+        try { await patchSettings([{ path: ['coachSettings', 'dailyTips'], value: on }]); }
+        finally { if (curId() === 'spset') paint('spset'); }
+        return;
+      }
       if (!button.dataset.spcam) return;
       button.disabled = true;
       try {
@@ -1168,6 +1208,105 @@ export function connectPrototypeSport() {
     link.href = url; link.download = 'sport-history.csv'; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast(`Выгружено подходов: ${rows.length}`);
+  }
+
+
+  function fingerPeople(state) {
+    const core = api.core();
+    if (!core?.fingerProfiles) return [];
+    return core.fingerProfiles(state).map(person => ({
+      id: person.id, name: person.id === 'self' ? 'Мои' : person.name || 'Без имени',
+      up: person.updatedAt && Number.isFinite(+new Date(person.updatedAt)) ? dateFormat.format(new Date(person.updatedAt)) : '—',
+      r: { left: { ...person.ringSizes?.left }, right: { ...person.ringSizes?.right } },
+    })).filter(person => person.id === 'self' || Object.keys(person.r.left).length + Object.keys(person.r.right).length);
+  }
+  function fingerSheet(id) {
+    const people = fingerPeople(api.state() || {});
+    const source = people.find(person => person.id === id);
+    const f = source ? structuredClone(source) : { id: 'p' + Date.now().toString(36), name: '', r: { left: {}, right: {} } };
+    if (f.id === 'self') f.name = 'Мои';
+    let sel = ['right', 'ring'], saving = false;
+    const body = () => {
+      const value = f.r[sel[0]][sel[1]], finger = SPFN.find(item => item[0] === sel[1])[1], hand = SPFH.find(item => item[0] === sel[0])[1].toLowerCase();
+      return `<div class="syh">${f.id === 'self' ? 'Мои пальцы' : source ? label(f.name) : 'Новый человек'}<small>размер кольца · нажми палец</small></div>
+        ${f.id === 'self' ? '' : `<label class="glass syq spfname"><input id="spfName" value="${label(f.name)}" placeholder="Имя" maxlength="60" autocomplete="off"></label>`}
+        <div class="glass spfed"><span class="sphands">${spHand(f, 'left', sel)}${spHand(f, 'right', sel)}</span>
+          <div class="spfsel"><span><b>${finger}</b><small>${hand} рука</small></span><span class="sstep" data-spfv="1"><button data-d="-1" aria-label="Меньше">${spI.minus}</button><b>${value == null ? '—' : spFmt(value)}</b><button data-d="1" aria-label="Больше">${spI.plus}</button></span>${value == null ? '' : `<button class="spx" data-spfclr="1" aria-label="Очистить">${spI.x}</button>`}</div></div>
+        <div class="ezbtns">${source && f.id !== 'self' ? `<button class="btn glass ezsq" data-spfdel="1" aria-label="Удалить">${spI.x}</button>` : ''}<button class="btn main" data-spfsave="1"${saving ? ' disabled' : ''}>Сохранить</button></div>`;
+    };
+    const refresh = () => { if (curId() === 'spsetp' && S.spp === 'meas') paint('spsetp'); };
+    const bind = sheet => {
+      $$('[data-spfc]', sheet).forEach(cell => cell.onclick = () => { sel = cell.dataset.spfc.split(':'); sfx('tick'); repaint(); });
+      $$('[data-spfv] button', sheet).forEach(button => button.onclick = () => {
+        const current = f.r[sel[0]][sel[1]];
+        f.r[sel[0]][sel[1]] = Math.max(10, Math.min(26, (current ?? 17) + (current == null ? 0 : Number(button.dataset.d) * .5)));
+        sfx('tick'); repaint();
+      });
+      const clear = $('[data-spfclr]', sheet);
+      if (clear) clear.onclick = () => { delete f.r[sel[0]][sel[1]]; repaint(); };
+      const name = $('#spfName', sheet);
+      if (name) name.oninput = () => { f.name = name.value; };
+      $('[data-spfsave]', sheet).onclick = () => {
+        if (f.id !== 'self' && !f.name.trim()) return toast('Введи имя');
+        const ringSizes = {};
+        for (const [hand] of SPFH) {
+          ringSizes[hand] = {};
+          for (const [finger] of SPFN) ringSizes[hand][finger] = f.r[hand]?.[finger] ?? null;
+        }
+        saving = true; repaint();
+        report(async () => {
+          try {
+            const next = api.core().saveFingerProfile(api.state() || {}, f.id, { ...(f.id === 'self' ? {} : { name: f.name.trim() }), ringSizes }, new Date().toISOString());
+            await patchSettings([{ path: ['fingerProfiles', f.id], value: next.fingerProfiles[f.id] }]);
+            closeSy(); toast('Размеры сохранены'); refresh();
+          } finally { saving = false; if ($('[data-spfsave]')) repaint(); }
+        });
+      };
+      const del = $('[data-spfdel]', sheet);
+      if (del) del.onclick = () => report(async () => {
+        await patchSettings([{ path: ['fingerProfiles', f.id], remove: true }]);
+        closeSy(); toast(`«${f.name}» удалён`); refresh();
+      });
+    };
+    const repaint = () => { const inner = $('#syIn'); const y = inner.scrollTop; inner.innerHTML = body(); bind($('#sySheet')); inner.scrollTop = y; };
+    openSy(body(), bind);
+  }
+  // Подписи значений на точках графика замеров и просмотр пальцем: число и дата точки под пальцем.
+  function chartValues(svg, points, rows, unit) {
+    const host = svg?.parentElement;
+    if (!host || points.length < 2) return;
+    host.querySelector('.spm-values')?.remove();
+    const W = 358, H = Number(svg.getAttribute('viewBox').split(' ')[3]) || 120, pad = 18;
+    const shifted = points.map(value => value - Math.min(...points) + 1), max = Math.max(...shifted);
+    const xy = shifted.map((value, index) => [pad + index * (W - 2 * pad) / (shifted.length - 1), H - 14 - (value / max) * (H - 36)]);
+    const show = new Set(points.length <= 8 ? points.map((_, index) => index)
+      : [0, points.length - 1, points.indexOf(Math.min(...points)), points.indexOf(Math.max(...points))]);
+    const date = row => row?.recordedAt && Number.isFinite(+new Date(row.recordedAt)) ? dateFormat.format(new Date(row.recordedAt)) : '';
+    const layer = document.createElement('div');
+    layer.className = 'spm-values';
+    Object.assign(layer.style, { left: svg.offsetLeft + 'px', top: svg.offsetTop + 'px', width: svg.offsetWidth + 'px', height: svg.offsetHeight + 'px' });
+    layer.innerHTML = xy.map(([x, y], index) => show.has(index)
+      ? `<span style="left:${x / W * 100}%;top:${y / H * 100}%">${spFmt(points[index])}</span>` : '').join('')
+      + '<i class="spm-cursor" hidden></i><b class="spm-tip" hidden></b>';
+    host.append(layer);
+    const cursor = layer.querySelector('.spm-cursor'), tip = layer.querySelector('.spm-tip');
+    const pick = event => {
+      const box = svg.getBoundingClientRect();
+      const x = (event.clientX - box.left) / box.width * W;
+      let best = 0;
+      for (let index = 1; index < xy.length; index++) if (Math.abs(xy[index][0] - x) < Math.abs(xy[best][0] - x)) best = index;
+      const left = xy[best][0] / W * 100;
+      cursor.hidden = tip.hidden = false;
+      cursor.style.left = left + '%';
+      tip.style.left = Math.min(82, Math.max(18, left)) + '%';
+      tip.style.top = xy[best][1] / H * 100 + '%';
+      tip.textContent = `${spFmt(points[best])} ${unit}${date(rows[best]) ? ' · ' + date(rows[best]) : ''}`.trim();
+    };
+    const hide = () => { cursor.hidden = tip.hidden = true; };
+    svg.style.touchAction = 'pan-y';
+    svg.onpointerdown = event => { try { svg.setPointerCapture(event.pointerId); } catch { /* pointer already gone */ } pick(event); };
+    svg.onpointermove = event => { if (event.pointerType === 'mouse' || event.buttons) pick(event); };
+    svg.onpointerup = svg.onpointercancel = svg.onpointerleave = hide;
   }
 
   function measurementRows(state) {
@@ -1269,8 +1408,16 @@ export function connectPrototypeSport() {
         if (!api.core()?.EQUIPMENT.some(item => item.id === server)) disabled(root, `[data-speq="${key}"]`);
       }
     } else if (S.spp === 'prof') {
-      setText(root, '[data-sps="hgt"] b', '—');
-      disabled(root, '[data-sps] button,[data-sseg="spexp"] button,[data-splim]');
+      const birth = state.trainingProfile?.birthDate || '';
+      const ageLabel = root.querySelector('[data-sps="age"]')?.closest('.syrow')?.firstElementChild;
+      if (ageLabel) ageLabel.textContent = 'Дата рождения';
+      root.querySelector('[data-sps="age"]')?.replaceWith(template(`<label class="spval spbirth"><input type="date" data-sport-birth value="${label(birth)}" max="${api.today() || ''}" aria-label="Дата рождения">${SPS.age === '—' ? '' : `<small>${SPS.age} лет</small>`}</label>`).content);
+      const height = measurementRows(state).find(item => /^рост$/i.test(item.field.label))?.rows?.[0];
+      root.querySelector('[data-sps="hgt"]')?.replaceWith(template(`<button type="button" class="spval" data-sport-height>${height ? label(`${height.value} см`) : 'Указать в замерах'}</button>`).content);
+      root.querySelector('[data-sseg="spexp"]')?.closest('.syrow')?.remove();
+      const limits = root.querySelector('[data-splim]')?.closest('.spchips');
+      limits?.previousElementSibling?.matches('.sylab') && limits.previousElementSibling.remove();
+      limits?.remove();
     } else if (S.spp === 'meas') {
       const fields = measurementRows(state);
       const current = fields.find(item => item.field.id === measurementId) || fields[0];
@@ -1278,18 +1425,36 @@ export function connectPrototypeSport() {
       setText(root, '.spmh small', current?.field.label || 'Замеры');
       setText(root, '.spmh b', currentValue ? `${currentValue.value} ${current.field.unit || ''}`.trim() : '—');
       setText(root, '.spmh em', currentValue && Number.isFinite(+new Date(currentValue.recordedAt)) ? dateFormat.format(new Date(currentValue.recordedAt)) : '');
-      remove(root, '.spmd,.spmr,.spnote,.spf,.spfadd');
+      remove(root, '.spmd,.spmr,.spnote,.spf,.spfc,.spfadd');
       root.querySelectorAll('.sylab').forEach((node, index) => { if (index > 0) node.remove(); });
+      const people = fingerPeople(state);
+      root.querySelector('[data-spmnew]')?.insertAdjacentHTML('afterend', `<div class="sylab"><span>Пальцы · размер кольца</span><span>${people.length} ${fnPl(people.length, 'человек', 'человека', 'человек')}</span></div>
+        ${people.map(spFingCard).join('')}<button class="glass spfadd" data-spfnew="1">${spI.plus}Добавить человека</button>`);
       root.querySelector('.sylab span:last-child').textContent = `${fields.length} параметров`;
       root.querySelector('.list').innerHTML = fields.map(({ field, rows }, index) => `<button class="rw spmr${field.id === current?.field.id ? ' on' : ''}" data-sport-measurement="${index}"><span class="ic">${spI.ruler}</span><span><b>${label(field.label)}</b><small>${rows.length ? label(`${rows[0].value} ${field.unit || ''}`.trim()) : '—'}</small></span></button>`).join('');
     } else if (S.spp === 'watch') {
-      setText(root, '.spwt .ezt small', 'Health Connect'); setText(root, '.spwt .ezt b', 'Часы');
-      setText(root, '.spwt .ezt em', 'Открой на устройстве с Health Connect'); disabled(root, 'button');
+      const health = window.SportHealth, status = health?.available ? health.status() : null;
+      const text = { unsupported: 'Health Connect недоступен на этом телефоне', install: 'Нужно обновить Health Connect', permission: 'Нет разрешения на тренировки и пульс',
+        ready: 'Подключено', syncing: 'Читаю тренировки…', error: 'Синхронизация не удалась' }[status?.status] || (status?.enabled ? 'Подключено' : 'Не подключено');
+      const last = status?.lastSuccessAt && Number.isFinite(+new Date(status.lastSuccessAt)) ? new Date(status.lastSuccessAt).toLocaleString('ru', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+      root.replaceChildren(template(`<div class="glass ezhero spwt"><div class="ezh1"><span class="ic">${spI.watch}</span><span class="ezt"><small>Health Connect</small><b>Часы</b><em>${health?.available ? label(text) + (last ? ' · ' + label(last) : '') : 'Часы подключаются в приложении Flow на Android'}</em></span></div></div>
+        <p class="spnote">Mi Band передаёт тренировки и пульс в Mi Fitness, оттуда — в Health Connect. Flow читает их за последние 14 дней и ничего не пишет обратно.</p>
+        ${!health?.available ? '' : status?.enabled
+          ? `<button type="button" class="btn main sygo" data-sport-health="sync">Синхронизировать</button><button type="button" class="btn glass sygo" data-sport-health="settings">Настройки Health Connect</button><button type="button" class="btn glass sygo" data-sport-health="disconnect">Отключить</button>`
+          : `<button type="button" class="btn main sygo" data-sport-health="connect">Подключить Health Connect</button>`}`).content);
     } else if (S.spp === 'sched') {
       const realDays = new Set(api.workouts().map(row => (dayTime(row.date).getUTCDay() + 6) % 7));
       root.querySelectorAll('[data-spdayp]').forEach(button => { button.className = realDays.has(Number(button.dataset.spdayp)) ? 'on' : ''; });
-      remove(root, '.spnote'); setText(root, '[data-sps="time"] b', '—');
-      setText(root, '.spval', 'По программе'); disabled(root, 'button');
+      const days = root.querySelector('.spdays');
+      days?.querySelectorAll('button').forEach(button => { button.tabIndex = -1; button.setAttribute('aria-disabled', 'true'); button.removeAttribute('data-spdayp'); });
+      days?.classList.add('readonly');
+      const count = root.querySelector('.sylab span:last-child');
+      if (count) count.textContent = `${realDays.size} в неделю`;
+      if (days) {
+        while (days.nextElementSibling) days.nextElementSibling.remove();
+        days.insertAdjacentHTML('afterend', `<p class="spnote">Дни задаёт программа. Чтобы перенести тренировку, перетащи её во вкладке «Программа».</p>
+          <button type="button" class="btn glass sygo" data-sport-open-program>${spI.prog}Открыть программу</button>`);
+      }
     }
     return view.innerHTML;
   };
@@ -1362,6 +1527,19 @@ export function connectPrototypeSport() {
         }));
       }
     }
+    $('[data-sport-birth]', el)?.addEventListener('change', event => {
+      const value = event.target.value;
+      if (value) submit('saveFields', { birthDate: value });
+    });
+    $('[data-sport-height]', el)?.addEventListener('click', () => { S.spp = 'meas'; paint('spsetp'); });
+    $('[data-sport-open-program]', el)?.addEventListener('click', () => { SPD.tab = 'prog'; pop(); pop(); });
+    for (const button of $$('[data-sport-health]', el)) button.onclick = () => report(async () => {
+      button.disabled = true;
+      try { await window.SportHealth?.[button.dataset.sportHealth]?.(); }
+      finally { if (curId() === 'spsetp' && S.spp === 'watch') paint('spsetp'); }
+    });
+    for (const card of $$('[data-spfp]', el)) card.onclick = () => fingerSheet(card.dataset.spfp);
+    $('[data-spfnew]', el)?.addEventListener('click', () => fingerSheet(null));
     for (const button of $$('[data-sport-measurement]', el)) button.onclick = () => {
       measurementId = measurementRows(api.state() || {})[Number(button.dataset.sportMeasurement)]?.field.id;
       paint('spsetp');
@@ -1370,7 +1548,12 @@ export function connectPrototypeSport() {
       const data = measurementRows(api.state() || {});
       const series = (data.find(item => item.field.id === measurementId) || data[0])?.rows || [];
       const points = series.slice(0, 12).reverse().map(row => Number(String(row.value).replace(',', '.'))).filter(Number.isFinite);
-      if (points.length > 1) curve($('#spMc', el), points.map(value => value - Math.min(...points) + 1));
+      if (points.length > 1) {
+        curve($('#spMc', el), points.map(value => value - Math.min(...points) + 1));
+        const field = (data.find(item => item.field.id === measurementId) || data[0])?.field;
+        const dated = series.slice(0, 12).reverse().filter(row => Number.isFinite(Number(String(row.value).replace(',', '.'))));
+        chartValues($('#spMc', el), points, dated, label(field?.unit || ''));
+      }
     }
     $('[data-spmnew]', el)?.addEventListener('click', () => {
       const fields = api.core()?.measurementFields(api.state()).filter(field => !field.archived) || [];

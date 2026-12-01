@@ -6,6 +6,7 @@ export function workoutHistoryDate(session, dateKey) {
   const date = time && new Date(time);
   return date && Number.isFinite(+date) ? dateKey(date) : session.workout_date;
 }
+
 function loadRunner() {
   if (runtime) return runtime;
   const css = document.createElement('link');
@@ -96,10 +97,10 @@ export function createGlowSport2({ source, state, today, redraw, presentation = 
         if (set.status === 'confirmed') confirmed.set(set.plan_exercise_id, (confirmed.get(set.plan_exercise_id) || 0) + 1);
       }
       const blocks = row.blocks.filter(block => !['warmup', 'mobility'].includes(block.type));
-      const exercises = (blocks.length ? blocks : row.blocks).flatMap(block => block.exercises).map(item => ({
-        id: item.plan_exercise_id, catalogId: item.exercise_id, name: item.name, sets: item.sets,
+      const exercises = (blocks.length ? blocks : row.blocks).flatMap(block => block.exercises.map(item => ({
+        id: item.plan_exercise_id, catalogId: item.exercise_id, name: item.name, sets: item.sets, blockType: block.type,
         technique: item.technique || '', raw: item, scheme: `${item.sets} × ${item.mode === 'timed' ? item.work_seconds + ' с' : item.reps || item.target || '—'}`,
-      }));
+      })));
       return { key: row.workout_key, date: row.date, programTitle: plan.title, title: row.title, raw: row,
         exercises, counts: exercises.map(item => confirmed.get(item.id) || 0), readOnly: row.date > today(), finished: !!matching,
         // День, когда тренировку на самом деле сделали (досрочно — раньше дня в программе), по часовому поясу и началу дня Спорта.

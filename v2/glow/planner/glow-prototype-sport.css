@@ -303,6 +303,7 @@
 .sport-plan-week-count { color: var(--muted); font-size: 12px; font-weight: 700; }
 .sport-plan-week-rows { border-top: 1px solid color-mix(in srgb, var(--text) 9%, transparent); }
 
+
 [data-sport-calendar-week] {
   touch-action: pan-y pinch-zoom;
   overflow: clip;
@@ -356,6 +357,7 @@
     mask-composite: intersect;
   }
 }
+
 /* 02.12 · Полоска прогресса без прокрутки: вся тренировка видна сразу. Каждое упражнение — отрезок,
    текущее шире и показывает подходы отдельно, остальные — сплошной полоской с заполнением. */
 .prototype-sport-run .sprun .sprtop-sets { overflow: visible; gap: 3px; -webkit-mask-image: none; mask-image: none; }
@@ -375,3 +377,22 @@
   font: inherit; font-weight: 700; text-align: right; -webkit-appearance: none; appearance: none; }
 .spmn .sstep input::placeholder { color: var(--faint); }
 .spmn .sstep small { color: var(--muted); font-weight: 500; }
+
+/* Замеры: подписи на точках графика и просмотр пальцем. */
+.spmh { position: relative; }
+.spm-values { position: absolute; pointer-events: none; }
+.spm-values > span { position: absolute; transform: translate(-50%, calc(-100% - 7px)); font-size: 11px; font-weight: 700;
+  color: var(--text); text-shadow: 0 1px 4px rgba(0,0,0,.7); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.spm-cursor { position: absolute; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--text) 45%, transparent); }
+.spm-tip { position: absolute; transform: translate(-50%, calc(-100% - 12px)); padding: 5px 9px; border-radius: 10px; font-size: 12px;
+  font-weight: 700; white-space: nowrap; color: var(--text); background: color-mix(in srgb, var(--ink) 88%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent); }
+.spcurve { cursor: crosshair; }
+/* Профиль: дата рождения в строке настроек. */
+.spbirth { display: inline-flex; align-items: center; gap: 8px; }
+.spbirth input { padding: 6px 8px; border: 0; border-radius: 10px; color: var(--text); font: inherit; font-size: 14px;
+  background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); color-scheme: dark; }
+.spbirth small { color: var(--muted); }
+button.spval { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; }
+/* Расписание: дни только показываются. */
+.spdays.readonly button { pointer-events: none; }

@@ -56,6 +56,7 @@ var SportCore = (() => {
     PREP_SECONDS: () => PREP_SECONDS,
     PROFILE_FIELDS: () => PROFILE_FIELDS,
     REQUIRED_LABELS: () => REQUIRED_LABELS,
+    SIDE_REST_SECONDS: () => SIDE_REST_SECONDS,
     SIZE_SOURCES: () => SIZE_SOURCES,
     SIZING_MEASURES: () => SIZING_MEASURES,
     SKIP_TOAST_MS: () => SKIP_TOAST_MS,
@@ -234,11 +235,13 @@ var SportCore = (() => {
     sportLoadoutTransition: () => transition,
     sportPlanCost: () => planCost,
     sportPlanOrder: () => planOrder,
+    sportRestAfter: () => restAfter,
     sportRunDraftResult: () => sportRunDraftResult,
     sportRunEvents: () => sportRunEvents,
     sportRunInterruption: () => sportRunInterruption,
     sportRunOutbox: () => sportRunOutbox,
     sportRunSuggestions: () => sportRunSuggestions,
+    sportSetSide: () => setSide,
     stampSportRunEvents: () => stampSportRunEvents,
     startOfWeekKey: () => startOfWeekKey,
     startOption: () => startOption,
@@ -2887,6 +2890,14 @@ ${JSON.stringify(context, null, 2)}
           if (!integer2(exercise2[field], 0, 86400)) return fail2(field);
           clean[field] = exercise2[field];
         }
+        if (exercise2.sides != null) {
+          if (exercise2.sides !== 2 || exercise2.sets % 2 !== 0) return fail2("sides");
+          clean.sides = 2;
+          if (exercise2.side_rest_seconds != null) {
+            if (!integer2(exercise2.side_rest_seconds, 0, 600)) return fail2("side_rest_seconds");
+            clean.side_rest_seconds = exercise2.side_rest_seconds;
+          }
+        }
         if (exercise2.bodyweight != null) {
           if (typeof exercise2.bodyweight !== "boolean") return fail2("bodyweight");
           clean.bodyweight = exercise2.bodyweight;
@@ -2915,6 +2926,15 @@ ${JSON.stringify(context, null, 2)}
       focus: input.focus,
       blocks
     } };
+  }
+  var SIDE_REST_SECONDS = 15;
+  function setSide(exercise2, setIndex) {
+    if (exercise2.sides !== 2) return { number: setIndex, total: exercise2.sets, side: null };
+    return { number: Math.ceil(setIndex / 2), total: Math.ceil(exercise2.sets / 2), side: setIndex % 2 === 1 ? "left" : "right" };
+  }
+  function restAfter(exercise2, setIndex) {
+    if (exercise2.sides === 2 && setIndex % 2 === 1) return exercise2.side_rest_seconds ?? SIDE_REST_SECONDS;
+    return exercise2.rest_seconds ?? 90;
   }
   function exerciseIndex(snapshot) {
     return new Map(snapshot.workout.blocks.flatMap((block) => block.exercises.map((exercise2) => [exercise2.plan_exercise_id, { exercise: exercise2, isWarmup: block.type === "warmup" }])));
@@ -3258,7 +3278,7 @@ ${JSON.stringify(context, null, 2)}
     const prior = rest ? rows.get(rest.id) ?? null : null;
     const clockInterval = phase === "work" ? open : phase === "rest" ? rest : phase === "preparing" ? preparing : null;
     const elapsedMs = clockInterval ? Math.max(0, (pause ? Date.parse(pause.at) : now) - Date.parse(clockInterval.started) - clockInterval.paused) : 0;
-    const limit = phase === "preparing" ? PREPARATION_MS : phase === "work" && current ? workLimit(current.exercise) * 1e3 : phase === "rest" && current ? Math.max(0, (current.exercise.rest_seconds ?? 90) * 1e3 + projection.rest_adjustment_seconds * 1e3) : 0;
+    const limit = phase === "preparing" ? PREPARATION_MS : phase === "work" && current ? workLimit(current.exercise) * 1e3 : phase === "rest" && current ? Math.max(0, restAfter(current.exercise, rest?.key.set_index ?? current.set_index) * 1e3 + projection.rest_adjustment_seconds * 1e3) : 0;
     const remainingMs = limit - elapsedMs;
     const timedWork = phase === "work" && !!open && current?.exercise.mode === "timed" && limit > 0;
     const deadline = clockInterval && (phase === "preparing" || phase === "rest" || timedWork) ? Math.max(
