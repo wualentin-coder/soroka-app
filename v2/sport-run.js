@@ -3,6 +3,16 @@
   "use strict";
 
   const C = () => window.SportCore;
+  // One-sided exercises (sides: 2): "Подход 2 / 3 · правая" instead of "Подход 4 / 6".
+  const SIDE = { left: "левая", right: "правая" };
+  function setText(exercise, index, sep = " / ") {
+    const info = C()?.sportSetSide?.(exercise, index) ?? { number: index, total: exercise.sets, side: null };
+    return `${info.number}${sep}${info.total}${info.side ? " · " + SIDE[info.side] : ""}`;
+  }
+  function setOnly(exercise, index) {
+    const info = C()?.sportSetSide?.(exercise, index) ?? { number: index, side: null };
+    return `${info.number}${info.side ? " · " + SIDE[info.side] : ""}`;
+  }
   const H = () => window.SportHistory;
   const id = () => crypto.randomUUID();
   const esc = value => String(value ?? "").replace(/[&<>"']/g, char =>
@@ -272,7 +282,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
       <span id="sr-rir-label">Запас</span><div class="sr-rir" role="group" aria-labelledby="sr-rir-label">
       ${[0, 1, 2, 3].map(value => control("rir", value === 3 ? "3+" : value, "", `data-value="${value}" aria-pressed="${draft.rir === value}"`)).join("")}</div></div>`;
     return `<section class="sr-card sr-input" aria-label="Результат подхода ${prior.set_index}">
-      <div class="sr-input-head"><strong>Подход ${prior.set_index}</strong><div class="sr-result-state">
+      <div class="sr-input-head"><strong>Подход ${setOnly(current.exercise, prior.set_index)}</strong><div class="sr-result-state">
         <span class="sr-status" data-confirmed="false"><i></i><span class="sr-vh">не подтверждён</span></span>
         ${control("draft-reset", "↺", "sr-reset", 'aria-label="Вернуть как в плане" hidden')}</div></div>
       ${current.exercise.bodyweight !== true && current.exercise.mode !== "timed"
@@ -650,7 +660,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
         this.append(record, steps, model.deadline);
         if (key) {
           delete record.drafts[key];
-          if (!result && model.prior.status !== "confirmed") notice = `Подход ${model.prior.set_index} не подтверждён · Дополнить`;
+          if (!result && model.prior.status !== "confirmed") notice = `Подход ${setOnly(model.current.exercise, model.prior.set_index)} не подтверждён · Дополнить`;
         }
         changed = true;
       }
@@ -730,7 +740,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
             skipKey: command.type === "skip-set" ? keyOf(model.current)
               : command.type === "skip" && model.phase === "work" ? keyOf(model.current) : null,
             label: model.phase === "rest"
-              ? `Отдых пропущен · подход ${model.prior.set_index} ${command.result || model.prior.status === "confirmed" ? "записан" : "не подтверждён"}`
+              ? `Отдых пропущен · подход ${setOnly(model.current.exercise, model.prior.set_index)} ${command.result || model.prior.status === "confirmed" ? "записан" : "не подтверждён"}`
               : command.type === "skip-set" ? "Подход пропущен" : "Упражнение пропущено" };
         } else {
           this.append(record, steps, now);
@@ -1362,7 +1372,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
           ${control("tech", "", "sr-media-tap", 'aria-label="Техника и мышцы"')}
           <span class="sr-flash" aria-hidden="true"><i>${glyph("check")}</i></span>${this.swipeHint("Пропустить упражнение")}</div>`;
       return `${this.head(model)}<div class="sr-body">${media}
-        <div class="sr-target" data-sr-swipe><div><span aria-label="Подход ${current.set_index} из ${e.sets}">Подход ${current.set_index} / ${e.sets}</span><strong>${primary}</strong></div>
+        <div class="sr-target" data-sr-swipe><div><span aria-label="Подход ${setText(e, current.set_index, " из ")}">Подход ${setText(e, current.set_index)}</span><strong>${primary}</strong></div>
           <div class="sr-goal">${goal}</div></div>${this.timer(model)}</div>
         <footer class="sr-foot">${this.pauseButton(model)}${control("done", e.mode === "timed" ? "Закончить раньше" : "Подход выполнен", e.mode === "timed" ? "ghost-button" : "primary-button")}</footer>`;
     }
@@ -1373,7 +1383,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
         ${resultCard(model, record.drafts[keyOf(prior)] ?? {})}
         <section class="sr-card sr-next" data-sr-swipe>
         <div class="sr-thumb">${next ? '<div data-sr-figure="next"></div>' : glyph("check")}</div>
-        <div><small>${next ? `Далее · подход ${next.set_index} / ${next.exercise.sets}` : "Последний подход"}</small>
+        <div><small>${next ? `Далее · подход ${setText(next.exercise, next.set_index)}` : "Последний подход"}</small>
         ${next ? `<strong>${esc([next.exercise.name !== model.current.exercise.name ? next.exercise.name : "", target(next.exercise)].filter(Boolean).join(" · "))}</strong>` : ""}
         ${next ? `<small class="sr-loadout" data-sr-loadout hidden style="display:none"></small>` : ""}</div></section></div>
         <footer class="sr-foot">${this.pauseButton(model)}${control("advance", next ? "Записать и начать подход" : "Записать и завершить", "primary-button")}</footer>`;
@@ -1384,7 +1394,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
         '<p role="status">Отмена будет отправлена после синхронизации.</p>',
         control("dismiss", "Закрыть", "primary-button"));
       if (this.interruption) return this.simple("Тренировка прервалась",
-        `<p>${esc(model.current.exercise.name)} · подход ${model.current.set_index} / ${model.current.exercise.sets}</p>` +
+        `<p>${esc(model.current.exercise.name)} · подход ${setText(model.current.exercise, model.current.set_index)}</p>` +
           (this.interruption.approximate ? "<p>Точное время этого подхода недоступно. Как его записать?</p>"
             : `<p>Подход шёл ${format(Math.floor(this.interruption.elapsed / 1000))}. Как его записать?</p>`),
         control("recover-record", this.interruption.approximate ? "Ввести результат" : "Записать как выполненный", "primary-button") +
