@@ -12,7 +12,7 @@ const dateFormat = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'short
 const dayFormat = new Intl.DateTimeFormat('ru', { weekday: 'short', timeZone: 'UTC' });
 const clockFormat = new Intl.DateTimeFormat('ru', { hour: '2-digit', minute: '2-digit' });
 const dayTime = date => new Date(`${date}T12:00:00Z`);
-const equipmentKeys = { db: 'dumbbells', kb: 'kettlebell', bar: 'barbell', pull: 'pullup', dip: 'parallel_bars', bench: 'bench', mat: 'mat' };
+const equipmentKeys = { db: 'dumbbells', kb: 'kettlebell', bar: 'barbell', pull: 'pullup_bar', dip: 'parallel_bars', bench: 'bench', mat: 'mat' };
 const muscleKeys = { Грудь: ['chest'], Спина: ['lats', 'mid_back', 'lower_back'], Плечи: ['delts_front', 'delts_side', 'delts_rear'],
   Руки: ['biceps', 'triceps', 'forearms'], Пресс: ['abs'], Ягодицы: ['glutes'], Ноги: ['quads', 'hamstrings', 'calves'] };
 const targetUnits = { kg: 'кг', reps: 'повт.', seconds: 'с' };
@@ -1140,8 +1140,7 @@ export function connectPrototypeSport() {
     setText(root, '[data-spsetp="meas"] small', 'История измерений');
     setText(root, '[data-spsetp="watch"] small', 'Health Connect');
     const watch = window.SorokaAndroid?.sportWatch;
-    if (watch?.("available")) root.querySelector('[data-spsetp="watch"]')?.insertAdjacentHTML('afterend',
-      `<div class="syrow in"><span><b>Управление с браслета</b><br><small>⏭ отмечает упражнение или пропускает отдых</small></span>${sw(watch("enabled"), 'data-sport-watch aria-label="Управление с браслета"')}</div>`);
+    void watch;
     setText(root, '[data-spgolib] small', libraryCount() || 'Техника упражнений');
     setText(root, '[data-spgoprog] small', api.modern.activePlan()?.title || 'Программы');
     // Голос тренера отложен, отдых задаёт программа — этих строк нет, чтобы не было кнопок, которые ничего не делают.
@@ -1273,22 +1272,27 @@ export function connectPrototypeSport() {
   }
   // Подписи значений на точках графика замеров и просмотр пальцем: число и дата точки под пальцем.
   function chartValues(svg, points, rows, unit) {
-    const host = svg?.parentElement;
-    if (!host || points.length < 2) return;
-    host.querySelector('.spm-values')?.remove();
+    if (!svg?.parentElement || points.length < 2) return;
     const W = 358, H = Number(svg.getAttribute('viewBox').split(' ')[3]) || 120, pad = 18;
     const shifted = points.map(value => value - Math.min(...points) + 1), max = Math.max(...shifted);
     const xy = shifted.map((value, index) => [pad + index * (W - 2 * pad) / (shifted.length - 1), H - 14 - (value / max) * (H - 36)]);
     const show = new Set(points.length <= 8 ? points.map((_, index) => index)
       : [0, points.length - 1, points.indexOf(Math.min(...points)), points.indexOf(Math.max(...points))]);
     const date = row => row?.recordedAt && Number.isFinite(+new Date(row.recordedAt)) ? dateFormat.format(new Date(row.recordedAt)) : '';
+    let plot = svg.parentElement;
+    if (!plot.classList.contains('spm-plot')) {
+      plot = document.createElement('div');
+      plot.className = 'spm-plot';
+      svg.before(plot);
+      plot.append(svg);
+    }
+    plot.querySelector('.spm-values')?.remove();
     const layer = document.createElement('div');
     layer.className = 'spm-values';
-    Object.assign(layer.style, { left: svg.offsetLeft + 'px', top: svg.offsetTop + 'px', width: svg.offsetWidth + 'px', height: svg.offsetHeight + 'px' });
     layer.innerHTML = xy.map(([x, y], index) => show.has(index)
       ? `<span style="left:${x / W * 100}%;top:${y / H * 100}%">${spFmt(points[index])}</span>` : '').join('')
       + '<i class="spm-cursor" hidden></i><b class="spm-tip" hidden></b>';
-    host.append(layer);
+    plot.append(layer);
     const cursor = layer.querySelector('.spm-cursor'), tip = layer.querySelector('.spm-tip');
     const pick = event => {
       const box = svg.getBoundingClientRect();
@@ -1297,12 +1301,13 @@ export function connectPrototypeSport() {
       for (let index = 1; index < xy.length; index++) if (Math.abs(xy[index][0] - x) < Math.abs(xy[best][0] - x)) best = index;
       const left = xy[best][0] / W * 100;
       cursor.hidden = tip.hidden = false;
+      layer.classList.add('scrubbing');
       cursor.style.left = left + '%';
       tip.style.left = Math.min(82, Math.max(18, left)) + '%';
       tip.style.top = xy[best][1] / H * 100 + '%';
       tip.textContent = `${spFmt(points[best])} ${unit}${date(rows[best]) ? ' · ' + date(rows[best]) : ''}`.trim();
     };
-    const hide = () => { cursor.hidden = tip.hidden = true; };
+    const hide = () => { cursor.hidden = tip.hidden = true; layer.classList.remove('scrubbing'); };
     svg.style.touchAction = 'pan-y';
     svg.onpointerdown = event => { try { svg.setPointerCapture(event.pointerId); } catch { /* pointer already gone */ } pick(event); };
     svg.onpointermove = event => { if (event.pointerType === 'mouse' || event.buttons) pick(event); };
@@ -1403,9 +1408,12 @@ export function connectPrototypeSport() {
         }
         if (!inventorySettings || inventorySaving || inventoryLoading || inventoryError) disabled(db, 'button');
       }
-      disabled(root, '[data-v="out"],[data-sps="eq-kb"] button,[data-sps="eq-bar"] button');
+      // «Улица» в приложении — «По-разному» (часть дней в зале, часть дома): так место хранится в анкете.
+      const out = root.querySelector('[data-sseg="spplace"] [data-v="out"]');
+      if (out) { out.dataset.v = 'mixed'; out.textContent = 'По-разному'; out.classList.toggle('on', SPS.place === 'mixed'); }
       for (const [key, server] of Object.entries(equipmentKeys)) {
-        if (!api.core()?.EQUIPMENT.some(item => item.id === server)) disabled(root, `[data-speq="${key}"]`);
+        // Чего нет в справочнике инвентаря, того нет и в списке — не показываем выключенный переключатель.
+        if (!api.core()?.EQUIPMENT.some(item => item.id === server)) root.querySelector(`[data-speq="${key}"]`)?.closest('.syrow')?.remove();
       }
     } else if (S.spp === 'prof') {
       const birth = state.trainingProfile?.birthDate || '';
@@ -1438,6 +1446,9 @@ export function connectPrototypeSport() {
         ready: 'Подключено', syncing: 'Читаю тренировки…', error: 'Синхронизация не удалась' }[status?.status] || (status?.enabled ? 'Подключено' : 'Не подключено');
       const last = status?.lastSuccessAt && Number.isFinite(+new Date(status.lastSuccessAt)) ? new Date(status.lastSuccessAt).toLocaleString('ru', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
       root.replaceChildren(template(`<div class="glass ezhero spwt"><div class="ezh1"><span class="ic">${spI.watch}</span><span class="ezt"><small>Health Connect</small><b>Часы</b><em>${health?.available ? label(text) + (last ? ' · ' + label(last) : '') : 'Часы подключаются в приложении Flow на Android'}</em></span></div></div>
+        ${window.SorokaAndroid?.sportWatch?.('available') ? `<div class="sylab"><span>Управление с браслета</span></div>
+        <div class="glass list stv spst"><div class="syrow in"><span><b>Кнопки браслета</b><small>⏭ — подход выполнен или пропустить отдых, ⏸ — пауза отдыха</small></span>${sw(window.SorokaAndroid.sportWatch('enabled') === true, 'data-sport-watch aria-label="Управление с браслета"')}</div></div>` : ''}
+        <div class="sylab"><span>Пульс и тренировки</span></div>
         <p class="spnote">Mi Band передаёт тренировки и пульс в Mi Fitness, оттуда — в Health Connect. Flow читает их за последние 14 дней и ничего не пишет обратно.</p>
         ${!health?.available ? '' : status?.enabled
           ? `<button type="button" class="btn main sygo" data-sport-health="sync">Синхронизировать</button><button type="button" class="btn glass sygo" data-sport-health="settings">Настройки Health Connect</button><button type="button" class="btn glass sygo" data-sport-health="disconnect">Отключить</button>`
@@ -1527,6 +1538,14 @@ export function connectPrototypeSport() {
         }));
       }
     }
+    for (const step of $$('[data-sps="eq-kb"],[data-sps="eq-bar"]', el)) {
+      for (const button of $$('button', step)) button.onclick = () => {
+        const key = step.dataset.sps === 'eq-kb' ? 'kettlebell' : 'barbell', size = key === 'kettlebell' ? 4 : 5;
+        const current = Number(String(api.state()?.equipment?.[key]?.kg ?? '').replace(',', '.')) || 0;
+        const kg = current ? Math.max(size, Math.min(200, current + Number(button.dataset.d) * size)) : (key === 'kettlebell' ? 16 : 20);
+        submit('saveEquipment', { equipment: { [key]: { has: true, kg: String(kg) } } });
+      };
+    }
     $('[data-sport-birth]', el)?.addEventListener('change', event => {
       const value = event.target.value;
       if (value) submit('saveFields', { birthDate: value });
@@ -1539,6 +1558,12 @@ export function connectPrototypeSport() {
       finally { if (curId() === 'spsetp' && S.spp === 'watch') paint('spsetp'); }
     });
     for (const card of $$('[data-spfp]', el)) card.onclick = () => fingerSheet(card.dataset.spfp);
+    $('[data-sport-watch]', el)?.addEventListener('click', event => {
+      const button = event.currentTarget, on = !button.classList.contains('on');
+      window.SorokaAndroid?.sportWatch?.(on ? 'enable' : 'disable');
+      button.classList.toggle('on', on); button.setAttribute('aria-checked', String(on));
+      setTimeout(() => { if (curId() === 'spsetp' && S.spp === 'watch') paint('spsetp'); }, 600);
+    });
     $('[data-spfnew]', el)?.addEventListener('click', () => fingerSheet(null));
     for (const button of $$('[data-sport-measurement]', el)) button.onclick = () => {
       measurementId = measurementRows(api.state() || {})[Number(button.dataset.sportMeasurement)]?.field.id;
