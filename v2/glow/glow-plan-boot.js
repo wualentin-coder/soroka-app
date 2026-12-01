@@ -22,40 +22,62 @@
       html[data-glow-release]:not([data-glow-plan="ready"]) #phone { visibility: hidden; }
       .glow-release-status { position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(320px, 90vw); text-align: center; }
       .glow-release-status a { color: inherit; }
-      /* Запуск. Тихий экран: тёмный фон, одно мягкое свечение и звезда Flow. Первый кадр совпадает с системной
-         заставкой Android (та же звезда и фиолетовый круг — круг сразу растворяется). Пока идёт загрузка,
-         звезда спокойно дышит и по ней раз в 2,4 с проходит блик. Без зерна, смешивания и полноэкранных анимаций. */
+      /* Запуск. Первый кадр повторяет системную заставку Android (звезда на тёмном и фиолетовый круг),
+         дальше круг растворяется в фоне Glow, звезда дышит, а по готовности улетает на своё место в нижней панели. */
       .glow-release-status:has(.glow-boot-mark) {
         inset: 0; transform: none; width: auto; display: grid; place-items: center;
-        overflow: hidden; z-index: 100; background: var(--ink);
+        overflow: hidden; isolation: isolate; z-index: 100; background: var(--ink);
       }
-      .glow-boot-glow, .glow-boot-disk { position: absolute; pointer-events: none; border-radius: 50%; }
-      .glow-boot-glow {
-        width: min(92vw, 440px); aspect-ratio: 1; opacity: 0;
-        background: radial-gradient(closest-side, color-mix(in srgb, var(--a3) 16%, transparent), color-mix(in srgb, var(--a1) 7%, transparent) 55%, transparent);
-        animation: glow-boot-in 900ms 80ms var(--ease) forwards;
+      .glow-boot-bg, .glow-boot-disk, .glow-boot-aura, .glow-boot-halo { position: absolute; pointer-events: none; }
+      .glow-boot-bg {
+        inset: 0; opacity: 0; animation: glow-boot-fade 900ms 60ms var(--ease) forwards;
+        background:
+          radial-gradient(ellipse 65% 35% at 26% 37%, color-mix(in srgb, var(--a1) 26%, transparent), transparent 100%),
+          radial-gradient(ellipse 55% 35% at 68% 65%, color-mix(in srgb, var(--a2) 13%, transparent), transparent 100%);
+      }
+      .glow-boot-bg::before {
+        content: ''; position: absolute; inset: 0;
+        opacity: var(--grain); mix-blend-mode: soft-light;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
       }
       .glow-boot-disk {
-        width: 43vw; aspect-ratio: 1;
-        background: radial-gradient(closest-side, rgb(40 22 74 / .9), rgb(30 16 56 / .6) 62%, transparent);
-        animation: glow-boot-out 620ms 60ms var(--ein) forwards;
+        width: 43vw; aspect-ratio: 1; border-radius: 50%;
+        background: radial-gradient(closest-side, rgb(40 22 74 / .92), rgb(30 16 56 / .7) 62%, transparent);
+        animation: glow-boot-out 760ms 80ms var(--ein) forwards;
+      }
+      .glow-boot-aura {
+        width: min(74vw, 360px); aspect-ratio: 1; border-radius: 50%; opacity: 0;
+        background: radial-gradient(closest-side, color-mix(in srgb, var(--a3) 27%, transparent), transparent);
+        animation: glow-boot-fade 900ms 120ms var(--ease) forwards;
+      }
+      .glow-boot-halo {
+        width: min(30vw, 140px); aspect-ratio: 1; border-radius: 50%; opacity: 0;
+        background: radial-gradient(closest-side, color-mix(in srgb, var(--a4) 55%, transparent), color-mix(in srgb, var(--a3) 22%, transparent) 55%, transparent);
+        animation: glow-boot-fade 700ms 200ms var(--ease) forwards, glow-boot-pulse 2.6s 900ms ease-in-out infinite alternate;
       }
       .glow-boot-mark { position: relative; width: min(176px, 52vw); aspect-ratio: 1; overflow: visible; }
-      .glow-boot-star { transform-origin: 80px 80px; animation: glow-boot-breathe 2.4s 700ms ease-in-out infinite alternate; }
-      .glow-boot-satellites { fill: var(--a4); opacity: .45; }
-      .glow-boot-glint { transform: translateX(-70px); animation: glow-boot-glint 2.4s 900ms cubic-bezier(.45,0,.25,1) infinite; }
-      @keyframes glow-boot-in { to { opacity: 1; } }
-      @keyframes glow-boot-out { to { opacity: 0; transform: scale(1.2); } }
-      @keyframes glow-boot-breathe { to { transform: scale(1.035); } }
-      @keyframes glow-boot-glint { 0% { transform: translateX(-70px); } 55%, 100% { transform: translateX(110px); } }
-      .glow-release-status.leaving :is(.glow-boot-star, .glow-boot-glint) { animation: none; }
-      .glow-release-status.leaving .glow-boot-satellites { opacity: 0; transition: opacity .2s; }
-      .glow-release-status[data-motion="calm"] :is(.glow-boot-glow, .glow-boot-disk, .glow-boot-star, .glow-boot-glint) { animation: none; }
-      .glow-release-status[data-motion="calm"] .glow-boot-glow { opacity: 1; }
+      .glow-boot-star { transform-origin: 80px 80px; animation: glow-boot-breathe 2.6s 900ms ease-in-out infinite alternate; }
+      .glow-boot-satellites { transform-origin: 80px 80px; fill: var(--a4); opacity: .58; animation: glow-boot-twinkle 3.2s 600ms ease-in-out infinite alternate; }
+      .glow-boot-orbit {
+        transform-origin: 80px 80px; opacity: 0; fill: none; stroke: var(--a4); stroke-width: 1.3; stroke-linecap: round;
+        stroke-dasharray: 34 210; animation: glow-boot-fade 600ms 1300ms ease forwards, glow-boot-spin 1.5s 1300ms linear infinite;
+      }
+      @keyframes glow-boot-fade { to { opacity: 1; } }
+      @keyframes glow-boot-out { to { opacity: 0; transform: scale(1.35); } }
+      @keyframes glow-boot-pulse { from { transform: scale(.94); } to { transform: scale(1.08); } }
+      @keyframes glow-boot-breathe { to { transform: scale(1.045); } }
+      @keyframes glow-boot-twinkle { to { opacity: .9; transform: scale(1.05); } }
+      @keyframes glow-boot-spin { to { transform: rotate(360deg); } }
+      .glow-release-status.leaving :is(.glow-boot-orbit, .glow-boot-satellites) { animation: none; opacity: 0; transition: opacity .2s; }
+      .glow-release-status.leaving .glow-boot-star { animation: none; }
+      .glow-release-status[data-motion="calm"] :is(.glow-boot-bg, .glow-boot-disk, .glow-boot-aura, .glow-boot-halo, .glow-boot-star, .glow-boot-satellites, .glow-boot-orbit) {
+        animation: none;
+      }
+      .glow-release-status[data-motion="calm"] :is(.glow-boot-bg, .glow-boot-aura, .glow-boot-halo) { opacity: 1; }
       .glow-release-status[data-motion="calm"] .glow-boot-disk { opacity: 0; }
       @media (prefers-reduced-motion: reduce) {
-        .glow-release-status :is(.glow-boot-glow, .glow-boot-disk, .glow-boot-star, .glow-boot-glint) { animation: none; }
-        .glow-release-status .glow-boot-glow { opacity: 1; }
+        .glow-release-status :is(.glow-boot-bg, .glow-boot-disk, .glow-boot-aura, .glow-boot-halo, .glow-boot-star, .glow-boot-satellites, .glow-boot-orbit) { animation: none; }
+        .glow-release-status :is(.glow-boot-bg, .glow-boot-aura, .glow-boot-halo) { opacity: 1; }
         .glow-release-status .glow-boot-disk { opacity: 0; }
       }
     `;
@@ -68,24 +90,21 @@
       status.dataset.pal = localStorage.getItem('flow-glow-palette-v1') || 'ember';
       if (localStorage.getItem('flow-glow-motion-v1') === 'calm') status.dataset.motion = 'calm';
     } catch {}
-    status.innerHTML = `<i class="glow-boot-glow" aria-hidden="true"></i><i class="glow-boot-disk" aria-hidden="true"></i>
+    status.innerHTML = `<i class="glow-boot-bg" aria-hidden="true"></i><i class="glow-boot-disk" aria-hidden="true"></i>
+      <i class="glow-boot-aura" aria-hidden="true"></i><i class="glow-boot-halo" aria-hidden="true"></i>
       <svg class="glow-boot-mark" viewBox="0 0 160 160" aria-hidden="true">
       <defs>
         <path id="glow-boot-shape" d="M50 2C53 36 64 47 98 50C64 53 53 64 50 98C47 64 36 53 2 50C36 47 47 36 50 2Z"/>
         <linearGradient id="glow-boot-light" x1="14%" y1="1%" x2="76%" y2="100%">
           <stop offset="29%" stop-color="var(--text)"/><stop offset="76%" stop-color="var(--a4)"/><stop offset="100%" stop-color="var(--a3)"/>
         </linearGradient>
-        <linearGradient id="glow-boot-sheen" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
-        </linearGradient>
-        <clipPath id="glow-boot-clip"><use href="#glow-boot-shape" transform="translate(45 45) scale(.70)"/></clipPath>
       </defs>
+      <circle class="glow-boot-orbit" cx="80" cy="80" r="39"/>
       <g class="glow-boot-satellites">
         <use href="#glow-boot-shape" transform="translate(113 38) scale(.16)"/>
         <use href="#glow-boot-shape" transform="translate(36 108) scale(.092)"/>
       </g>
-      <g class="glow-boot-star"><use href="#glow-boot-shape" transform="translate(45 45) scale(.70)" fill="url(#glow-boot-light)"/>
-        <g clip-path="url(#glow-boot-clip)"><g class="glow-boot-glint"><rect x="30" y="30" width="34" height="100" fill="url(#glow-boot-sheen)" transform="skewX(-18)"/></g></g></g>
+      <g class="glow-boot-star"><use href="#glow-boot-shape" transform="translate(45 45) scale(.70)" fill="url(#glow-boot-light)"/></g>
     </svg>`;
     if (document.body) document.body.append(status);
     else document.addEventListener('DOMContentLoaded', () => document.body.append(status), { once: true });
@@ -116,7 +135,7 @@
       parts.push(mark.animate([{ opacity: 1 }, { opacity: 1, offset: .86 }, { opacity: 0 }], { duration: flight, fill: 'forwards' }));
       target.animate([{ opacity: 0 }, { opacity: 0, offset: .8 }, { opacity: 1 }], { duration: flight });
     } else if (mark) parts.push(mark.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }));
-    for (const layer of status.querySelectorAll('.glow-boot-glow, .glow-boot-disk')) {
+    for (const layer of status.querySelectorAll('.glow-boot-bg, .glow-boot-disk, .glow-boot-aura, .glow-boot-halo')) {
       const opacity = getComputedStyle(layer).opacity;
       layer.getAnimations().forEach(animation => animation.cancel());
       // Фон гаснет с небольшой задержкой: первый кадр приложения успевает отрисоваться, тёмного провала нет.

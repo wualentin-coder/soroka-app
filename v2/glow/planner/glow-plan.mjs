@@ -38,7 +38,6 @@ let agendaTimer = 0;
 let pendingWriteKey = null;
 let booting = root.dataset.glowRelease === 'true';
 let showingCachedPlan = false;
-let firstLoad = Promise.resolve();
 const practiceRoutes = new Set(['practice', 'sport', 'english', 'piano']);
 
 const demoBindBody = bindBody;
@@ -738,11 +737,6 @@ try {
   let navigationSequence = 0;
   go = id => {
     const request = ++navigationSequence;
-    // Пока после быстрого запуска догружаются свежие данные, разделы кроме Плана открываются по их приходу:
-    // в кэше телефона только дела, события, проекты и билеты.
-    if (runtime.refreshing && id !== 'plan' && id !== 'tasks') {
-      return firstLoad.then(() => { if (request === navigationSequence) go(id); }, () => {});
-    }
     if (showingCachedPlan && id !== 'plan' && id !== 'tasks') { toast('Раздел доступен при подключении'); return; }
     if (booting === false && root.dataset.glowRelease === 'true' && practiceRoutes.has(id) && !practiceReady) {
       return loadOnlineModules().then(() => {
@@ -823,13 +817,7 @@ try {
     practiceReady = true;
   }
   const loadOnlineModules = () => modules ??= connectOnlineModules().catch(() => { modules = null; });
-  // Быстрый запуск: последний серверный План этого аккаунта из кэша телефона показывается сразу,
-  // свежий снимок приходит следом и заменяет его (обычное обновление данных).
-  let showEarly;
-  const early = new Promise(resolve => { showEarly = resolve; });
-  firstLoad = runtime.load({ early: () => showEarly() });
-  firstLoad.catch(() => { if (!runtime.getState()) toast('Не удалось загрузить План'); });
-  await Promise.race([firstLoad, early]);
+  await runtime.load();
   document.addEventListener('visibilitychange', tickPlanClock);
   window.addEventListener('flow:resume', tickPlanClock);
   const params = new URLSearchParams(location.search);
@@ -858,9 +846,6 @@ try {
     void openAndroidShare();
   }
   if (params.get('assistant') === '1') await assistantReady;
-  // Ссылка на запись или раздел (виджет, уведомление, бот) открывается по свежим данным, а не по кэшу Плана.
-  if (runtime.refreshing && (params.get('page') || params.get('rid') || params.get('tgWebAppStartParam')
-    || window.Telegram?.WebApp?.initDataUnsafe?.start_param)) await firstLoad.catch(() => {});
   openInitialRoute();
   booting = false;
   root.dataset.glowPlan = 'ready';
