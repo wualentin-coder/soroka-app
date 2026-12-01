@@ -194,7 +194,6 @@ export function connectPrototypeSport() {
       secondsPerSet: exercise.raw?.execution_seconds, rest: exercise.raw?.rest_seconds,
     }));
     const posture = exerciseList.filter(exercise => exercise.posture);
-    if (first && !window.__sportDbg) { window.__sportDbg = 1; console.error('[sd] post=' + posture.length + ' n=' + exerciseList.length + ' pid=' + postureIds.size + ' bt=' + (first.exercises || []).map(e => (e.blockType || '-')[0]).join('') + ' ids=' + (first.exercises || []).map(e => e.id).slice(-3).join(',') + ' bl=' + (first.raw?.blocks || []).map(b => b.type + ':' + (b.exercises?.[0]?.plan_exercise_id || '?')).join(',')); }
     const previousDay = spDay;
     const oldOn = SPR.on, previousPhase = SPR.phase;
     const current = activeKey();

@@ -2735,6 +2735,7 @@ input[type=range]{width:100%;accent-color:var(--a3)}
 .spwarm svg{width:13px;height:13px}.spwarm.on{color:var(--a4)}.spwarm.on svg{filter:drop-shadow(0 0 5px var(--a3))}
 .spwarmr{display:flex;flex-wrap:wrap;gap:6px}.spwarmr .chip{height:30px;padding:0 11px;font-size:12px;display:inline-flex;align-items:center}
 .spcomp .rw{grid-template-columns:40px 1fr auto}
+.spcomp .ic.spx-posture{--tc:#9b7bff}
 .spcomp .ic{position:relative}.spcomp .ic b{font-size:14px;font-weight:800;color:var(--muted)}
 .spcm{display:inline-grid;vertical-align:-2px;margin-right:5px;color:var(--a4)}.spcm svg{width:13px;height:13px;filter:drop-shadow(0 0 4px var(--a3))}
 .spcb{position:absolute;right:-4px;bottom:-4px;display:grid;place-items:center;width:17px;height:17px;border-radius:7px;background:color-mix(in srgb,var(--ink) 70%,var(--a3));box-shadow:0 0 8px color-mix(in srgb,var(--a3) 60%,transparent)}
@@ -3030,7 +3031,7 @@ input[type=range]{width:100%;accent-color:var(--a3)}
 .sptpi svg{width:14px;height:14px;filter:drop-shadow(0 0 5px var(--tp))}
 .sptip .sptiph small{color:var(--faint)}.sptip .sptiph small em{font-style:normal;color:var(--tp)}
 .spwarmr .chip.post{color:#c9b8ff;box-shadow:inset 0 0 0 1px rgba(155,123,255,.35)}
-.sppost .rw{grid-template-columns:40px 1fr}.sppost .rw.opt{opacity:.6}
+.sppost .rw:not([data-spex]){grid-template-columns:40px 1fr}.sppost .rw.opt{opacity:.6}
 .spwks>span.dl{background:rgba(159,214,255,.07);box-shadow:inset 0 0 0 1px rgba(159,214,255,.25)}.spwks>span.dl small{color:#9fd6ff}
 .spdl{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:20px}.spdl .sptpi{width:32px;height:32px;border-radius:11px}.spdl .ezt b{font-size:14px}.spdl .ezt em{font-size:12px}
 .spdlc{font-style:normal;color:#9fd6ff}
@@ -6315,9 +6316,10 @@ const SPALT={squat:[{id:'bridge',n:'Ягодичный мост',s:4,r:12,kg:16,
   plank:[{id:'dead',n:'Мёртвый жук',s:3,r:12,kg:0,m:'Кор',cam:null,why:'без нагрузки на плечи'},{id:'side',n:'Боковая планка',s:3,hold:30,kg:0,m:'Кор · косые',cam:'plank',why:'косые мышцы'}]};
 const SPFIX={'колено':{sw:{0:0},dr:[],l:'колено'},'плечо':{sw:{1:1},dr:[3],l:'плечо'},'спина':{sw:{2:0},dr:[],l:'спина'},'локоть':{sw:{1:1},dr:[],l:'локоть'},'запястье':{sw:{1:0,4:0},dr:[],l:'запястье'}};
 const SPWARM=['Круги руками · 30 с','Присед без веса · 10','Ангелы у стены · 8'];/* блок осанки после основной части: длительность считается из плана (повтор ≈ 3 с, отдых 30 с, переход 20 с) */
-const SPPOST=[{n:'Мёртвый жук',s:3,r:'8–10',k:9},{n:'Ягодичный мост',s:3,r:'12–15',k:13},{n:'Разведения в наклоне',s:3,r:'10–12',k:11,opt:1},{n:'Растяжка грудных в проёме',s:2,hold:30},{n:'Растяжка сгибателей бедра',s:2,hold:30}];
-const spBlockSec=x=>x.s*(x.hold||x.k*3)+(x.s-1)*30+20;
-const spPostMin=(opt)=>Math.round(SPPOST.filter(x=>opt||!x.opt).reduce((a,x)=>a+spBlockSec(x),0)/60);
+const SPPOST=[{n:'Мёртвый жук',s:3,r:'8–10',secondsPerSet:27},{n:'Ягодичный мост',s:3,r:'12–15',secondsPerSet:39},{n:'Разведения в наклоне',s:3,r:'10–12',secondsPerSet:33,opt:1},{n:'Растяжка грудных в проёме',s:2,hold:30},{n:'Растяжка сгибателей бедра',s:2,hold:30}];
+const spBlockSec=x=>x.s*(x.hold||(x.secondsPerSet??40))+(x.s-1)*(x.rest??30)+20;
+const spPostMin=rows=>Math.max(1,Math.round(rows.filter(x=>!x.opt).reduce((a,x)=>a+spBlockSec(x),0)/60));
+const spPostureIcon=()=>`<span class="ic spx-posture" role="img" aria-label="Осанка">${spI.user}</span>`;
 const SPV=[{t:'Перенос пропуска',s:'«Всё тело · B» · вс → вт, остальное +1 день',d:'сегодня'},{t:'Автонагрузка',s:'Приседания 14 → 16 кг',d:'19 нояб'},{t:'План составлен',s:'Сила и тонус · 8 недель',d:'9 нояб'}];
 const SPWEEKS=[[1,1,1],[1,1,0,1],[1,2,'t',0,0,0],[0,0,0],[0,0,0,0],[0,0,0],[0,0,0,0],[0,0,0]];
 const SPH=[{d:'23 нояб',w:'пн',t:'Ноги',min:48,b:[['Присед с гантелями','16 кг × 10'],['Выпады назад','10 кг × 10'],['Подъём на носки','20 кг × 15']],pr:1},
@@ -6338,7 +6340,7 @@ function spDay(){const f=SPD.fix?SPFIX[SPD.zone]:null;const sw={...(f?.sw||{})};
   return SPX.map((x,i)=>{if(f&&f.dr.includes(i))return null;const a=sw[i]!=null?SPALT[x.id][sw[i]]:null;
     const e=a?{...a,z:x.z,was:x.n}:{...x};if(!a&&i===0&&SPD.auto)e.kg=18,e.up=16;return {...e,i}}).filter(Boolean)}
 const spSets=l=>l.reduce((s,e)=>s+e.s,0);
-const spScheme=e=>`${e.s} × ${e.hold?e.hold+' с':e.r}${e.kg?` · ${String(e.kg).replace('.',',')} кг`:''}`;
+const spScheme=e=>`${e.s} × ${e.hold?e.hold+' с':e.r}${e.perHand?' на руку':''}${e.kg?` · ${String(e.kg).replace('.',',')} кг`:''}`;
 const SPZS={chest:['CHEST_UPPER','CHEST_MID','CHEST_LOWER'],back:['BACK','TRAPS'],shoulders:['SHOULDERS'],arms:['BICEPS','TRICEPS','FOREARMS'],abs:['ABS_UPPER','ABS_LOWER','OBLIQUES'],legs:['QUADRICEPS','HAMSTRINGS','CALVES'],glutes:['GLUTES']};
 /* карта мышц Flow (sport-figures.js): спереди и сзади; рабочие — ярко, помогающие — приглушённо */
 function spFig(pri=[],sec=[]){const F=window.SportFigures;if(!F)return '';
@@ -6349,11 +6351,12 @@ function spFig(pri=[],sec=[]){const F=window.SportFigures;if(!F)return '';
 R.sport=()=>`<div class="srow spcaps">${capsHTML(SPTAB,SPD.tab,'data-sptab',spI)}<button class="glass ib spchb" data-spgo="spchat" aria-label="Спросить тренера">${spI.chat}<i></i></button><button class="glass ib" data-spgo="spset" aria-label="Настройки спорта">${ic.gear}</button></div><div id="spBody">${spBody()}</div>`;
 const spBody=()=>({today:spToday,prog:spProg,hist:spHist})[SPD.tab]();
 
-function spToday(){const w=SPW[SPD.sel],today=w.st==='today';
+function spToday(posture=SPPOST){const w=SPW[SPD.sel],today=w.st==='today';
   const week=`<div class="glass spweek">${SPW.map((x,i)=>`<button class="${i===SPD.sel?'on':''} ${x.st}" data-spday="${i}" aria-label="${x.d} ${x.n}${x.t?', '+x.t:''}"><small>${x.d}</small><b>${x.n}</b><i></i></button>`).join('')}</div>`;
   const bn=SPBAN[SPD.ban],ban=bn&&!SPD.banHide?`<div class="glass spban ${SPD.ban}"><span class="ic">${bn[0]}</span><span class="ezt"><b>${bn[1]}</b><em>${bn[2]}</em></span>${bn[3]?`<button class="btn sm glass" data-spban="act">${bn[3]}</button>`:''}<button class="spx" data-spban="x" aria-label="Скрыть">${spI.x}</button></div>`:'';
   if(!today)return week+ban+spOther(w);
   const l=spDay(),sets=spSets(l),sharp=SPD.pain==='sharp',zones=['колено','плечо','спина','локоть','запястье'];
+  const main=l.filter(e=>!e.posture);
   const rec=SPD.pain==='none'&&SPD.ready>=3&&!SPD.fix&&!SPD.swap[0];
   const going=SPR.on&&SPR.phase!=='done';
   return week+ban+(SPD.tipX==='today'?'':spTip(SPD.ban==='moved'&&!SPD.banHide?'missed':'today'))+`<div class="glass ezhero sphero${sharp?' stop':''}">
@@ -6366,13 +6369,21 @@ function spToday(){const w=SPW[SPD.sel],today=w.st==='today';
     ${rec||SPD.auto?`<div class="sprec">${spI.bolt||spI.today}<span>${SPD.auto?'Приседания · 18 кг на сегодня':'Приседания: 16 → <b>18 кг</b> · все повторы с запасом'}</span><button data-spauto="${SPD.auto?'undo':'do'}">${SPD.auto?'Вернуть':'Применить'}</button></div>`:''}
     <button class="btn main sygo" data-sprun="1"${sharp?' disabled':''}>${spI.play}${going?'Продолжить':'Начать'}</button></div>
   ${spMot()}
-  <div class="sylab"><span>Состав</span><button class="spwarm${SPD.warm?' on':''}" data-spwarm="1">${spI.fire}Тёплый старт</button></div>
+  ${main.length?`<div class="sylab"><span>Состав</span><button class="spwarm${SPD.warm?' on':''}" data-spwarm="1">${spI.fire}Тёплый старт</button></div>
   ${SPD.warm?`<div class="spwarmr">${SPWARM.map(x=>`<span class="chip${/Ангелы/.test(x)?' post':''}">${x}</span>`).join('')}</div>`:''}
-  <div class="glass list spcomp">${l.map((e,k)=>`<div class="rw spx-r${e.was?' sw':''}" data-spex="${e.i}"><span class="ic"><b>${k+1}</b></span>
-    <span><b>${e.n}</b><small>${e.cam&&SPD.cam?`<i class="spcm" title="Глаз тренера">${spI.eye}</i>`:''}${e.was?`<em>вместо «${e.was}»</em>`:spScheme(e)}${e.up?` <em>↑ с ${e.up}</em>`:''}</small></span>
-    ${e.was&&SPD.swap[e.i]!=null?`<button class="spsw" data-spundo="${e.i}" aria-label="Вернуть">${spI.undo}</button>`:`<button class="spsw" data-spswap="${e.i}" aria-label="Заменить">${spI.swap}</button>`}</div>`).join('')}</div>
-  <div class="sylab"><span>Осанка · после основной</span><span>≈ ${spPostMin()} мин</span></div>
-  <div class="glass list spcomp sppost">${SPPOST.map(x=>`<div class="rw${x.opt?' opt':''}"><span class="ic" style="--tc:#9b7bff">${spI.user}</span><span><b>${x.n}</b><small>${x.s} × ${x.hold?x.hold+' с':x.r}${x.opt?` · по необходимости, +${Math.round(spBlockSec(x)/60)} мин`:''}</small></span><span></span></div>`).join('')}</div>`}
+  ${spComposition(main)}`:''}
+  ${posture.length?`<div class="sylab"><span>Осанка · после основной</span><span>≈ ${spPostMin(posture)} мин</span></div>
+  ${spComposition(posture,true)}`:''}`}
+
+function spComposition(rows,posture=false){
+  return `<div class="glass list spcomp${posture?' sppost':''}">${rows.map((e,k)=>{
+    const icon=posture?spPostureIcon():`<span class="ic"><b>${k+1}</b></span>`;
+    if(e.i==null)return `<div class="rw${e.opt?' opt':''}">${icon}<span><b>${e.n}</b><small>${spScheme(e)}${e.opt?` · по необходимости, +${Math.round(spBlockSec(e)/60)} мин`:''}</small></span><span></span></div>`;
+    const swap=e.was&&SPD.swap[e.i]!=null?`<button class="spsw" data-spundo="${e.i}" aria-label="Вернуть">${spI.undo}</button>`:`<button class="spsw" data-spswap="${e.i}" aria-label="Заменить">${spI.swap}</button>`;
+    return `<div class="rw spx-r${e.was?' sw':''}" data-spex="${e.i}">${icon}
+    <span><b>${e.n}</b><small>${e.cam&&SPD.cam?`<i class="spcm" title="Глаз тренера">${spI.eye}</i>`:''}${e.was?`<em>вместо «${e.was}»</em>`:spScheme(e)}${e.up?` <em>↑ с ${e.up}</em>`:''}</small></span>${swap}</div>`;
+  }).join('')}</div>`;
+}
 
 const SPTOP={progress:['Прогресс','#ff8a3d','hist'],recovery:['Восстановление','#9fd6ff','clock'],nutrition:['Питание','#7ad67a','heart'],cardio:['Кардио','#ff7aa8','heart'],stretching:['Растяжка','#64d2ff','spark'],posture:['Осанка','#9b7bff','user'],mindset:['Настрой','#ffd60a','spark'],health:['Здоровье','#5dff9e','heart'],habit:['Привычка','#ffb340','fire']};
 const SPTIPS={today:{tp:'posture',t:'Разминка — 5 минут, не дольше',x:'Лёгкое кардио и подход с половинным весом разогревают лучше долгой растяжки перед силовой.',src:['ACSM Guidelines, 2021','Курс владельца']},
