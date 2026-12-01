@@ -185,8 +185,12 @@ export function connectPrototypeSport() {
     const day = SPW[selectedIndex];
     const input = readiness.get(selectedDate);
     Object.assign(SPD, { ready: input?.ready || 0, pain: input?.pain || 'none', zone: input?.zone || null, auto: false, fix: false, warm: false });
+    // Упражнения блока осанки — по самой программе (тип блока), а не только по отметке в списке упражнений.
+    const planBlocks = first?.raw?.blocks || api.modern.activePlan()?.content?.workouts?.find(row => row.workout_key === first?.key)?.blocks || [];
+    const postureIds = new Set(planBlocks.filter(block => block.type === 'posture').flatMap(block => block.exercises.map(item => item.plan_exercise_id)));
     const exerciseList = (first?.exercises || []).map((exercise, index) => ({
-      ...prototypeExercise(exercise, index), posture: exercise.blockType === 'posture',
+      ...prototypeExercise(exercise, index),
+      posture: exercise.blockType === 'posture' || postureIds.has(exercise.id) || postureIds.has(exercise.raw?.plan_exercise_id),
       secondsPerSet: exercise.raw?.execution_seconds, rest: exercise.raw?.rest_seconds,
     }));
     const posture = exerciseList.filter(exercise => exercise.posture);
