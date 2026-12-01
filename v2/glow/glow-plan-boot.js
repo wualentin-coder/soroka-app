@@ -109,21 +109,6 @@
     if (document.body) document.body.append(status);
     else document.addEventListener('DOMContentLoaded', () => document.body.append(status), { once: true });
   }
-  /* Приложение впервые рисует весь экран под ещё непрозрачной заставкой. Улёт звезды начинается,
-     когда кадры снова идут ровно (два подряд быстрее 34 мс), иначе анимация «проскочила» бы за пару кадров. */
-  function steady() {
-    return new Promise(resolve => {
-      const started = performance.now();
-      let last = started, calm = 0;
-      const tick = now => {
-        calm = now - last < 34 ? calm + 1 : 0;
-        last = now;
-        if (calm >= 2 && now - started > 60 || now - started > 900) resolve();
-        else requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-    });
-  }
   /* Звезда заставки улетает в звезду нижней панели, фон растворяется, экран поднимается, панель выезжает снизу. */
   function reveal() {
     status.classList.add('leaving');
@@ -168,7 +153,7 @@
         status.style.pointerEvents = 'none';
         const calm = status.dataset.motion === 'calm' || matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (calm || document.hidden) status.remove();
-        else steady().then(reveal);
+        else reveal();
         return;
       }
       const authenticated = window.Telegram?.WebApp?.initData || window.SorokaAndroid;
