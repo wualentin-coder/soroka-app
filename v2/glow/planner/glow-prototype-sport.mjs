@@ -1099,7 +1099,7 @@ export function connectPrototypeSport() {
     setText(root, '[data-spsetp="watch"] small', 'Health Connect');
     const watch = window.SorokaAndroid?.sportWatch;
     if (watch?.("available")) root.querySelector('[data-spsetp="watch"]')?.insertAdjacentHTML('afterend',
-      `<div class="syrow in"><span><b>Управление с браслета</b><small>⏭ отмечает упражнение или пропускает отдых</small></span>${sw(watch("enabled"), 'data-sport-watch aria-label="Управление с браслета"')}</div>`);
+      `<div class="syrow in"><span><b>Управление с браслета</b><br><small>⏭ отмечает упражнение или пропускает отдых</small></span>${sw(watch("enabled"), 'data-sport-watch aria-label="Управление с браслета"')}</div>`);
     setText(root, '[data-spgolib] small', libraryCount() || 'Техника упражнений');
     setText(root, '[data-spgoprog] small', api.modern.activePlan()?.title || 'Программы');
     disabled(root, '[data-spvoice],[data-sptips],[data-sseg="sprest"] button');
