@@ -4,7 +4,7 @@ import { resolveWorkouts } from './practice/sport-sequence.mjs';
 import { createSportServerAdapter } from './practice/sport-server.mjs';
 import { createPracticeCamera } from './glow-practice-camera.mjs';
 import { createSportPlan } from './glow-practice-sport-plan.mjs';
-import { createGlowSport2 } from './glow-practice-sport2.mjs';
+import { createGlowSport2, workoutHistoryDate } from './glow-practice-sport2.mjs';
 import { confirmMore, moreField, moreList, moreRow } from './glow-more-ui.mjs';
 import { delegatePractice, label, moreEmpty, moreForm, moreInput, moreOptions, practiceButton, practiceDate,
   practiceDay, practiceMessage, practiceTabs, progress, slug, unslug } from './glow-practice-ui.mjs';
@@ -205,7 +205,7 @@ export function connectGlowSport(env) {
     return `<div class="plate-w bal spday" style="--lvl:${progress(done, sum)}"><div class="halo"></div><div class="plate"><div class="fill"></div>
       <small>${label(workout.programTitle || practiceDay(workout.date))}</small><h3>${label(workout.title)}</h3>
       <div class="lbar2"><i style="--v:${progress(done, sum)}"></i></div><small>${done} из ${sum} подходов</small></div></div>
-      ${!workout.readOnly && !workout.finished ? `<button class="btn main sygo" data-practice-action="start" ${attrs}>${spI.play}${active ? 'Продолжить тренировку' : 'Начать тренировку'}</button>` : ''}
+      ${!workout.finished && (!workout.readOnly || sport2) ? `<button class="btn main sygo" data-practice-action="start" ${attrs}>${spI.play}${active ? 'Продолжить тренировку' : workout.readOnly ? 'Выполнить сегодня' : 'Начать тренировку'}</button>` : ''}
       <div class="sylab">Упражнения</div>` + moreList(workout.exercises.map((item, index) =>
       moreRow(spI.target, item.name, [item.scheme, `${workout.counts[index] || 0}/${item.sets}`].filter(Boolean).join(' · '),
         `data-practice-action="exercise" data-index="${index}" ${attrs}`)).join(''));
@@ -216,7 +216,7 @@ export function connectGlowSport(env) {
       return rows.length ? moreList(rows.map(item => {
         const planned = workoutBy(item.workout_key);
         const title = item.title || item.workout_title || item.plan_snapshot?.workout?.title || planned?.title || 'Тренировка';
-        return moreRow(spI.clock, title, [practiceDay(item.workout_date || planned?.date), item.elapsed_seconds ? minutes(item.elapsed_seconds) + ' мин' : ''].filter(Boolean).join(' · '),
+        return moreRow(spI.clock, title, [practiceDay(workoutHistoryDate(item, core.todayKey) || planned?.date), item.elapsed_seconds ? minutes(item.elapsed_seconds) + ' мин' : ''].filter(Boolean).join(' · '),
           `data-practice-action="modern-history" data-session="${slug(item.id)}"`);
       }).join('')) : moreEmpty('Тренировок в истории пока нет');
     }

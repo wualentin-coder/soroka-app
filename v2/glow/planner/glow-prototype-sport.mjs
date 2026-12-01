@@ -1,4 +1,5 @@
 import { connectGlowSport } from './glow-practice-sport.mjs';
+import { workoutHistoryDate } from './glow-practice-sport2.mjs';
 import { prototypeExercise, prototypeWorkout } from './glow-prototype-sport-run.mjs';
 import { label } from './glow-practice-ui.mjs';
 import { createPracticeVoice } from './glow-practice-voice.mjs';
@@ -223,7 +224,9 @@ export function connectPrototypeSport() {
     const post = root.querySelector('.sppost');
     post?.previousElementSibling?.remove();
     post?.remove();
-    if (preview) remove(root, '[data-spnow],.spcomp .spsw');
+    if (preview) remove(root, '.spcomp .spsw');
+    const earlyStart = root.querySelector('[data-spnow]');
+    if (earlyStart && current === first?.key) earlyStart.innerHTML = spI.play + 'Продолжить';
     const title = root.querySelector('.sphero .ezh1 .ezt small');
     if (title) title.textContent = dateFormat.format(dayTime(selectedDate)) + (first?.finished ? ' · сделано' : '');
     const meta = root.querySelector('.sphero .ezh1 .ezt > em');
@@ -233,7 +236,7 @@ export function connectPrototypeSport() {
       finished.classList.add('glass', 'prototype-sport-complete');
       finished.querySelector('span').textContent = `Готово · ${first.counts.reduce((sum, count) => sum + count, 0)} из ${spSets(exerciseList)} подходов`;
     }
-    disabled(root, '[data-spnow],[data-spfix]');
+    disabled(root, '[data-spfix]');
     const changed = substitutions.get(first?.key);
     if (changed && changed.version === api.modern.activePlan()?.current_version && !first.finished && current !== first.key) {
       const replaced = root.querySelector(`[data-spswap="${changed.index}"]`);
@@ -244,11 +247,11 @@ export function connectPrototypeSport() {
     }
     if (current && current !== first?.key) {
       root.querySelector('.spweek').insertAdjacentHTML('afterend', `<button class="btn main sygo" data-sport-resume>${spI.play}Продолжить тренировку</button>`);
-      disabled(root, '[data-sprun]');
+      disabled(root, '[data-sprun],[data-spnow]');
     }
     if (api.problem()) root.querySelector('.spweek').insertAdjacentHTML('afterend', availability());
     if (first && !api.core().isSport2Enabled(api.state())) {
-      disabled(root, '[data-sprun]');
+      disabled(root, '[data-sprun],[data-spnow]');
       root.querySelector('.sphero').insertAdjacentHTML('beforeend', '<p class="spnote">Запуск на этом экране доступен в Спорте 2.0</p>');
     }
     if (selectedDate === api.today()) {
@@ -416,7 +419,7 @@ export function connectPrototypeSport() {
     if (!api.view() || !api.today()) return availability();
     history = api.modern.sessions().filter(row => !row.status || row.status === 'completed');
     SPH.splice(0, SPH.length, ...history.map(row => {
-      const date = dayTime(row.workout_date);
+      const date = dayTime(workoutHistoryDate(row, api.core().todayKey));
       return { d: Number.isFinite(+date) ? dateFormat.format(date) : '—', w: Number.isFinite(+date) ? dayFormat.format(date) : '—',
         t: label(row.title || 'Тренировка'), min: Math.floor((row.elapsed_seconds || 0) / 60), b: [] };
     }));
@@ -424,7 +427,8 @@ export function connectPrototypeSport() {
     const root = view.content;
     setText(root, '.ezrow .ezstat:first-child b', history.length);
     const lastMonth = api.core().offsetDateKey(api.today(), -30);
-    const seconds = history.filter(row => row.workout_date >= lastMonth).reduce((sum, row) => sum + (row.elapsed_seconds || 0), 0);
+    const seconds = history.filter(row => workoutHistoryDate(row, api.core().todayKey) >= lastMonth)
+      .reduce((sum, row) => sum + (row.elapsed_seconds || 0), 0);
     setText(root, '.ezrow .ezstat:nth-child(2) b', `${Math.floor(seconds / 3600)}ч ${Math.floor(seconds / 60) % 60}м`);
     setText(root, '.ezrow .ezstat:nth-child(3) b', '—');
     setText(root, '.sph .ezt b', '—'); setText(root, '.sph .ezt em', '');
@@ -844,7 +848,7 @@ export function connectPrototypeSport() {
         tipSourcesOpen = button.classList.toggle('open');
         button.setAttribute('aria-expanded', String(tipSourcesOpen));
         button.nextElementSibling.classList.toggle('open', tipSourcesOpen);
-      } else if (data.sprun) report(() => api.start(selectedWorkoutKey, button));
+      } else if (data.sprun || data.spnow != null) report(() => api.start(selectedWorkoutKey, button));
       else if (data.sportResume != null) report(() => api.modern.start(null, button));
       else if (data.sportRetry != null) report(() => api.view() ? api.modern.load() : api.retry());
       else if (data.spswap != null) report(() => swapExercise(api.workouts().find(row => row.key === selectedWorkoutKey), Number(data.spswap)));
@@ -954,7 +958,7 @@ export function connectPrototypeSport() {
       if (row) {
         programChat.failure = failedMessage;
         failedMessage = null;
-        const date = dayTime(row.workout_date);
+        const date = dayTime(workoutHistoryDate(row, api.core().todayKey));
         SPC.msgs = [{ r: 'ai', t: `Разбираем «${row.title || 'Тренировка'}»${Number.isFinite(+date) ? ' · ' + dateFormat.format(date) : ''}.` }];
       }
     }
@@ -1147,7 +1151,7 @@ export function connectPrototypeSport() {
     const items = await Promise.all(sessions.map(row => api.modern.request('read_session', { session_id: row.id })));
     const rows = items.flatMap(({ session, projection }) => session.plan_snapshot.workout.blocks.flatMap(block => block.exercises.flatMap(exercise =>
       (projection?.sets || []).filter(set => set.plan_exercise_id === exercise.plan_exercise_id && set.status === 'confirmed').map(set =>
-        [session.workout_date, session.plan_snapshot.workout.title, exercise.name, set.set_index, set.actual_reps, set.actual_seconds, set.actual_kg]))));
+        [workoutHistoryDate(session, api.core().todayKey), session.plan_snapshot.workout.title, exercise.name, set.set_index, set.actual_reps, set.actual_seconds, set.actual_kg]))));
     const file = new Blob(['\ufeff' + [['Дата', 'Тренировка', 'Упражнение', 'Подход', 'Повторы', 'Секунды', 'Вес, кг'], ...rows]
       .map(row => row.map(csv).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(file), link = document.createElement('a');

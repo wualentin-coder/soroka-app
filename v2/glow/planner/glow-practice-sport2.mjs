@@ -1,6 +1,11 @@
 import { glowWorkout } from './glow-practice-workout.mjs';
 
 let runtime;
+export function workoutHistoryDate(session, dateKey) {
+  const time = session.finished_at || session.started_at;
+  const date = time && new Date(time);
+  return date && Number.isFinite(+date) ? dateKey(date) : session.workout_date;
+}
 function loadRunner() {
   if (runtime) return runtime;
   const css = document.createElement('link');
@@ -108,6 +113,7 @@ export function createGlowSport2({ source, state, today, redraw, presentation = 
       state, request: (op, args) => host.request(op, args), container: phone, presentation, refresh() { void load(); } });
     const workout = workouts().find(row => row.key === key);
     if (key && !workout) throw Error('Тренировка не найдена в активной программе');
+    if (workout?.finished) throw Error('Тренировка уже выполнена');
     return runner.open(workout ? { key } : null, button);
   }
   return {
