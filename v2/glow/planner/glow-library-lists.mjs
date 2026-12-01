@@ -2,7 +2,6 @@ import { fromRow, libraryLease, newId, palette, rowId, safeURL, saveRecord, titl
 import { openRecordEditor } from './glow-library-form.mjs';
 import { cookSteps } from './recipe-format.mjs';
 import { paintLibraryCounter } from './glow-library-counter.mjs';
-import { imageLoading, imageShown } from './glow-images.mjs';
 
 const groceryTitle = /^(продукты|покупки|список покупок|для .+ · \d+ порц\.)$/i;
 const packingKinds = { documents: 'docs', clothes: 'wear', shoes: 'wear', tech: 'tech' };
@@ -60,19 +59,9 @@ export function adoptListsAndRecipes(snapshot) {
   }
 }
 
-/* Фото рецепта. Уже показанное фото при перерисовке стоит на месте сразу (без буквы и повторного проявления).
-   Новое — проявляется поверх буквы, а буква гаснет одновременно с ним, без тёмного промежутка. */
-const imageStyle = document.createElement('style');
-imageStyle.textContent = `.rimg>b{transition:opacity .5s}
-  .rimg.has-img>b{visibility:visible;opacity:0}
-  .rimg.shown img,.rimg.shown>b{transition:none}`;
-document.head.append(imageStyle);
-rimg = (r, cls = '') => {
-  const shown = imageShown(r.img);
-  return `<span class="rimg ${cls}${shown ? ' has-img shown' : ''}" style="--p1:${r.p[0]};--p2:${r.p[1]}"><b>${esc2(Array.from(r.t)[0] || '')}</b>
-  ${r.img ? `<img src="${esc2(r.img)}" alt="" ${imageLoading(r.img)} referrerpolicy="no-referrer" draggable="false"
-    onload="glowImageShown(this)" onerror="glowImageFailed(this)">` : ''}</span>`;
-};
+rimg = (r, cls = '') => `<span class="rimg ${cls}" style="--p1:${r.p[0]};--p2:${r.p[1]}"><b>${esc2(Array.from(r.t)[0] || '')}</b>
+  ${r.img ? `<img src="${esc2(r.img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false"
+    onload="this.parentElement.classList.add('has-img')" onerror="this.remove()">` : ''}</span>`;
 
 const listOverviewBind = bindLists;
 bindLists = screen => {

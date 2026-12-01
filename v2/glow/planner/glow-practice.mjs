@@ -20,7 +20,6 @@ export function connectGlowPractice({ prototypeSport = false } = {}) {
     .flatMap(([kind, list]) => list.map(id => [id, kind])));
   const views = {};
   let switchMotion = null;
-  let prewarmTimer = 0;
   const style = document.createElement('style');
   style.textContent = `
     .glow-sport-actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -231,12 +230,6 @@ export function connectGlowPractice({ prototypeSport = false } = {}) {
     const body = $('#pracBody', screen);
     views[S.prac].bind(body);
     void views[S.prac].open();
-    // Остальные занятия подключаем заранее, пока человек смотрит текущее, — переключение без «Загружаем…».
-    clearTimeout(prewarmTimer);
-    prewarmTimer = setTimeout(() => {
-      if (curId() !== 'practice') return;
-      for (const [kind] of PRAC) if (kind !== S.prac) views[kind]?.prewarm?.();
-    }, 900);
     $$('[data-prac]', screen).forEach(button => { button.onclick = () => {
       const kind = button.dataset.prac;
       if (kind === S.prac || !Object.hasOwn(views, kind)) return;
