@@ -8,17 +8,17 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
   if (!host?.owner || !host?.isCurrent || !host?.request) throw new TypeError('planner_host_required');
   const copy=value=>structuredClone(value);
   let owner=null, generation=0, state=null, phase='idle', flight=null, pending=null, ids={},scope=null;
-  let cacheOwner=null, usingOfflineSnapshot=false;
+  let cacheOwner=null, usingOfflineSnapshot=false, cachedStart=false;
   const emit=value=>{phase=value;onPhase({phase,generation,pending:!!pending});};
   const publish=value=>{state=value;onState(value?copy(value):null);};
   const current=(lease,epoch)=>owner===lease&&generation===epoch&&host.isCurrent(lease);
-  function invalidate(){generation++;owner=null;pending=null;flight=null;ids={};scope=null;cacheOwner=null;usingOfflineSnapshot=false;try{onInvalidate();}catch{}publish(null);emit('unauthorized');}
+  function invalidate(){generation++;owner=null;pending=null;flight=null;ids={};scope=null;cacheOwner=null;usingOfflineSnapshot=false;cachedStart=false;try{onInvalidate();}catch{}publish(null);emit('unauthorized');}
   const unsubscribe=host.subscribe?.(()=>{if(owner&&!host.isCurrent(owner))invalidate();});
   function lease(){const next=host.owner();if(!next)throw Error('planner_authorization_required');if(next!==owner){generation++;owner=next;pending=null;ids={};scope=null;cacheOwner=null;usingOfflineSnapshot=false;publish(null);}return {token:owner,epoch:generation};}
   function adopt(snapshot){
     const next=prepareSnapshot(snapshot,{searchHistory:state?.searchHistory||[]});
     snapshotCache?.write(cacheOwner, snapshot);
-    usingOfflineSnapshot=false;publish(next);return copy(next);
+    usingOfflineSnapshot=false;cachedStart=false;publish(next);return copy(next);
   }
   function restoreOfflinePlan(){
     if(state)return null;
@@ -30,10 +30,13 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
     emit('offline');
     return copy(next);
   }
-  async function load(){
+  // early: при запуске сразу показать последний серверный снимок этого владельца (кэш устройства),
+  // а свежий загрузить следом. Запись в это время ждёт окончания чтения, а не отклоняется.
+  async function load({early=null}={}){
     if(flight||pending)throw Error('planner_write_pending');
     const {token,epoch}=lease();emit('loading');
     const operation={kind:'read'};flight=operation;
+    operation.done=new Promise(resolve=>{operation.finish=resolve;});
     try{
       const identity=snapshotCache && host.snapshotOwner ? await host.snapshotOwner(token).catch(()=>null) : null;
       if(!current(token,epoch))throw Error('planner_owner_changed');
@@ -42,8 +45,16 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
         const kept=restoreOfflinePlan();
         if(kept)return kept;
       }
-      if(outbox){const verified=await host.scope(token);if(!current(token,epoch)||!/^[a-f0-9]{64}$/.test(verified||''))throw Error('planner_verified_scope_required');scope=verified;}
-      const snapshot=await host.request(token,{action:'planner_snapshot'});if(!current(token,epoch))throw Error('planner_owner_changed');const result=adopt(snapshot);
+      if(early&&!state){
+        const kept=snapshotCache?.read(cacheOwner);
+        if(kept){cachedStart=true;publish(prepareSnapshot(kept));emit('refreshing');try{early();}catch{}}
+      }
+      // Проверка владельца и снимок идут параллельно: на телефоне это на один сетевой круг меньше.
+      const verifying=outbox?host.scope(token):null;
+      const snapshotRequest=host.request(token,{action:'planner_snapshot'});
+      verifying?.catch(()=>{});snapshotRequest.catch(()=>{});
+      if(outbox){const verified=await verifying;if(!current(token,epoch)||!/^[a-f0-9]{64}$/.test(verified||''))throw Error('planner_verified_scope_required');scope=verified;}
+      const snapshot=await snapshotRequest;if(!current(token,epoch))throw Error('planner_owner_changed');const result=adopt(snapshot);
       const kept=outbox?.read(scope);if(kept){const next=copy(state);applyPlannerChanges(next,kept.changes,{});pending={owner:token,epoch,changes:kept.changes,next,outboxId:kept.id};}
       emit(pending?'pending':'ready');return result;
     }
@@ -56,12 +67,14 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
             || error?.name==='AbortError' || [502,503,504].includes(error?.status);
           const kept=unreachable && restoreOfflinePlan();
           if(kept)return kept;
+          // Ранний показ из кэша, а сервер не ответил: тот же режим «Без сети · План для просмотра».
+          if(cachedStart&&state){cachedStart=false;usingOfflineSnapshot=true;publish(state);emit('offline');return copy(state);}
           emit(state?'offline':'error');
         }
       }
       throw error;
     }
-    finally{if(flight===operation)flight=null;}
+    finally{if(flight===operation)flight=null;operation.finish();}
   }
   async function send(batch){
     const operation={kind:'write'};flight=operation;emit('processing');
@@ -85,7 +98,10 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
       pending=batch;emit('pending');return false;
     }finally{if(flight===operation)flight=null;}
   }
+  // Запись, начатая во время чтения снимка, дожидается его (раньше сразу отклонялась).
+  const settleRead=async()=>{while(flight?.kind==='read')await flight.done;};
   async function commit(change){
+    if(flight?.kind==='read')await settleRead();
     if(!state||usingOfflineSnapshot||flight||pending||!owner||!host.isCurrent(owner)||!canWrite())return false;
     const next=copy(state);change(next);
     // A partial server ACK may already have allocated a client ID while another
@@ -103,6 +119,7 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
     return send(batch);
   }
   async function retry(change){
+    if(flight?.kind==='read')await settleRead();
     if(!pending||flight||!current(pending.owner,pending.epoch)||!canWrite())return false;
     const original=pending,desired=copy(original.next);
     if(change)change(desired);
@@ -132,6 +149,7 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
     return commit(next=>Object.assign(next,merged));
   }
   async function incomeSplit(ids, apply) {
+    if(flight?.kind==='read')await settleRead();
     if (!state || usingOfflineSnapshot || flight || pending || !owner || !host.isCurrent(owner) || apply && !canWrite()) return null;
     const token=owner, epoch=generation, operation={kind:'income-split'};
     flight=operation;
@@ -158,6 +176,7 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
     get hasPendingFinance(){return pending?.changes.some(change=>change.col.startsWith('finance.'))===true;},
     get generation(){return generation;},get phase(){return phase;},get hasPending(){return !!pending;},
     get usingOfflineSnapshot(){return usingOfflineSnapshot;},
+    get refreshing(){return cachedStart;},
     dispose(){unsubscribe?.();invalidate();}
   });
 }
