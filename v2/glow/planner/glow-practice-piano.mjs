@@ -361,6 +361,11 @@ export function connectGlowPiano(env) {
       });
     },
     leave(from) { if (from === 'pnrun') { detachPlayer(); target = null; } },
+    // Фоновое подключение. Неудача не запоминается: при открытии Пианино попытка повторится.
+    prewarm() {
+      if (lease() || opening || error) return;
+      void open().then(ok => { if (!ok && !lease() && !(curId() === 'practice' && S.prac === 'piano')) error = ''; });
+    },
     suspend() { player?.pause(); if (pending) void sync(); },
   };
 }
