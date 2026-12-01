@@ -22,6 +22,9 @@
       border-top-color: rgba(255,255,255,.16);
       border-right-color: color-mix(in srgb, var(--a3) 22%, transparent);
     }
+    /* Экран с колодой (Фильмы) едет по частям. Когда анимация заканчивается, WebView
+       пересобирает их слои и на один кадр теряет «Смотреть», «+» и марафоны. Слои постоянные. */
+    #phone main > .screen:has(#deck) > * { will-change: transform, opacity; }
     .phone .dock {
       background: linear-gradient(155deg, rgba(47,39,51,.92), rgba(18,15,24,.96) 63%, rgba(29,23,37,.94));
     }
