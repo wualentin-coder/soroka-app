@@ -1257,13 +1257,18 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .fsheet.on{transform:none}
 #fsscrim{z-index:44}
 .fsh{position:relative;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 10px 6px}
-/* переключатель «Найти / Подобрать» — второй строкой во всю ширину; в «Подобрать» строка поиска прячется */
+/* строка поиска фильма находится над переключателем только в «Найти» */
 .fsmode{order:3;flex:1 0 100%;height:44px;padding:4px}
 .fsmode button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;font-size:13.5px;font-weight:700}
 .fsmi{display:inline-grid;width:14px;height:14px;color:var(--a4)}.fsmi svg{width:14px;height:14px;filter:drop-shadow(0 0 5px var(--a3))}
-.fsheet.reco .fsh .search{display:none}
-.fsheet.reco .fsh .fsmode{order:2;flex:1 1 0}
-.fsheet.reco #fsres,.fsheet:not(.reco) #fsreco{display:none}
+.fsheet:is(.reco,.collections) .fsh .search{display:none}
+.fsheet:is(.reco,.collections) .fsmode{order:2;flex:1 1 0;min-width:0}
+.fsheet:is(.reco,.collections) #fsres,.fsheet:not(.reco) #fsreco,.fsheet:not(.collections) #fscollections{display:none}
+@media(max-width:360px){.fsmode button{font-size:12px}.fsmode .fsmi{display:none}}
+.fscollections .mnsearch{margin:4px 0 12px}
+.fclist:empty{display:none}
+.fclist .rw .chev{justify-self:end}
+.fclist .rw:disabled{opacity:.55}
 .fsreco .rsrow{margin-top:12px}.fsreco .rgens{margin-left:-8px;margin-right:-8px;padding-left:8px;padding-right:8px}
 .fsh .ib{width:44px;height:44px}
 .fsh .search{flex:1;height:46px;border-radius:17px;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
@@ -1339,9 +1344,12 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .mnr:not(.drag){transition:transform .25s var(--ease),background .3s}
 .mnr .ldel{margin-right:0}
 .mnempty{padding:20px 16px;font-size:13.5px}
-.mnbar{position:absolute;left:14px;right:14px;bottom:calc(16px + var(--kb));z-index:31;border-radius:26px;padding:6px;
+.mnbar{position:absolute;left:14px;right:14px;bottom:calc(16px + var(--kb));z-index:31;border-radius:26px;padding:6px;display:flex;gap:6px;
   opacity:0;pointer-events:none;transform:translateY(24px);transition:opacity .3s,transform .45s var(--ease),bottom .35s cubic-bezier(.2,.8,.2,1)}
 .mnbar .btn{width:100%;height:52px;position:relative;z-index:5}
+.mnbar #mnsave{width:auto;flex:1;min-width:0;padding-inline:8px}
+.mnbar #mnreset{width:auto;flex:none;padding-inline:12px;border-radius:20px}
+.mnbar #mnreset[hidden]{display:none}
 .mnbar .btn:disabled{opacity:.4;filter:saturate(.2)}
 .phone.marnewing #mnbar{opacity:1;pointer-events:auto;transform:none}
 .phone.marnewing.kbon #mnbar{display:none}
@@ -3407,11 +3415,11 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js")
   <div class="glass fsheet" id="fsheet" role="dialog" aria-modal="true" aria-label="Поиск фильмов" aria-hidden="true">
     <div class="fsh"><button class="ib" id="fsBack" aria-label="Закрыть поиск"></button>
       <label class="search"><span id="fsIco"></span><input id="fsq" type="search" placeholder="Фильм или сериал" autocomplete="off" enterkeyhint="search"></label>
-      <div class="seg fsmode" id="fsmode" style="--n:2;--i:0"><i class="lamp"></i><button class="on" data-fsm="find">Найти</button><button data-fsm="reco"><span class="fsmi"></span>Подобрать</button></div></div>
-    <div class="fsres" id="fsres"></div><div class="fsres fsreco" id="fsreco"></div>
+      <div class="seg fsmode" id="fsmode" role="group" aria-label="Режим поиска" style="--n:3;--i:0"><i class="lamp"></i><button type="button" class="on" data-fsm="find" aria-pressed="true" aria-controls="fsres">Найти</button><button type="button" data-fsm="collections" aria-pressed="false" aria-controls="fscollections">Подборки</button><button type="button" data-fsm="reco" aria-pressed="false" aria-controls="fsreco"><span class="fsmi" aria-hidden="true"></span>Подобрать</button></div></div>
+    <div class="fsres" id="fsres"></div><div class="fsres fscollections" id="fscollections"></div><div class="fsres fsreco" id="fsreco"></div>
   </div>
   <!-- создание марафона: кнопка внизу над клавиатурой вместо навигации -->
-  <div class="glass mnbar" id="mnbar"><button class="btn main" id="mnsave" disabled>Создать марафон</button></div>
+  <div class="glass mnbar" id="mnbar"><button type="button" class="btn glass" id="mnreset" hidden>Сбросить</button><button type="button" class="btn main" id="mnsave" disabled>Создать марафон</button></div>
   <div class="glass mnbar" id="rcbar"><button class="btn main" id="rcgo"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10.5-6.5Z"/></svg>Начать готовить</button></div>
   <div class="codev" id="codev" aria-hidden="true" role="dialog" aria-label="Код"><button class="ib glass" id="cvx" aria-label="Закрыть"></button>
     <div class="cvt"></div><div class="cvp"><div class="cva"></div><span class="cvn"></span><span class="cvs"></span><div class="cvd"></div></div><div class="seg cvk" id="cvk" style="--n:2;--i:0"><i class="lamp"></i><button data-cvk="qr">QR-код</button><button data-cvk="bar">Штрихкод</button></div><p class="cvh">Яркость экрана — на максимум</p></div>
@@ -4016,11 +4024,11 @@ const FR=[
   {id:'hob',t:'Хоббит',k:['хоббит','hobbit','смауг'],ids:['tt0903624','tt1170358','tt2310332']},
 ].map(f=>({...f,items:f.ids.map(i=>CATF.find(c=>c.i===i)).filter(Boolean)}));
 const frHit=(f,q)=>{const n=norm(q.trim());return n.length>=3&&(f.k.some(k=>n.includes(k)||k.startsWith(n))||norm(f.t).includes(n))};
-const frLeft=f=>{const have=new Set(S.mnew.items.map(c=>c.i));return f.items.filter(c=>!have.has(c.i))};
+const frSelected=f=>{const have=new Set(S.mnew.items.map(c=>c.i));return have.size===f.items.length&&f.items.every(c=>have.has(c.i))};
 function mnAuto(){const q=[S.mnew.t,$('#mnq')?.value||''];const hit=f=>q.some(x=>frHit(f,x));
-  return [...FR].sort((a,b)=>hit(b)-hit(a)).map(f=>{const left=frLeft(f).length;
-    return `<button class="glass mna${hit(f)?' hit':''}${left?'':' used'}" data-fr="${f.id}" aria-label="Подобрать: ${f.t}, ${f.items.length}"><span class="mnas">${f.items.slice(0,3).map(c=>`<span class="mpa">${poster(catFilm(c),'sm')}</span>`).join('')}</span>
-      <b>${f.t}</b><em>${left?f.items.length:ic.check}</em></button>`}).join('')}
+  return [...FR].sort((a,b)=>hit(b)-hit(a)).map(f=>{const selected=frSelected(f);
+    return `<button type="button" class="glass mna${hit(f)?' hit':''}${selected?' used':''}" data-fr="${f.id}" aria-label="Подобрать: ${f.t}, ${f.items.length}"><span class="mnas">${f.items.slice(0,3).map(c=>`<span class="mpa">${poster(catFilm(c),'sm')}</span>`).join('')}</span>
+      <b>${f.t}</b><em>${selected?ic.check:f.items.length}</em></button>`}).join('')}
 const mnCands=q=>{const n=norm(q.trim()),have=new Set(S.mnew.items.map(c=>c.i));return n?CATF.filter(c=>!have.has(c.i)&&norm(c.t).includes(n)).slice(0,8):[]};
 const mnFan=()=>{const it=S.mnew.items.slice(0,3);return it.length?it.map(c=>`<span class="mp2">${poster(catFilm(c),'sm')}</span>`).join(''):'<span class="mp2 ghost"></span><span class="mp2 ghost"></span><span class="mp2 ghost"></span>'};
 const mnRes=(q,r=mnCands(q),showEmpty=true)=>r.length?r.map(c=>`<div class="fsr"><span class="fsp">${poster(catFilm(c),'sm')}</span><span class="fsb"><b>${esc2(c.t)}</b><small>${c.y}${c.s?' · сериал':''}</small><span class="rcs">${rchips(c)}</span></span>
@@ -4039,10 +4047,23 @@ R.marnew=()=>`<div class="mhero mnhero"><i class="fback" style="--p1:var(--a3);-
   <div id="mnres"></div><div id="mnwant">${mnWant()}</div>
   ${marathonOrderControls(S.mnew)}
   <div class="glass mlist" id="mnlist">${mnRows()}</div>`;
-function mnBar(){const n=S.mnew.items.length,b=$('#mnsave');b.disabled=n<2;b.textContent=n<2?(n?'Добавьте ещё фильм':'Создать марафон'):`Создать марафон · ${n}`}
+function mnBar(){const n=S.mnew.items.length,b=$('#mnsave'),reset=$('#mnreset');
+  b.disabled=n<2||Boolean(S.mnew.collectionBusy||S.mnew.saving);
+  b.textContent=n<2?(n?'Добавьте ещё фильм':'Создать марафон'):`Создать марафон · ${n}`;
+  reset.hidden=!n&&!S.mnew.collectionBusy;reset.disabled=Boolean(S.mnew.saving);
+}
+function nameMarathonCollection(draft,title,name){
+  if(draft.t.trim()&&draft.t!==draft.collectionTitle)return;
+  title.value=draft.t=draft.collectionTitle=name;
+}
+function clearMarathonComposition(draft,title){
+  draft.items=[];draft.collection=null;draft.orderMode='manual';draft.collectionBusy=null;
+  S.mnFly.clear();nameMarathonCollection(draft,title,'');
+}
 function showMarathonSearch(query,searching,message=''){
-  query.closest('.mnsearch').toggleAttribute('data-searching',searching);
-  const status=$('[data-mn-status]',query.closest('.screen'));
+  const field=query.closest('.mnsearch');
+  field.toggleAttribute('data-searching',searching);
+  const status=field.nextElementSibling;
   const text=searching?'Поиск выполняется':message;
   if(status.textContent!==text)status.textContent=text;
 }
@@ -4055,10 +4076,10 @@ function revealMarathonMatches(container,selector){
   ],{duration:320,delay:Math.min(index,5)*24,fill:'backwards',easing:'cubic-bezier(.22,.65,.26,1)'}));
 }
 function bindMarNew(el,{localCollections=true,renderMatches=mnRes,findMovie=id=>CATF.find(c=>c.i===id)}={}){
-  const list=$('#mnlist',el),q=$('#mnq',el),res=$('#mnres',el);
+  const draft=S.mnew,title=$('#mnt',el),list=$('#mnlist',el),q=$('#mnq',el),res=$('#mnres',el);
   const refresh=(flipFrom)=>{const first=flipFrom||new Map($$('[data-ci]',list).map(r=>[r.dataset.ci,r.getBoundingClientRect().top]));
     list.innerHTML=mnRows();$('#mnfan',el).innerHTML=mnFan();$('#mnwant',el).innerHTML=mnWant();res.innerHTML=renderMatches(q.value);mnBar();
-    $$('[data-fr]',el).forEach(b=>{const f=FR.find(x=>x.id===b.dataset.fr),left=frLeft(f).length;b.classList.toggle('used',!left);$('em',b).innerHTML=left?f.items.length:ic.check});
+    $$('[data-fr]',el).forEach(b=>{const f=FR.find(x=>x.id===b.dataset.fr),selected=frSelected(f);b.classList.toggle('used',selected);$('em',b).innerHTML=selected?ic.check:f.items.length});
     $$('[data-ci]',list).forEach(r=>{const f=first.get(r.dataset.ci);if(f==null){r.animate([{opacity:0,transform:'translateY(-10px)',filter:'blur(5px)',background:'color-mix(in srgb,var(--a3) 30%,transparent)'},{opacity:1,transform:'none',filter:'blur(0)',background:'transparent'}],{duration:600,easing:'cubic-bezier(.19,1,.22,1)'});return}
       const dy=f-r.getBoundingClientRect().top;if(Math.abs(dy)>1)r.animate([{transform:`translateY(${dy}px)`},{transform:'none'}],{duration:420,easing:'cubic-bezier(.19,1,.22,1)'})})};
   const auto=$('#mnauto',el);
@@ -4071,30 +4092,33 @@ function bindMarNew(el,{localCollections=true,renderMatches=mnRes,findMovie=id=>
       if(b.classList.contains('hit')&&!was.has(b.dataset.fr)){anyNew=true;b.animate([{boxShadow:'0 0 0 0 color-mix(in srgb,var(--a3) 70%,transparent)'},{boxShadow:'0 0 0 12px transparent'}],{duration:700,easing:'cubic-bezier(.19,1,.22,1)'})}});
     if(anyNew){auto.scrollTo({left:0,behavior:'smooth'});sfx('tick')}};
   let ta;const reautoSoon=()=>{clearTimeout(ta);ta=setTimeout(reauto,140)};
-  $('#mnt',el).oninput=e=>{S.mnew.t=e.target.value;reautoSoon()};
+  title.oninput=e=>{draft.t=e.target.value;draft.collectionTitle=null;reautoSoon()};
   // полёт постера из подсказки в строку списка: цель читается каждый кадр, поэтому прокрутка не сбивает приземление
-  const flyPoster=(r0,c)=>new Promise(res=>{const cl=document.createElement('span');cl.className='mnfly';cl.innerHTML=poster(catFilm(c),'sm');instantImgs(cl);document.body.appendChild(cl);
+  const flyPoster=(r0,c,current)=>new Promise(res=>{const cl=document.createElement('span');cl.className='mnfly';cl.innerHTML=poster(catFilm(c),'sm');instantImgs(cl);document.body.appendChild(cl);
     const e=bez(.3,.0,.15,1),t0=performance.now(),D=620;
-    const step=now=>{const t=Math.min(1,(now-t0)/D),k=e(t),tg=$(`[data-ci="${c.i}"] .mpost`,list),r1=tg?tg.getBoundingClientRect():r0;
+    const step=now=>{if(!current()){cl.remove();res();return}const t=Math.min(1,(now-t0)/D),k=e(t),tg=$(`[data-ci="${c.i}"] .mpost`,list),r1=tg?tg.getBoundingClientRect():r0;
       const x=r0.left+(r1.left-r0.left)*k,y=r0.top+(r1.top-r0.top)*k-Math.sin(Math.PI*k)*60,w=r0.width+(r1.width-r0.width)*k,hh=r0.height+(r1.height-r0.height)*k;
       cl.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${hh}px;transform:rotate(${(1-k)*-8}deg);opacity:${t<.08?t/.08:1}`;
       if(t<1){requestAnimationFrame(step);return}
       cl.remove();S.mnFly.delete(c.i);if(tg){tg.style.opacity='';tg.animate([{filter:'brightness(1.8)',transform:'scale(1.12)'},{filter:'none',transform:'none'}],{duration:420,easing:'cubic-bezier(.2,.9,.3,1.2)'})}buzz(4);res()};
     requestAnimationFrame(step)});
-  // автоподбор: название печатается само, фильмы по одному прилетают в список
-  let picking=false;
-  const autoPick=async b=>{if(picking)return;const f=FR.find(x=>x.id===b.dataset.fr),todo=frLeft(f);
-    if(!todo.length){b.animate([{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(5px)'},{transform:'none'}],{duration:300});sfx('tick');return}
-    picking=true;b.classList.add('busy');sfx('whoosh',1);buzz(10);document.activeElement?.blur();kbShow(false);
-    const nt=$('#mnt',el);if(!S.mnew.t.trim()){S.mnew.t='';for(const ch of f.t){S.mnew.t+=ch;nt.value=S.mnew.t;await new Promise(r=>setTimeout(r,30))}}
+  const autoPick=async b=>{if(draft.collectionBusy)return;const f=FR.find(x=>x.id===b.dataset.fr),todo=f.items;
+    if(!todo.length||frSelected(f)){sfx('tick');return}
+    const operation=Symbol(),current=()=>curId()==='marnew'&&S.mnew===draft&&q.isConnected&&draft.collectionBusy===operation;
+    nameMarathonCollection(draft,title,f.t);draft.items=[];S.mnFly.clear();
+    document.activeElement?.blur();kbShow(false);
+    if(!filmMotion()){draft.items=todo.slice();refresh();reauto();return}
+    draft.collectionBusy=operation;b.classList.add('busy');sfx('whoosh',1);buzz(10);
     const r0=($('.mnas',b)||b).getBoundingClientRect(),flights=[];
-    for(const c of todo){S.mnew.items.push(c);S.mnFly.add(c.i);refresh();sfx('tick');
+    for(const c of todo){if(!current())return;draft.items.push(c);S.mnFly.add(c.i);refresh();sfx('tick');
       const row=$(`[data-ci="${c.i}"]`,list);row&&row.scrollIntoView({block:'nearest',behavior:'smooth'});
-      flights.push(flyPoster(r0,c));await new Promise(r=>setTimeout(r,150))}
-    await Promise.all(flights);sfx('pick');buzz([10,30,10]);b.classList.remove('busy');reauto();
-    $('#mnfan',el).animate([{transform:'scale(.94)'},{transform:'scale(1.03)',offset:.6},{transform:'none'}],{duration:520,easing:'cubic-bezier(.2,.9,.3,1.2)'});picking=false};
+      flights.push(flyPoster(r0,c,current));await new Promise(r=>setTimeout(r,150))}
+    await Promise.all(flights);if(!current())return;
+    draft.collectionBusy=null;mnBar();sfx('pick');buzz([10,30,10]);b.classList.remove('busy');reauto();
+    $('#mnfan',el).animate([{transform:'scale(.94)'},{transform:'scale(1.03)',offset:.6},{transform:'none'}],{duration:520,easing:'cubic-bezier(.2,.9,.3,1.2)'})};
   auto.onclick=e=>{const b=e.target.closest('[data-fr]');b&&autoPick(b)};
-  $('#mnt',el).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();kbFocus(q)}};
+  if(localCollections)$('#mnreset').onclick=()=>{clearMarathonComposition(draft,title);refresh();reauto()};
+  title.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();kbFocus(q)}};
   let t;
   const search=()=>{
     clearTimeout(t);clearTimeout(ta);
@@ -4112,20 +4136,21 @@ function bindMarNew(el,{localCollections=true,renderMatches=mnRes,findMovie=id=>
   const add=id=>{const c=findMovie(id);if(!c||S.mnew.items.some(x=>x.i===id)||S.mnew.items.length>=200)return;S.mnew.items.push(c);sfx('pick');buzz([8,30,8]);refresh();
     $('#mnfan',el).animate([{transform:'scale(.94)'},{transform:'none'}],{duration:420,easing:'cubic-bezier(.2,.9,.3,1.2)'})};
   el.onpointerdown=e=>{if(e.target.closest('[data-mnadd]'))e.preventDefault()};   // клавиатура не прячется при добавлении
-  el.onclick=e=>{const a=e.target.closest('[data-mnadd]');if(a){add(a.dataset.mnadd);return}
+  el.onclick=e=>{if(draft.collectionBusy||draft.saving)return;const a=e.target.closest('[data-mnadd]');if(a){add(a.dataset.mnadd);return}
     const rm=e.target.closest('[data-rm]');if(rm){const row=rm.closest('[data-ci]'),id=row.dataset.ci;sfx('tick');
-      row.animate([{opacity:1},{opacity:0,transform:'translateX(40px)',filter:'blur(5px)'}],{duration:240,easing:'cubic-bezier(.4,0,1,1)'}).onfinish=()=>{S.mnew.items=S.mnew.items.filter(c=>c.i!==id);refresh()}}};
+      row.animate([{opacity:1},{opacity:0,transform:'translateX(40px)',filter:'blur(5px)'}],{duration:240,easing:'cubic-bezier(.4,0,1,1)'}).onfinish=()=>{if(row.isConnected&&S.mnew===draft){draft.items=draft.items.filter(c=>c.i!==id);refresh()}}}};
   // перетаскивание за ручку: строка едет за пальцем, остальные расступаются; при отпускании — новый порядок без скачка
-  list.onpointerdown=e=>{const h=e.target.closest('[data-drag]');if(!h)return;e.preventDefault();
+  list.onpointerdown=e=>{const h=e.target.closest('[data-drag]');if(!h||draft.collectionBusy||draft.saving)return;e.preventDefault();
     const row=h.closest('[data-ci]'),rows=$$('[data-ci]',list),from=rows.indexOf(row),H=row.offsetHeight;let to=from;const y0=e.clientY;
     try{h.setPointerCapture(e.pointerId)}catch(_){}row.classList.add('drag');buzz(6);
     h.onpointermove=ev=>{const dy=ev.clientY-y0;row.style.transform=`translateY(${dy}px) scale(1.02)`;
       const nt=Math.max(0,Math.min(rows.length-1,from+Math.round(dy/H)));if(nt!==to){to=nt;sfx('tick');buzz(4)}
       rows.forEach((r,i)=>{if(r===row)return;const s=from<to&&i>from&&i<=to?-H:from>to&&i<from&&i>=to?H:0;r.style.transform=s?`translateY(${s}px)`:''})};
     h.onpointerup=h.onpointercancel=()=>{h.onpointermove=h.onpointerup=h.onpointercancel=null;
+      if(!row.isConnected||S.mnew!==draft)return;
       const first=new Map(rows.map(r=>[r.dataset.ci,r.getBoundingClientRect().top]));
       const it=S.mnew.items.splice(from,1)[0];S.mnew.items.splice(to,0,it);rows.forEach(r=>{r.style.transform='';r.classList.remove('drag')});refresh(first)}};
-  list.onkeydown=e=>{const h=e.target.closest('[data-drag]');if(!h||!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();
+  list.onkeydown=e=>{const h=e.target.closest('[data-drag]');if(!h||draft.collectionBusy||draft.saving||!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();
     const id=h.closest('[data-ci]').dataset.ci,i=S.mnew.items.findIndex(c=>c.i===id),j=i+(e.key==='ArrowUp'?-1:1);if(j<0||j>=S.mnew.items.length)return;
     const it=S.mnew.items.splice(i,1)[0];S.mnew.items.splice(j,0,it);refresh();$(`[data-ci="${id}"] [data-drag]`,list).focus()};
   mnBar();
@@ -7499,20 +7524,70 @@ function fsResults(q){const n=norm(q.trim());
   let h='';if(mine.length)h+=`<div class="fsl">В коллекции</div>${mine.map(f=>fsRow(f,1)).join('')}`;
   if(list.length)h+=`<div class="fsl">${n?'Новые':'Лучшее в каталоге'}</div>${list.map(c=>fsRow({...catFilm(c),i:c.i,s:c.s},0)).join('')}`;
   return h||'<div class="empty">Ничего не нашлось</div>'}
-/* одно меню за «+»: «Найти» — поиск в коллекции и новых, «Подобрать» — умный подбор там же */
-function setFsMode(m,anim=true){const sh=$('#fsheet'),seg=$('#fsmode');S.fsm=m;sh.classList.toggle('reco',m==='reco');seg.style.setProperty('--i',m==='reco'?1:0);
-  $$('[data-fsm]',seg).forEach(b=>b.classList.toggle('on',b.dataset.fsm===m));
-  if(m==='reco'){document.activeElement?.blur();kbShow(false);const box=$('#fsreco');box.innerHTML=recoInner();bindReco(box);if(anim)stagger(box)}
-  else{if(anim)setTimeout(()=>kbFocus($('#fsq')),120)}
+function openFilmCollectionDraft(draft){S.mnew=draft;S.mnFly.clear();closeFS();go('marnew')}
+function bindFilmCollections(box,{
+  find=term=>FR.filter(f=>f.items.length>=2&&(!term||frHit(f,term))).map(f=>({title:f.t,count:f.items.length,items:f.items})),
+  load=choice=>({t:choice.title,collectionTitle:choice.title,items:choice.items.slice()}),
+  open=openFilmCollectionDraft,
+}={}){
+  box.innerHTML=`<label class="glass search mnsearch"><span>${ic.search}</span><input type="search" placeholder="Режиссёр или франшиза" aria-label="Режиссёр или франшиза" autocomplete="off" enterkeyhint="search"><span class="mnsearch-light" aria-hidden="true"></span></label>
+    <p class="mncollection-note" role="status"></p><div class="glass list fclist"></div>`;
+  const query=$('input',box),list=$('.fclist',box);
+  let version=0,timer,choices=[],opening=false;
+  const active=()=>query.isConnected&&S.fsm==='collections'&&$('#fsheet').classList.contains('on');
+  const search=(immediate=false)=>{
+    clearTimeout(timer);
+    const request=++version,term=query.value.trim(),current=()=>active()&&request===version;
+    opening=false;choices=[];list.replaceChildren();box.scrollTop=0;
+    showMarathonSearch(query,true);
+    const run=async()=>{
+      if(!current())return;
+      try{
+        const found=await find(term,current);
+        if(!current())return;
+        choices=found;
+        list.innerHTML=choices.map(({title,count,source},index)=>`<button type="button" class="rw" data-fscollection="${index}"><span class="ic" aria-hidden="true">${pic().all}</span>
+          <span><b>${esc2(title)}</b>${count>0?`<small>${Number(count)} в подборке</small>`:source?.startsWith('director:')?'<small>Режиссёр</small>':''}</span>${syChev()}</button>`).join('');
+        showMarathonSearch(query,false,choices.length?'':'Ничего не нашлось');
+        if(term)revealMarathonMatches(list,'[data-fscollection]');
+      }catch{if(current())showMarathonSearch(query,false,'Подборки сейчас недоступны')}
+    };
+    if(immediate)void run();else timer=setTimeout(run,300);
+  };
+  query.oninput=e=>{if(!e.isComposing)search()};
+  query.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();search(true)}};
+  list.onclick=async e=>{
+    const card=e.target.closest('[data-fscollection]'),choice=card&&choices[Number(card.dataset.fscollection)];
+    if(!choice||opening)return;
+    const request=version,current=()=>active()&&version===request;
+    opening=true;card.disabled=true;showMarathonSearch(query,true);
+    try{
+      const draft=await load(choice);
+      if(!current())return;
+      if(draft)open(draft);else showMarathonSearch(query,false,'В каталоге меньше двух подтверждённых частей');
+    }catch{if(current())showMarathonSearch(query,false,'Не удалось загрузить состав. Нажмите на подборку ещё раз')}
+    finally{if(current()){opening=false;card.disabled=false}}
+  };
+  search(true);
+}
+function focusFilmSearch(delay){setTimeout(()=>{if(S.fsm==='find'&&$('#fsheet').classList.contains('on'))kbFocus($('#fsq'))},delay)}
+function setFsMode(m,anim=true){const sh=$('#fsheet'),seg=$('#fsmode'),tabs=$$('[data-fsm]',seg);
+  const index=tabs.findIndex(b=>b.dataset.fsm===m),shift=index<Number(seg.style.getPropertyValue('--i'))?-24:24;
+  S.fsm=m;sh.classList.toggle('reco',m==='reco');sh.classList.toggle('collections',m==='collections');seg.style.setProperty('--i',index);
+  tabs.forEach(b=>{const on=b.dataset.fsm===m;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});
+  const box=$('#'+tabs[index].getAttribute('aria-controls'));
+  if(m!=='find'){if(isField(document.activeElement))document.activeElement.blur();kbShow(false)}
+  if(m==='reco'){box.innerHTML=recoInner();bindReco(box);if(anim)stagger(box)}
+  if(m==='collections')bindFilmCollections(box);
+  if(m==='find'&&anim)focusFilmSearch(120);
   if(anim){
     if(filmMotion()){
-      const box=m==='reco'?$('#fsreco'):$('#fsres');
-      if(fadeFilmContent()){box.animate([{opacity:0,transform:`translateX(${m==='reco'?24:-24}px)`,filter:'blur(6px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:420,easing:'cubic-bezier(.19,1,.22,1)'});blurPulse(10,380)}
-      else moveFilmContent(box,m==='reco'?24:-24);
+      if(mbK&&fadeFilmContent()){box.animate([{opacity:0,transform:`translateX(${shift}px)`,filter:'blur(6px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:420,easing:'cubic-bezier(.19,1,.22,1)'});blurPulse(10,380)}
+      else moveFilmContent(box,shift);
     }
     sfx('tick');buzz(5)}}
-function openFS(mode='find'){const sh=$('#fsheet');$('#fsq').value='';$('#fsres').innerHTML=fsResults('');setFsMode(mode,false);stagger(sh);
-  sh.classList.add('on');sh.setAttribute('aria-hidden','false');$('#fsscrim').classList.add('on');if(mode==='find')setTimeout(()=>kbFocus($('#fsq')),260)}
+function openFS(mode='find'){const sh=$('#fsheet');$('#fsq').value='';$('#fsres').innerHTML=fsResults('');
+  sh.classList.add('on');sh.setAttribute('aria-hidden','false');$('#fsscrim').classList.add('on');setFsMode(mode,false);stagger(sh);if(mode==='find')focusFilmSearch(260)}
 function closeFS(){const sh=$('#fsheet');document.activeElement?.blur();kbShow(false);sh.classList.remove('on');sh.setAttribute('aria-hidden','true');$('#fsscrim').classList.remove('on');
   if(S.sub==='savedCat'&&S.cat==='movies'){const el=$('.screen[data-s="savedCat"]'),y=el.scrollTop;el.innerHTML=R.savedCat();after('savedCat',el);stagger(el);el.scrollTop=y}}
 (()=>{const sh=$('#fsheet'),res=$('#fsres');$('#fsBack').innerHTML=ic.back;$('#fsIco').innerHTML=ic.search;

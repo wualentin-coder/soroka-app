@@ -387,6 +387,45 @@ const toPart = choice => choice.part || {
 const storyKey = items => items.map(item => item.i).sort().join('|');
 const releaseDate = item => item.part?.released || item.record.released || (item.y ? item.y + '-01-01' : '9999');
 const releaseOrder = items => [...items].sort((a, b) => releaseDate(a).localeCompare(releaseDate(b)));
+async function findMarathonCollections(term, current) {
+  const options = { query: term, discover: true };
+  let answer;
+  try {
+    answer = await universe('search', options);
+  } catch (error) {
+    const unavailable = error.message === 'catalog_unavailable' || error.message === 'universe_unavailable' || error.status >= 500;
+    if (!term || !unavailable || !current()) throw error;
+    await new Promise(resolve => setTimeout(resolve, 600));
+    if (!current()) throw error;
+    answer = await universe('search', options);
+  }
+  return (answer.items || []).filter(choice => choice?.source && choice.title);
+}
+async function readMarathonCollection(choice) {
+  const answer = await universe('open', { source: choice.source });
+  const parts = new Map();
+  for (const part of answer.parts || []) {
+    if (parts.size >= 200) break;
+    if (/^tt\d{1,12}$/.test(part?.imdbId) && part.title && !parts.has(part.imdbId)) parts.set(part.imdbId, marathonItem(part));
+  }
+  if (parts.size < 2) return null;
+  const items = releaseOrder([...parts.values()]);
+  return { name: answer.title || choice.title, items, limited: answer.limited,
+    collection: { source: answer.source || choice.source, key: storyKey(items), description: answer.description } };
+}
+const localFilmCollections = bindFilmCollections;
+bindFilmCollections = box => localFilmCollections(box, {
+  find: findMarathonCollections,
+  async load(choice) {
+    const found = await readMarathonCollection(choice);
+    if (!found) return null;
+    return { t: found.name, collectionTitle: found.name, items: found.items, collection: found.collection, orderMode: 'release' };
+  },
+  open(draft) {
+    marathonDraft = editingMarathon = null;
+    openFilmCollectionDraft(draft);
+  },
+});
 const orderItems = (items, mode) => {
   if (mode === 'release') return releaseOrder(items);
   if (mode !== 'story') return items;
@@ -495,7 +534,6 @@ bindMarNew = screen => {
   let selectionMessage = '';
   let request = 0;
   let timer;
-  let busy = false;
   const pending = new Set();
   const failed = new Set();
   const availableMovies = () => {
@@ -519,7 +557,7 @@ bindMarNew = screen => {
   function renderChoices(reveal = false) {
     shelf.innerHTML = choices.map((choice, index) => {
       const art = (choice.preview || []).map(part => `<span class="mpa">${poster(catFilm(marathonItem(part)), 'sm')}</span>`).join('');
-      return `<button type="button" class="glass mna${query.value.trim() ? ' hit' : ''}" data-mn-choice="${index}" aria-label="${esc2(choice.title)}"${busy ? ' disabled' : ''}>
+      return `<button type="button" class="glass mna${query.value.trim() ? ' hit' : ''}" data-mn-choice="${index}" aria-label="${esc2(choice.title)}"${draft.collectionBusy ? ' disabled' : ''}>
         ${art ? `<span class="mnas" aria-hidden="true">${art}</span>` : ''}<b>${esc2(choice.title)}</b><em>${Number(choice.count) || (directorCollection(choice.source) ? 'Фильмы' : '')}</em></button>`;
     }).join('');
     instantImgs(shelf);
@@ -554,18 +592,6 @@ bindMarNew = screen => {
       return;
     }
     const current = () => active() && version === request && lease === libraryLease();
-    async function findCollections() {
-      const options = { query: term, discover: true };
-      try {
-        return await universe('search', options);
-      } catch (error) {
-        const unavailable = error.message === 'catalog_unavailable' || error.message === 'universe_unavailable' || error.status >= 500;
-        if (!term || !unavailable || !current()) throw error;
-        await new Promise(resolve => setTimeout(resolve, 600));
-        if (!current()) throw error;
-        return universe('search', options);
-      }
-    }
     async function lookup(kind, requestResult, applyResult) {
       pending.add(kind);
       renderStatus();
@@ -581,8 +607,8 @@ bindMarNew = screen => {
     const start = () => {
       timer = undefined;
       if (!current()) return;
-      void lookup('collections', findCollections, answer => {
-        choices = (answer.items || []).filter(choice => choice?.source && choice.title);
+      void lookup('collections', () => findMarathonCollections(term, current), matches => {
+        choices = matches;
         if (!term) starters = choices;
         renderChoices(Boolean(term));
       });
@@ -613,31 +639,25 @@ bindMarNew = screen => {
   shelf.addEventListener('click', async event => {
     const card = event.target.closest('[data-mn-choice]');
     const selected = card && choices[Number(card.dataset.mnChoice)];
-    if (busy || draft.saving || !selected) return;
-    busy = true;
-    draft.collectionBusy = true;
+    if (draft.collectionBusy || draft.saving || !selected) return;
+    const operation = Symbol();
+    draft.collectionBusy = operation;
     mnBar();
     card.disabled = true;
     const searchVersion = request;
     selectionMessage = 'Загружаю состав…';
     renderStatus();
     try {
-      const answer = await universe('open', { source: selected.source });
-      if (!active()) return;
-      const have = new Set(draft.items.map(item => item.i));
-      const parts = (answer.parts || []).filter(part => /^tt\d{1,12}$/.test(part.imdbId) && part.title);
-      if (parts.length < 2) { selectionMessage = 'В каталоге меньше двух подтверждённых частей'; return; }
-      const added = [];
-      for (const part of parts) {
-        if (have.has(part.imdbId) || have.size >= 200) continue;
-        have.add(part.imdbId);
-        added.push(marathonItem(part));
+      const found = await readMarathonCollection(selected);
+      if (!active() || draft.collectionBusy !== operation) return;
+      if (!found) { selectionMessage = 'В каталоге меньше двух подтверждённых частей'; return; }
+      if (found.collection.source === draft.collection?.source && found.collection.key === storyKey(draft.items)) {
+        selectionMessage = 'Эта подборка уже в марафоне';
+        return;
       }
-      if (!added.length) { selectionMessage = 'Эта подборка уже в марафоне'; return; }
-      if (!draft.t.trim()) title.value = draft.t = answer.title || selected.title;
-      const collectionIds = [...new Set(parts.map(part => part.imdbId))].sort().join('|');
-      draft.collection = { source: answer.source || selected.source, key: collectionIds, description: answer.description };
-      draft.items = releaseOrder([...draft.items, ...added]);
+      nameMarathonCollection(draft, title, found.name);
+      draft.collection = found.collection;
+      draft.items = found.items;
       draft.orderMode = 'release';
       orderedIds = initialIds();
       refresh();
@@ -649,30 +669,42 @@ bindMarNew = screen => {
       }
       sfx('pick');
       buzz(8);
-      selectionMessage = answer.limited ? 'Показаны первые 200 частей' : '';
+      selectionMessage = found.limited ? 'Показаны первые 200 частей' : '';
     } catch {
-      selectionMessage = 'Не удалось загрузить состав. Нажмите на подборку ещё раз';
+      if (draft.collectionBusy === operation) selectionMessage = 'Не удалось загрузить состав. Нажмите на подборку ещё раз';
     } finally {
-      busy = draft.collectionBusy = false;
-      if (active()) {
-        if (request !== searchVersion) selectionMessage = '';
-        renderChoices();
-        renderStatus();
-        mnBar();
+      if (draft.collectionBusy === operation) {
+        draft.collectionBusy = null;
+        if (active()) {
+          if (request !== searchVersion) selectionMessage = '';
+          renderChoices();
+          renderStatus();
+          mnBar();
+        }
       }
     }
   });
+  $('#mnreset').onclick = () => {
+    if (!active() || draft.saving) return;
+    clearMarathonComposition(draft, title);
+    orderedIds = initialIds();
+    selectionMessage = '';
+    refresh();
+    repaintOrder();
+    renderChoices();
+    renderStatus();
+  };
   function bindOrder() {
     const panel = $('[data-mn-order]', screen);
     if (!panel) return;
     panel.onclick = async event => {
       const button = event.target.closest('[data-mn-mode]');
       const mode = button?.dataset.mnMode;
-      if (!mode || busy || draft.saving || draft.items.length < 2 || mode === draft.orderMode && initialIds() === orderedIds && (mode !== 'story' || storyOrders.has(storyKey(draft.items)))) return;
+      if (!mode || draft.collectionBusy || draft.saving || draft.items.length < 2 || mode === draft.orderMode && initialIds() === orderedIds && (mode !== 'story' || storyOrders.has(storyKey(draft.items)))) return;
       const note = $('[data-mn-order-note]', panel);
       const expected = initialIds();
-      busy = true;
-      draft.collectionBusy = true;
+      const operation = Symbol();
+      draft.collectionBusy = operation;
       mnBar();
       try {
         if (mode === 'story') {
@@ -682,7 +714,7 @@ bindMarNew = screen => {
             return;
           }
         }
-        if (!active() || expected !== initialIds()) return;
+        if (!active() || draft.collectionBusy !== operation || expected !== initialIds()) return;
         draft.items = orderItems(draft.items, mode);
         draft.orderMode = mode;
         orderedIds = initialIds();
@@ -690,7 +722,12 @@ bindMarNew = screen => {
         repaintOrder();
       } catch {
         if (active()) note.textContent = 'Не удалось проверить хронологию. Нажмите ещё раз';
-      } finally { busy = draft.collectionBusy = false; if (active()) mnBar(); }
+      } finally {
+        if (draft.collectionBusy === operation) {
+          draft.collectionBusy = null;
+          if (active()) mnBar();
+        }
+      }
     };
   }
   draft.readOrderMode = () => initialIds() === orderedIds ? draft.orderMode || 'manual' : 'manual';
@@ -701,7 +738,6 @@ const rawMarBar = mnBar;
 mnBar = () => {
   rawMarBar();
   const button = $('#mnsave');
-  if (S.mnew.collectionBusy || S.mnew.saving) button.disabled = true;
   if (editingMarathon && S.mnew.items.length >= 2 && !S.mnew.saving) button.textContent = 'Сохранить марафон';
 };
 function replaceMarathon(row) {
