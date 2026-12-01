@@ -314,7 +314,7 @@ export function prototypeWorkout({ request, refresh, lastWeight, watch, review }
     const { card, values, entry, selected } = state;
     const { exercise } = entry;
     const timed = exercise.mode === 'timed', item = values.find(v => v.index === selected);
-    card.querySelector('.splh small').textContent = 'Записано ' + values.length + ' из ' + exercise.sets + ' · нажми число, чтобы поправить';
+    card.querySelector('.splh small').textContent = 'Записано · ' + values.length + ' из ' + exercise.sets;
     const cells = card.querySelector('.splc');
     const length = Math.max(exercise.sets, ...values.map(v => v.index));
     while (cells.children.length < length) cells.append(document.createElement('span'));
@@ -373,9 +373,8 @@ export function prototypeWorkout({ request, refresh, lastWeight, watch, review }
       const values = recordedValues(entry);
       setLog = { key, card, entry, values, selected: values.at(-1)?.index, version: 0, pending: null, touched: 0 };
       const head = card.querySelector('.splh');
-      // Кнопки числа подходов — внизу карточки и с подписью: «−»/«+» в заголовке путали с повторами.
-      card.insertAdjacentHTML('beforeend', '<span class="splog-count"><button type="button" class="glass" data-count="-1" aria-label="Убрать подход">' + spI.minus
-        + '<span>Убрать подход</span></button><button type="button" class="glass" data-count="1" aria-label="Добавить подход">' + spI.plus + '<span>Добавить подход</span></button></span>');
+      head.insertAdjacentHTML('beforeend', '<span class="splog-count"><button type="button" class="glass" data-count="-1" aria-label="Убрать подход">' + spI.minus
+        + '</button><button type="button" class="glass" data-count="1" aria-label="Добавить подход">' + spI.plus + '</button></span>');
       if (!card.querySelector('[data-spstep=lkg]') && !exercise.bodyweight && (exercise.mode !== 'timed' || exercise.load || /^(bb|db)_/.test(exercise.exercise_id || '') || values.some(v => v.weight != null))) {
         card.querySelector('.spctl').insertAdjacentHTML('afterbegin', spStep('lkg', '—', 'кг'));
       }
