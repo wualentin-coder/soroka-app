@@ -434,7 +434,40 @@ bindFilms = screen => {
   }, true);
   if (!marathonsLoaded && !marathonsPending) void loadMarathons();
   $('[data-newmar]', screen).addEventListener('click', () => { marathonDraft = null; editingMarathon = null; });
+  bindDeckBackdrop(screen, $deck);
 };
+// За стопкой — обложка верхнего фильма во всю ширину (как задник карточки); при перетасовке
+// новая плавно проступает поверх старой. Размытие у картинки, затухание — маской обёртки.
+function bindDeckBackdrop(screen, deck) {
+  const wrap = deck?.closest('.deckw');
+  if (!wrap) return;
+  let current = '';
+  const sync = () => {
+    if (!wrap.isConnected) { observer.disconnect(); return; }
+    const top = $('.dcard[data-k="0"]', deck);
+    const url = top ? filmById(top.dataset.film)?.img || '' : '';
+    if (url === current) return;
+    current = url;
+    const old = $$(':scope > .dbg', wrap);
+    if (url) {
+      const layer = document.createElement('i');
+      layer.className = 'dbg';
+      layer.setAttribute('aria-hidden', 'true');
+      layer.innerHTML = `<img src="${esc2(url)}" alt="" referrerpolicy="no-referrer" draggable="false">`;
+      const img = layer.firstChild;
+      wrap.prepend(layer);
+      const show = () => { layer.classList.add('on'); };
+      if (img.complete && img.naturalWidth) show(); else { img.onload = show; img.onerror = () => layer.remove(); }
+    }
+    for (const node of old) {
+      node.classList.remove('on');
+      setTimeout(() => node.remove(), 900);
+    }
+  };
+  const observer = new MutationObserver(() => requestAnimationFrame(sync));
+  observer.observe(deck, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-k', 'data-film'] });
+  sync();
+}
 
 
 const filmCardStyle = document.createElement('style');
@@ -478,6 +511,8 @@ filmCardStyle.textContent = `
   .fserh>span:first-child small:last-child{font-size:13px;color:var(--text);font-variant-numeric:tabular-nums}
   .fperson{padding:0 14px}
   .fperson i{display:none}
+  /* Лента актёров уходит за края блока плавно, а не обрезается */
+  .fcast{-webkit-mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 28px),transparent)}
   .fser2 .fsall{display:block;margin-top:12px;padding:0;background:none;border-radius:0;color:var(--a4);font:600 13px Manrope,sans-serif}
   .fser2{margin-top:12px}
   #rnum:empty{display:none}
@@ -547,6 +582,12 @@ filmCardStyle.textContent = `
   .fhero .fstill.poster img{inset:-24px;width:calc(100% + 48px);height:calc(100% + 48px);object-position:center 22%;filter:blur(10px) brightness(.55) saturate(1.15)}
   .fhero .fstill.shown img{transition:none}
   .fhero .fstill ~ .fback{opacity:.25}
+  .deckw .dbg{position:absolute;left:-16px;right:-16px;top:-70px;bottom:-70px;z-index:0;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .8s ease;
+    -webkit-mask-image:linear-gradient(transparent,#000 22%,#000 62%,transparent);mask-image:linear-gradient(transparent,#000 22%,#000 62%,transparent)}
+  .deckw .dbg.on{opacity:1}
+  .deckw .dbg img{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);object-fit:cover;filter:blur(20px) brightness(.5) saturate(1.25)}
+  .deckw .deck{z-index:1}
+  .deckw .dbg ~ .dglow{opacity:.35}
   .fanim{animation:fanim-up .5s var(--fd,120ms) cubic-bezier(.2,.8,.2,1) both}
   @keyframes fanim-up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:reduce){.fanim{animation:none}}

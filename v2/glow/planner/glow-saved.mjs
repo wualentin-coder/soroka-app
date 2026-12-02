@@ -1,6 +1,6 @@
 import { showPlanTicket } from './glow-plan-tickets.mjs';
 import { adoptNotes, openSavedNote } from './glow-notes.mjs';
-import { libraryReady, libraryScreens, rowId, setLibrary } from './glow-library-store.mjs';
+import { libraryReady, libraryScreens, rowId, safeURL, setLibrary } from './glow-library-store.mjs';
 import { openRecordEditor } from './glow-library-form.mjs';
 import { adoptLibraryItems, editLibraryItem, openMaterial, releaseAddressMap } from './glow-library-items.mjs';
 import { adoptListsAndRecipes, deleteList, editListOrRecipe } from './glow-library-lists.mjs';
@@ -99,16 +99,52 @@ export function adoptSaved(snapshot, dateDistance, validTime, clock) {
       const detail = ticketRow ? [ticketRow.when, ticketRow.where].filter(Boolean).join(' · ')
         : category === 'notes' ? window.flowNoteInk.unpack(record.description).body
           : record.description || record.summary || record.address || record.note || record.url || record.topic || '';
+      // Недавнее как в прототипе: у фильма/рецепта/товара — картинка во всю карточку,
+      // у списка — полоска выполненного, билеты и материалы — во всю ширину.
+      const items = category === 'lists' && Array.isArray(record.items) ? record.items.filter(item => item && item.kind !== 'group') : [];
       SAVED.push({ c: category, k: catName(category), t: plain(record.title || record.name) || 'Без названия',
-        p: plain(detail).slice(0, 220), ticketRow, id: record.id, stamp: Date.parse(record.created || record.created_at) || 0 });
+        p: plain(detail).slice(0, 220), ticketRow, id: record.id, stamp: Date.parse(record.created || record.created_at) || 0,
+        img: category === 'movies' ? safeURL(record.coverPath) : ['recipes', 'products'].includes(category) ? safeURL(record.image) : '',
+        v: items.length ? items.filter(item => item.done).length / items.length : null,
+        wide: ['tickets', 'links'].includes(category) });
     }
   }
   SAVED.sort((a, b) => b.stamp - a.stamp);
   SAVED.forEach((row, index) => { row.index = index; });
 }
 
-itemCard = (row, index) => prototypeCard({ ...row, t: esc2(row.t), p: esc2(row.p), k: esc2(row.k) }, index)
+itemCard = (row, index) => (row.img
+  ? `<button class="glass card poster rimgc${row.wide ? ' wide' : ''} in press" style="animation-delay:${index * 50}ms"><span class="art"><img src="${esc2(row.img)}" alt="" loading="lazy"
+      referrerpolicy="no-referrer" draggable="false" onerror="this.remove()"></span><span class="cap"><span class="k">${esc2(row.k)}</span><b style="display:block">${esc2(row.t)}</b></span></button>`
+  : prototypeCard({ ...row, t: esc2(row.t), p: esc2(row.p), k: esc2(row.k), poster: null }, index))
   .replace('<button ', `<button data-glow-saved="${row.index}" `);
+// Недавнее — шесть записей; широкие карточки не оставляют дыр в сетке.
+const prototypeSaved = R.saved;
+R.saved = () => {
+  const view = document.createElement('template');
+  view.innerHTML = prototypeSaved();
+  const recent = view.content.querySelector('#recent');
+  if (recent) {
+    // Нечётная обычная карточка осталась бы одна в ряду — растягиваем её на всю ширину.
+    const rows = SAVED.slice(0, 6).map(row => ({ ...row }));
+    const halves = rows.filter(row => !row.wide);
+    if (halves.length % 2) ([...halves].reverse().find(row => !row.img) || halves.at(-1)).wide = true;
+    recent.innerHTML = rows.map((row, index) => itemCard(row, index)).join('');
+  }
+  return view.innerHTML;
+};
+const recentStyle = document.createElement('style');
+recentStyle.textContent = `
+  #recent{grid-auto-flow:row dense}
+  #recent .card.rimgc{min-height:220px;position:relative;overflow:hidden;justify-content:flex-end;padding:0}
+  #recent .card.rimgc .art{position:absolute;inset:0;background:#0a0a0e}
+  #recent .card.rimgc .art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  #recent .card.rimgc .art::after{background:linear-gradient(180deg,transparent 38%,rgba(6,5,9,.55) 62%,rgba(6,5,9,.92))}
+  #recent .card.rimgc .cap{position:relative;z-index:1;display:grid;gap:4px;padding:14px 16px 16px;text-align:left}
+  #recent .card.wide{min-height:0}
+  #recent .card.rimgc.wide{min-height:180px}
+  #recent .card.wide p{-webkit-line-clamp:2}`;
+document.head.append(recentStyle);
 
 function bindResults(container) {
   for (const button of $$('[data-glow-saved]', container)) {
