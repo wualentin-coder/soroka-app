@@ -15,6 +15,34 @@
     #env[data-optical-background]::after { visibility: hidden; }
     .glow-background-media, .glow-background-art { position: absolute; inset: 0; pointer-events: none; }
     .glow-background-media { overflow: hidden; background: var(--ink); }
+    .glow-background-media[data-fit="vertical"] {
+      background: var(--background-crossfade, linear-gradient(transparent, transparent)),
+        linear-gradient(180deg, var(--background-head) var(--background-pad-y),
+        var(--background-tail) calc(100% - var(--background-pad-y)));
+    }
+    .glow-background-media[data-fit="horizontal"] {
+      background: var(--background-crossfade, linear-gradient(transparent, transparent)),
+        linear-gradient(90deg, #070910, var(--background-head) var(--background-pad-x),
+        var(--background-tail) calc(100% - var(--background-pad-x)), #070910);
+    }
+    .glow-background-media:not([data-drift]) .glow-background-art {
+      inset: var(--background-pad-y, 0px) var(--background-pad-x, 0px);
+    }
+    .glow-background-art {
+      translate: var(--glow-tilt-x, 0px) var(--glow-tilt-y, 0px);
+    }
+    .glow-background-media[data-fit] .glow-background-art::after {
+      content: ''; position: absolute; inset: 0;
+      background: var(--background-crossfade, linear-gradient(transparent, transparent)),
+        linear-gradient(var(--background-feather), var(--background-head), transparent 11%,
+        transparent 85%, var(--background-tail));
+    }
+    #env[data-glow-tilt-active] .glow-background-media[data-fit="vertical"] {
+      --background-crossfade: linear-gradient(90deg,#080c17,transparent 9%,transparent 91%,#080c17);
+    }
+    #env[data-glow-tilt-active] .glow-background-media[data-fit="horizontal"] {
+      --background-crossfade: linear-gradient(180deg,#080c17,transparent 9%,transparent 91%,#080c17);
+    }
     .glow-background-media[data-drift] .glow-background-art {
       inset: calc(-1 * var(--background-margin));
       animation: var(--background-drift) 14s linear var(--background-phase) infinite;
@@ -26,6 +54,7 @@
     .glow-background-media[data-drift] .glow-background-art > :is(img, canvas) { object-fit: cover; }
     .glow-background-art > :is(video, canvas) { visibility: hidden; }
     .glow-background-media[data-frame="video"] video,
+    .glow-background-media[data-frame="blur"] video,
     .glow-background-media[data-frame="blur"] canvas { visibility: visible; }
     .glow-background-media::after {
       content: ''; position: absolute; inset: 0;
@@ -85,7 +114,6 @@
     .glow-background-strength { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; }
     .glow-background-strength input { grid-column: 1 / -1; min-height: 44px; margin: 0; }
     .glow-background-strength output { color: var(--muted); font-variant-numeric: tabular-nums; }
-    #phone:has(#env[data-optical-background]) .syrow:has([data-background="tilt"]) { display: none; }
     .glow-background-strength input:focus-visible {
       outline: 2px solid var(--a3); outline-offset: 2px;
     }
@@ -153,8 +181,8 @@
     ['prism', { name: 'Призма', phase: -1.8, margin: 22 }],
     ['fluted', { name: 'Рифлёное стекло', phase: -3.8, margin: 16 }],
     ['amber', { name: 'Янтарные дуги', phase: -2.3, margin: 17 }],
-    ['upward', { name: 'Дуги вверх', clip: true }],
-    ['sliding', { name: 'Боковое стекло', clip: true }],
+    ['upward', { name: 'Дуги вверх', clip: 480 / 960, head: '#070b1a', tail: '#22223b' }],
+    ['sliding', { name: 'Боковое стекло', clip: 540 / 960, head: '#080f24', tail: '#202942' }],
   ]);
   const mediaRoot = new URL('./assets/ambient/', document.currentScript.src);
   const backgroundSelectModule = new URL('./planner/practice/flow-ui/flow-select.js', document.currentScript.src);
@@ -175,9 +203,15 @@
   }
 
   const blurKey = 'flow-glow-background-blur-v1';
+  const speedKey = 'flow-glow-background-speed-v1';
   const blurValue = value => Math.min(100, Math.max(0, Math.round(Number(value) || 0)));
+  const speedValue = value => Math.min(150, Math.max(50, Math.round(Number(value) || 100)));
   let blur = 0;
-  try { blur = blurValue(localStorage.getItem(blurKey)); } catch {}
+  let speed = 100;
+  try {
+    blur = blurValue(localStorage.getItem(blurKey));
+    speed = speedValue(localStorage.getItem(speedKey));
+  } catch {}
 
   const layer = document.createElement('div');
   layer.className = 'glow-background-media';
@@ -200,6 +234,32 @@
   const hasVideoCallback = typeof video.requestVideoFrameCallback === 'function';
   const motionAllowed = () => !document.hidden && !suspended && !phone.classList.contains('calm')
     && (document.documentElement.dataset.motion === 'on' || !reducedMotion.matches);
+  const videoCanvasWidth = document.documentElement.hasAttribute('data-glow-android') ? 164 : 280;
+
+  function fitBackground() {
+    const option = backgrounds.get(selected);
+    const ratio = option?.clip;
+    if (!ratio) {
+      layer.removeAttribute('data-fit');
+      return;
+    }
+    const { width, height } = layer.getBoundingClientRect();
+    if (!width || !height) return;
+    const gutter = env.hasAttribute('data-glow-tilt-active') ? 9 : 0;
+    const padX = Math.max(gutter, (width - (height - 2 * gutter) * ratio) / 2);
+    const padY = Math.max(gutter, (height - (width - 2 * gutter) / ratio) / 2);
+    layer.style.setProperty('--background-pad-x', `${padX}px`);
+    layer.style.setProperty('--background-pad-y', `${padY}px`);
+    const vertical = width / height <= ratio;
+    if (padY > 1 || padX > 1) {
+      layer.dataset.fit = vertical ? 'vertical' : 'horizontal';
+      layer.style.setProperty('--background-feather', vertical ? '180deg' : '90deg');
+    } else layer.removeAttribute('data-fit');
+  }
+
+  function displayFrame(next) {
+    if (layer.dataset.frame !== next) layer.dataset.frame = next;
+  }
 
   function paintBackground() {
     const fromVideo = clipUrl && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA;
@@ -207,10 +267,11 @@
     const width = fromVideo ? video.videoWidth : image.naturalWidth;
     const height = fromVideo ? video.videoHeight : image.naturalHeight;
     if (!blur || !width || !context) {
-      layer.dataset.frame = fromVideo ? 'video' : 'image';
+      displayFrame(fromVideo ? 'video' : 'image');
       return;
     }
-    const quality = 'filter' in context ? Math.min(1, 280 / width) : 1 / (1 + blur * .055);
+    const widthLimit = fromVideo ? videoCanvasWidth : 280;
+    const quality = 'filter' in context ? Math.min(1, widthLimit / width) : 1 / (1 + blur * .055);
     const drawWidth = Math.max(1, Math.round(width * quality));
     const drawHeight = Math.max(1, Math.round(height * quality));
     if (canvas.width !== drawWidth || canvas.height !== drawHeight) {
@@ -223,7 +284,7 @@
     context.fillRect(0, 0, drawWidth, drawHeight);
     context.filter = `blur(${(blur * .0006 * drawWidth).toFixed(2)}px)`;
     context.drawImage(source, 0, 0, drawWidth, drawHeight);
-    layer.dataset.frame = 'blur';
+    displayFrame('blur');
   }
 
   function followVideo() {
@@ -282,6 +343,16 @@
     followVideo();
   }
 
+  function applySpeed(value) {
+    speed = speedValue(value);
+    const rate = speed / 100;
+    video.defaultPlaybackRate = rate;
+    video.playbackRate = rate;
+    for (const animation of env.getAnimations({ subtree: true })) {
+      if (animation instanceof CSSAnimation && animation.playbackRate !== rate) animation.updatePlaybackRate(rate);
+    }
+  }
+
   function setBackground() {
     const id = env.dataset.bg;
     if (selected === id) return;
@@ -300,11 +371,13 @@
     }
     if (clipBlob) URL.revokeObjectURL(clipBlob);
     clipBlob = undefined;
-    layer.dataset.frame = 'image';
+    displayFrame('image');
     if (option) {
       layer.toggleAttribute('data-drift', !option.clip);
       image.src = new URL(`${id}.${option.clip ? 'png' : 'webp'}`, mediaRoot);
       if (option.clip) {
+        layer.style.setProperty('--background-head', option.head);
+        layer.style.setProperty('--background-tail', option.tail);
         clipUrl = new URL(`${id}.mp4`, mediaRoot);
       } else {
         if (!motionSheet) {
@@ -318,6 +391,7 @@
         layer.style.setProperty('--background-drift', `glow-${id}-drift`);
       }
     } else image.removeAttribute('src');
+    fitBackground();
     document.querySelectorAll('[data-glow-background-choice]').forEach(field => {
       if (field.getAttribute('value') !== id) field.setAttribute('value', id);
     });
@@ -337,7 +411,7 @@
     for (const button of group.querySelectorAll('button[data-v]')) {
       const id = button.dataset.v;
       const option = new Option(button.textContent, id);
-      if (backgrounds.has(id)) option.dataset.thumbnail = new URL(`${id}-thumb.webp`, mediaRoot).href;
+      option.dataset.thumbnail = new URL(`${id}-thumb.webp`, mediaRoot).href;
       select.append(option);
     }
     const row = control.closest('.syrow');
@@ -345,14 +419,18 @@
     row.insertAdjacentHTML('afterend', `<label class="syrow in glow-background-strength">
       <span>Размытие фона</span><output aria-hidden="true">${blur}%</output>
       <input data-glow-background-blur type="range" min="0" max="100" value="${blur}" aria-label="Размытие фона" aria-valuetext="${blur}%">
+    </label><label class="syrow in glow-background-strength">
+      <span>Скорость фона</span><output aria-hidden="true">${speed}%</output>
+      <input data-glow-background-speed type="range" min="50" max="150" step="5" value="${speed}" aria-label="Скорость фона" aria-valuetext="${speed}%">
     </label>`);
     return template.innerHTML;
   };
   document.addEventListener('input', event => {
     const field = event.target;
-    if (!field.matches('[data-glow-background-blur]')) return;
-    applyBlur(field.value);
-    const label = `${blur}%`;
+    if (field.matches('[data-glow-background-blur]')) applyBlur(field.value);
+    else if (field.matches('[data-glow-background-speed]')) applySpeed(field.value);
+    else return;
+    const label = `${field.value}%`;
     field.setAttribute('aria-valuetext', label);
     field.previousElementSibling.value = label;
   });
@@ -363,11 +441,17 @@
     } else if (field.matches('[data-glow-background-blur]')) {
       applyBlur(field.value);
       try { localStorage.setItem(blurKey, String(blur)); } catch {}
+    } else if (field.matches('[data-glow-background-speed]')) {
+      applySpeed(field.value);
+      try { localStorage.setItem(speedKey, String(speed)); } catch {}
     }
   });
   image.addEventListener('load', paintBackground);
   video.addEventListener('loadeddata', paintBackground);
   video.addEventListener('playing', followVideo);
+  env.addEventListener('animationstart', () => { if (speed !== 100) applySpeed(speed); });
+  new ResizeObserver(fitBackground).observe(layer);
+  new MutationObserver(fitBackground).observe(env, { attributes: true, attributeFilter: ['data-glow-tilt-active'] });
   new MutationObserver(setBackground).observe(env, { attributes: true, attributeFilter: ['data-bg'] });
   const motionObserver = new MutationObserver(syncBackgroundMotion);
   motionObserver.observe(phone, { attributes: true, attributeFilter: ['class'] });
@@ -378,6 +462,7 @@
   window.addEventListener('flow:suspend', () => { suspended = true; syncBackgroundMotion(); });
   window.addEventListener('flow:resume', () => { suspended = false; syncBackgroundMotion(); });
   applyBlur(blur);
+  applySpeed(speed);
   setBackground();
 
   // The existing Glow view uses the same device preference keys in glow-shell.js.

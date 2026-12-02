@@ -34,6 +34,8 @@ export function connectBackgroundTilt(phone, env, onChange) {
     frame = lastTime = x = y = targetX = targetY = 0;
     neutral = null;
     layer.style.removeProperty('transform');
+    env.style.removeProperty('--glow-tilt-x');
+    env.style.removeProperty('--glow-tilt-y');
   }
 
   function draw(time) {
@@ -44,6 +46,8 @@ export function connectBackgroundTilt(phone, env, onChange) {
     const settled = Math.abs(targetX - x) < 0.08 && Math.abs(targetY - y) < 0.08;
     if (settled) { x = targetX; y = targetY; }
     layer.style.transform = `translate3d(calc(${x.toFixed(2)}px * var(--tilt-travel, 1)),calc(${y.toFixed(2)}px * var(--tilt-travel, 1)),0)`;
+    env.style.setProperty('--glow-tilt-x', `${(x * .27).toFixed(2)}px`);
+    env.style.setProperty('--glow-tilt-y', `${(y * .27).toFixed(2)}px`);
     lastTime = settled ? 0 : time;
     frame = settled ? 0 : requestAnimationFrame(draw);
   }
@@ -78,6 +82,7 @@ export function connectBackgroundTilt(phone, env, onChange) {
       !document.hidden && !pageHidden && !suspended && !document.documentElement.hasAttribute('data-glow-assistant-popup');
     if (next === active) return;
     active = next;
+    env.toggleAttribute('data-glow-tilt-active', active);
     if (active) window.addEventListener('deviceorientation', sample);
     else { window.removeEventListener('deviceorientation', sample); reset(); }
   }
