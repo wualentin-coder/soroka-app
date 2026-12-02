@@ -205,12 +205,192 @@ bindFilms = screen => {
   $('[data-newmar]', screen).addEventListener('click', () => { marathonDraft = null; editingMarathon = null; });
 };
 
+
+const filmCardStyle = document.createElement('style');
+filmCardStyle.textContent = `
+  .forig{text-align:center;margin-top:2px;font-size:13px;color:var(--faint)}
+  .finfo{margin-top:12px;padding:14px 16px;border-radius:22px;display:grid;gap:8px}
+  .finfo .frow{display:flex;align-items:baseline;gap:10px;min-width:0}
+  .finfo .frow small{flex:none;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .finfo .frow b{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis}
+  .fcast{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px 2px}
+  .fperson{flex:none;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px 0 4px;border-radius:18px;font-size:13px;font-weight:600;
+    color:var(--text);background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);white-space:nowrap}
+  .fperson i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;font-style:normal;font-size:12px;font-weight:800;color:var(--text);
+    background:linear-gradient(160deg,color-mix(in srgb,var(--a3) 55%,transparent),color-mix(in srgb,var(--a1) 45%,transparent))}
+  .fplot{margin:4px 0 0;font-size:14px;line-height:1.55;color:rgba(255,255,255,.78);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+  .fplot.open{display:block}
+  .fmore{justify-self:start;padding:0;border:0;background:none;color:var(--a4);font:600 13px Manrope,sans-serif}
+  .finfo.loading{gap:10px}
+  .finfo.loading i{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,rgba(255,255,255,.05),rgba(255,255,255,.12),rgba(255,255,255,.05));
+    background-size:200% 100%;animation:finfo-shine 1.2s linear infinite}
+  .finfo.loading i:nth-child(1){width:55%}.finfo.loading i:nth-child(3){width:80%}
+  @keyframes finfo-shine{to{background-position:-200% 0}}
+  .fser2{padding:14px}
+  .fserh{display:grid;gap:8px;margin-bottom:12px}
+  .fserh>span:first-child{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+  .fserh b{font-size:16px;font-weight:800}.fserh small{font-size:13px;color:var(--muted)}
+  .fserbar{display:block;height:4px}
+  .fserall{width:100%;height:42px;margin-bottom:12px;gap:8px}
+  .fserall svg{width:16px;height:16px}
+  .fsc{display:inline-flex;align-items:center;gap:6px;flex:none}
+  .fsc small{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .fsc.on small{color:inherit;opacity:.8}
+  .fsc svg{width:13px;height:13px;color:#5dff9e}
+  .fseason{display:flex;align-items:center;justify-content:space-between;margin-top:12px;font-size:13px;color:var(--muted)}
+  .fsall{padding:6px 10px;border:0;border-radius:12px;background:rgba(255,255,255,.06);color:var(--text);font:600 12.5px Manrope,sans-serif}
+  .fser2 .eps{margin-top:10px}
+  .fser2 .ep{height:42px}
+  .fhero .fback,.mhero .fback{-webkit-mask-image:linear-gradient(to bottom,#000 45%,transparent 92%);mask-image:linear-gradient(to bottom,#000 45%,transparent 92%)}
+  .fanim{animation:fanim-up .5s var(--fd,120ms) cubic-bezier(.2,.8,.2,1) both}
+  @keyframes fanim-up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.fanim{animation:none}}
+  .fser2 .ep.on{color:#fff;background:linear-gradient(160deg,color-mix(in srgb,var(--a3) 75%,transparent),color-mix(in srgb,var(--a1) 60%,transparent));box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+  .fser2 .ep.next{color:var(--text);box-shadow:inset 0 0 0 1.5px var(--a4)}
+`;
+document.head.append(filmCardStyle);
 const rawFilm = R.film;
+// Сведения о фильме с сервера (режиссёр, актёры, описание, страны, длительность): movie_card один раз за открытие.
+const filmCards = new Map();
+const seriesFilled = new Set();
+function filmCard(f) { return filmCards.get(f.record.id); }
+function loadFilmCard(f) {
+  const id = f.record.id;
+  if (filmCards.has(id)) return;
+  filmCards.set(id, { state: 'loading' });
+  movieCall('movie_card', { ref: id }).then(answer => {
+    filmCards.set(id, { state: 'ready', data: answer });
+  }, () => filmCards.set(id, { state: 'error' })).finally(() => {
+    patchFilmInfo(id);
+  });
+}
+// Сезоны и число серий — с IMDb (series_fill). Отмеченное сохраняется: сервер переносит отметки,
+// а то, что успели отметить за время запроса, накладывается сверху.
+function fillSeries(f) {
+  const id = f.record.id;
+  if (f.record.kind !== 'series' || seriesFilled.has(id) || (!imdbId(f.record.imdbUrl) && !f.record.episodes?.length)) return;
+  seriesFilled.add(id);
+  const baseline = new Map((f.record.episodes || []).map(season => [season.n, new Set(season.seen || [])]));
+  movieCall('series_fill', { id }).then(answer => {
+    if (!Array.isArray(answer?.episodes) || !answer.episodes.length) return;
+    const record = records('movies').find(row => row.id === id);
+    if (!record) return;
+    const merged = answer.episodes.map(season => {
+      const before = baseline.get(season.n) || new Set();
+      const current = new Set(record.episodes?.find(row => row.n === season.n)?.seen || []);
+      const seen = new Set(season.seen || []);
+      for (const episode of before) if (!current.has(episode)) seen.delete(episode);
+      for (const episode of current) if (!before.has(episode)) seen.add(episode);
+      return { n: season.n, count: season.count, seen: [...seen].filter(e => Number.isInteger(e) && e > 0 && e <= season.count).sort((a, b) => a - b) };
+    });
+    if (JSON.stringify(merged) === JSON.stringify(record.episodes || [])) return;
+    return saveRecord('movies', id, target => { target.episodes = merged; }).then(() => {
+      const current = filmById(S.film);
+      if (curId() !== 'film' || current?.record.id !== id) return;
+      const screen = $('.screen[data-s="film"]');
+      if ($('.fser2', screen)) renderSeries(screen, current.id, id, true); else refreshLibraryScreen('film');
+    });
+  }).catch(() => seriesFilled.delete(id));
+}
+const filmPlural = (n, one, few, many) => { const a = n % 100, b = n % 10; return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many; };
+function seasonDone(season) { return season.count > 0 && (season.seen?.length || 0) >= season.count; }
+function seriesBlock(f) {
+  const s = f.series;
+  const total = s.seasons.reduce((sum, season) => sum + season.count, 0);
+  const seen = s.seasons.reduce((sum, season) => sum + (season.seen?.length || 0), 0);
+  const season = s.seasons[s.cur];
+  const own = season.seen?.length || 0;
+  const offer = f.st === 'done' && seen < total;
+  return `<div class="glass fser fser2">
+    <div class="fserh"><span><b>Серии</b><small>${seen} из ${total} · ${s.seasons.length} ${filmPlural(s.seasons.length, 'сезон', 'сезона', 'сезонов')}</small></span>
+      <span class="lbar2 fserbar"><i style="--v:${total ? seen / total : 0}"></i></span></div>
+    ${offer ? `<button type="button" class="btn glass fserall" data-series-all>${ic.check}Отметить всё просмотренным</button>` : ''}
+    <div class="sesc">${s.seasons.map((row, i) => `<button class="chip fsc${i === s.cur ? ' on' : ''}${seasonDone(row) ? ' done' : ''}" data-season="${i}">${seasonDone(row) ? ic.check : ''}Сезон ${row.n}<small>${row.seen?.length || 0}/${row.count}</small></button>`).join('')}</div>
+    <div class="fseason"><span>Сезон ${season.n} · ${own} из ${season.count}</span>
+      <button type="button" class="fsall" data-season-toggle>${seasonDone(season) ? 'Снять отметки' : 'Отметить сезон'}</button></div>
+    <div class="eps" id="eps">${epsHTML(s)}</div></div>`;
+}
+function peopleBlock(f) {
+  const card = filmCard(f);
+  const data = card?.data || {};
+  const director = data.director || f.record.director || '';
+  const cast = (data.cast?.length ? data.cast : f.record.cast || []).filter(Boolean).slice(0, 14);
+  const plot = data.plot || f.record.plot || '';
+  if (card?.state === 'loading' && !director && !cast.length && !plot) {
+    return `<div class="glass finfo loading" aria-busy="true"><i></i><i></i><i></i></div>`;
+  }
+  if (!director && !cast.length && !plot) return '';
+  return `<div class="glass finfo">
+    ${director ? `<div class="frow"><small>${/,/.test(director) ? 'Режиссёры' : 'Режиссёр'}</small><b>${esc2(director)}</b></div>` : ''}
+    ${cast.length ? `<div class="frow"><small>В ролях</small></div><div class="fcast">${cast.map(name => `<span class="fperson"><i>${esc2(name.trim()[0] || '·')}</i>${esc2(name)}</span>`).join('')}</div>` : ''}
+    ${plot ? `<p class="fplot" data-fplot>${esc2(plot)}</p>${plot.length > 180 ? '<button type="button" class="fmore" data-fmore>Подробнее</button>' : ''}` : ''}
+  </div>`;
+}
 R.film = () => {
   const f = filmById(S.film);
   if (!f) return '<div class="glass empty">Фильм недоступен</div>';
-  return rawFilm() + '<button class="btn glass" data-film-similar>Похожие</button><div id="film-similar"></div>';
+  loadFilmCard(f);
+  fillSeries(f);
+  const view = document.createElement('template');
+  view.innerHTML = rawFilm();
+  const root = view.content;
+  const data = filmCard(f)?.data || {};
+  const facts = [f.y || data.year, (data.genres?.length ? data.genres.slice(0, 2).join(', ') : f.g) || '',
+    (data.minutes || f.record.minutes) && f.record.kind !== 'series' ? (data.minutes || f.record.minutes) + ' мин' : '',
+    (data.countries || []).slice(0, 2).join(', ')].filter(Boolean);
+  const meta = root.querySelector('.fmeta');
+  if (meta) meta.textContent = facts.join(' · ');
+  if (data.originalTitle && data.originalTitle !== f.t) root.querySelector('.ftitle')?.insertAdjacentHTML('afterend', `<div class="forig">${esc2(data.originalTitle)}</div>`);
+  // Короткое «почему» остаётся, если описания с сервера нет; иначе описание — в блоке сведений.
+  const desc = root.querySelector('.fdesc');
+  const people = peopleBlock(f);
+  if (desc && (data.plot || f.record.plot)) desc.remove();
+  root.querySelector('.frate-row')?.insertAdjacentHTML('afterend', people);
+  const ser = root.querySelector('.fser');
+  if (ser && f.series) ser.outerHTML = seriesBlock(f);
+  // Анимация появления блоков — только при первом открытии карточки, не при каждом обновлении.
+  if (animatedFilm !== f.id) {
+    animatedFilm = f.id;
+    root.querySelectorAll('.finfo,.fser2,.frev').forEach((node, index) => { node.classList.add('fanim'); node.style.setProperty('--fd', (120 + index * 70) + 'ms'); });
+  }
+  return view.innerHTML;
 };
+let animatedFilm = null;
+// Обновление на месте: сведения с сервера и серии меняют только свой блок, без перерисовки экрана.
+function filmScreen(f) {
+  return curId() === 'film' && filmById(S.film)?.record.id === f.record.id ? $('.screen[data-s="film"]') : null;
+}
+function patchFilmInfo(id) {
+  const f = filmById(S.film);
+  if (!f || f.record.id !== id) return;
+  const screen = filmScreen(f);
+  if (!screen) return;
+  const fresh = document.createElement('template');
+  fresh.innerHTML = R.film();
+  const next = fresh.content;
+  const meta = $('.fmeta', screen), nextMeta = next.querySelector('.fmeta');
+  if (meta && nextMeta && meta.textContent !== nextMeta.textContent) meta.textContent = nextMeta.textContent;
+  const orig = next.querySelector('.forig');
+  if (orig && !$('.forig', screen)) { $('.ftitle', screen)?.after(orig); orig.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 }); }
+  const info = next.querySelector('.finfo');
+  const old = $('.finfo', screen);
+  if (info) {
+    info.classList.remove('fanim');
+    if (old) old.replaceWith(info); else $('.frate-row', screen)?.after(info);
+    info.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    bindFilmInfo(screen);
+  }
+  if (!next.querySelector('.fdesc')) $('.fdesc', screen)?.remove();
+}
+function bindFilmInfo(screen) {
+  $('[data-fmore]', screen)?.addEventListener('click', event => {
+    const plot = $('[data-fplot]', screen);
+    const from = plot.offsetHeight;
+    plot.classList.add('open');
+    plot.animate([{ height: from + 'px' }, { height: plot.offsetHeight + 'px' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    event.currentTarget.remove();
+  });
+}
 const rawEpisodes = epsHTML;
 epsHTML = s => {
   if (!s.seasons) return rawEpisodes(s);
@@ -270,44 +450,71 @@ bindFilm = screen => {
     if (text !== (filmById(f.id)?.record.review || '')) void update(target => { target.review = text; }, false);
   };
   review.onchange = sendReview;
-  if (f.series) {
-    const eps = $('#eps', screen);
-    const show = () => { eps.innerHTML = epsHTML(f.series); };
-    show();
-    $$('[data-season]', screen).forEach((button, index) => {
-      button.textContent = 'Сезон ' + f.series.seasons[index].n;
-      button.onclick = () => {
-        f.series.cur = index;
-        seasonSelection.set(filmId, index);
-        $$('[data-season]', screen).forEach(node => node.classList.toggle('on', node === button));
-        show();
-      };
-    });
-    eps.onclick = event => {
-      const button = event.target.closest('[data-ep]');
-      if (!button) return;
-      const episode = Number(button.dataset.ep);
-      const season = f.series.seasons[f.series.cur];
-      const seen = new Set(season.seen || []);
-      seen.has(episode) ? seen.delete(episode) : seen.add(episode);
-      void update(target => {
-        const found = target.episodes?.find(row => row.n === season.n);
-        if (found) found.seen = [...seen];
-      });
-    };
-  }
-  const similar = $('[data-film-similar]', screen);
-  similar.onclick = async () => {
-    similar.disabled = true;
-    const target = $('#film-similar', screen);
-    try {
-      const answer = await movieCall('movie_similar', { title: f.t, original_title: f.record.originalTitle, year: f.y || null, kind: f.record.kind });
-      if (!same() || !similar.isConnected) return;
-      renderPicks(target, (answer.picks || []).map(catalogueItem), answer.note);
-    } catch { if (same() && similar.isConnected) toast('Не удалось подобрать похожие фильмы'); }
-    finally { similar.disabled = false; }
-  };
+  bindFilmInfo(screen);
+  if (f.series) bindSeries(screen, f.id, filmId);
 };
+// Серии: переключение сезона и отметки меняют только блок серий (без мерцания всего экрана).
+function renderSeries(screen, filmKey, filmId, animateEpisodes = false) {
+  const fresh = filmById(filmKey);
+  const block = $('.fser2', screen);
+  if (!fresh?.series || !block) return;
+  const next = document.createElement('template');
+  next.innerHTML = seriesBlock(fresh);
+  const node = next.content.firstElementChild;
+  const bar = $('.fserbar i', block)?.style.getPropertyValue('--v');
+  block.replaceWith(node);
+  if (bar != null) {
+    const target = node.querySelector('.fserbar i');
+    const to = target.style.getPropertyValue('--v');
+    target.animate([{ width: `${(Number(bar) || 0) * 100}%` }, { width: `${(Number(to) || 0) * 100}%` }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
+  if (animateEpisodes) $$('.ep', node).forEach((ep, index) => ep.animate([{ opacity: 0, transform: 'scale(.86)' }, { opacity: 1, transform: 'none' }],
+    { duration: 260, delay: index * 14, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+  bindSeries(screen, filmKey, filmId);
+}
+function bindSeries(screen, filmKey, filmId) {
+  const f = filmById(filmKey);
+  if (!f?.series) return;
+  const save = fn => saveRecord('movies', filmId, fn).then(() => renderSeries(screen, filmKey, filmId)).catch(() => toast('Не удалось сохранить серии'));
+  $$('[data-season]', screen).forEach((button, index) => {
+    button.onclick = () => {
+      if (f.series.cur === index) return;
+      f.series.cur = index;
+      seasonSelection.set(filmId, index);
+      renderSeries(screen, filmKey, filmId, true);
+      $('.fsc.on', screen)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+    };
+  });
+  $('[data-season-toggle]', screen)?.addEventListener('click', () => {
+    const season = f.series.seasons[f.series.cur];
+    const all = seasonDone(season) ? [] : Array.from({ length: season.count }, (_, i) => i + 1);
+    $$('.ep', screen).forEach((ep, index) => { ep.classList.toggle('on', !!all.length); ep.animate([{ transform: 'scale(.9)' }, { transform: 'none' }], { duration: 240, delay: index * 12, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
+    void save(target => {
+      const found = target.episodes?.find(row => row.n === season.n);
+      if (found) found.seen = all;
+    });
+  });
+  $('[data-series-all]', screen)?.addEventListener('click', () => {
+    void save(target => {
+      for (const row of target.episodes || []) if (Number.isInteger(row.count) && row.count > 0) row.seen = Array.from({ length: row.count }, (_, i) => i + 1);
+    });
+  });
+  $('#eps', screen).onclick = event => {
+    const button = event.target.closest('[data-ep]');
+    if (!button) return;
+    const episode = Number(button.dataset.ep);
+    const season = f.series.seasons[f.series.cur];
+    const seen = new Set(season.seen || []);
+    seen.has(episode) ? seen.delete(episode) : seen.add(episode);
+    // Сразу на экране, сохранение следом.
+    button.classList.toggle('on', seen.has(episode));
+    button.animate([{ transform: 'scale(.84)' }, { transform: 'scale(1.06)' }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    void save(target => {
+      const found = target.episodes?.find(row => row.n === season.n);
+      if (found) found.seen = [...seen];
+    });
+  };
+}
 export function editFilm() {
   const film = filmById(S.film);
   if (film) openRecordEditor('movies', film.record, { deleted: pop });
