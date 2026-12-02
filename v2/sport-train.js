@@ -344,17 +344,35 @@ function sp2ProgramOverview(options) {
   if (!program) return `<section class="sp2-f-card sp2-f-plan"><h1>Программы ещё нет</h1><button type="button" class="ghost-button" data-action="sp-import-open">Добавить программу</button></section>`;
   const start = sp2ProgramStart(program);
   const current = sp2WeekNumber(start, today);
-  const scheduled = program.options.filter(o => o.kind !== "test");
+  const scheduled = program.options.filter(o => o.kind !== "test" && !(C.isOptionalKind && C.isOptionalKind(o.kind)));
+  // Mobility days: one row per date (its parts open from the workout screen).
+  const mobilityDays = new Map();
+  for (const o of program.options) if (C.isOptionalKind && C.isOptionalKind(o.kind)) mobilityDays.set(o.date, [...(mobilityDays.get(o.date) || []), o]);
   const weeks = new Map();
-  for (const option of (scheduled.length ? scheduled : program.options)) {
+  const firstOfDay = [...mobilityDays.values()].map(list => list.slice().sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }))[0]);
+  for (const option of [...(scheduled.length ? scheduled : program.options.filter(o => !firstOfDay.length || !mobilityDays.has(o.date) || o.kind !== "splits")), ...firstOfDay]) {
     const number = sp2WeekNumber(start, option.originalDate || option.date);
     if (!weeks.has(number)) weeks.set(number, []);
     weeks.get(number).push(option);
   }
   const entries = [...weeks].sort(([a], [b]) => a - b);
   const total = entries.at(-1)[0];
-  const complete = items => items.filter(option => sp2Completed(option, s.state)).length;
+  const optional = option => Boolean(C.isOptionalKind && C.isOptionalKind(option.kind) && mobilityDays.has(option.date));
+  const required = items => items.filter(option => !optional(option));
+  const complete = items => required(items).filter(option => sp2Completed(option, s.state)).length;
+  const mobilityRow = option => {
+    const list = mobilityDays.get(option.date).slice().sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }));
+    const done = list.filter(o => sp2Completed(o, s.state)).length;
+    const next = list.find(o => !sp2Completed(o, s.state)) || list[0];
+    const minutes = Math.round(list.reduce((sum, o) => sum + C.estimateWorkoutSeconds(o.plan), 0) / 60);
+    const status = done ? `Мобилити: сделано ${done} из ${list.length}` : "Мобилити по желанию";
+    return `<button class="sp2-f-workrow sp2-f-optional" type="button" data-action="sp-2-workout" data-key="${spEsc(next.key)}" data-current="${option.date === today}" data-done="${done > 0}">
+      <span class="sp2-f-workday"><small>${sp2DayName(option.date)}</small><b>${Number(option.date.slice(8))}</b></span>
+      <span class="sp2-f-workname"><strong>Мобилити · по желанию</strong><small>${list.length} ${spPlural(list.length, "часть", "части", "частей")} · ≈ ${minutes} мин${done ? ` · сделано ${done}` : ""}</small></span>
+      <span class="sp2-f-status" role="img" aria-label="${status}" title="${status}">${done === list.length ? icon("check") : option.date === today ? SP_ICON.play : icon("right")}</span></button>`;
+  };
   const rows = option => {
+    if (optional(option)) return mobilityRow(option);
     const moved = option.originalDate && option.originalDate !== option.date;
     const done = sp2Completed(option, s.state);
     const conflicting = options.filter(o => o.date === option.date && o.kind === option.kind && !o.historyOnly).length > 1;
@@ -371,7 +389,7 @@ function sp2ProgramOverview(options) {
     const open = s.open[key] ?? number === current;
     return `<section class="sp2-f-card sp2-f-wgroup" data-current="${number === current}"><button type="button" class="sp2-f-whead" data-action="sp-2-week-open" data-key="${spEsc(key)}" data-open="${open}" aria-expanded="${open}">
       <span><b>Неделя ${number}</b><small>${spDateShort(first)} – ${spDateShort(C.offsetDateKey(first, 6))}</small></span>
-      <span class="sp2-f-wcount" aria-label="${items.length} ${spPlural(items.length, "занятие", "занятия", "занятий")}">${items.length}</span>${icon(open ? "up" : "down")}</button>
+      <span class="sp2-f-wcount" aria-label="${required(items).length} ${spPlural(required(items).length, "занятие", "занятия", "занятий")}">${required(items).length}</span>${icon(open ? "up" : "down")}</button>
       ${open ? `<div class="sp2-f-wlist">${items.slice().sort((a, b) => a.date.localeCompare(b.date)).map(rows).join("")}</div>` : ""}</section>`;
   }).join("");
   const picker = programs.length > 1 ? `<div class="sp2-f-program-pick">
@@ -380,7 +398,7 @@ function sp2ProgramOverview(options) {
   return `<section class="sp2-f-card sp2-f-plan">
     <div class="sp2-f-planhead"><h1>${spEsc(program.title)}</h1><button class="sp2-f-icon" type="button" data-action="sp-programs" aria-label="Действия с программами">${icon("more")}</button></div>
     ${picker}
-    <div class="sp2-f-planline" aria-hidden="true">${entries.map(([number, items]) => `<i class="${number === current ? "current" : ""}" style="--sp2-progress:${100 * complete(items) / items.length}%"></i>`).join("")}</div>
+    <div class="sp2-f-planline" aria-hidden="true">${entries.map(([number, items]) => `<i class="${number === current ? "current" : ""}" style="--sp2-progress:${required(items).length ? 100 * complete(items) / required(items).length : 0}%"></i>`).join("")}</div>
     <div class="sp2-f-weekfoot"><span>${current >= 1 && current <= total ? `Нед. <b>${current}</b>/${total}` : current < 1 ? `Старт ${spDateShort(start)}` : `${total} ${spPlural(total, "неделя", "недели", "недель")}`}</span>
     <span>${icon("calendar")} <b>${scheduled.length}</b> ${spPlural(scheduled.length, "занятие", "занятия", "занятий")}</span></div>
   </section>${groups}`;
@@ -451,8 +469,10 @@ function spDayWorkout(options, date, kind) {
     return `<section class="sp-quiet-state"><p>${kind === "splits" ? "Растяжка" : "Тренировка"} на эту дату ещё не добавлена.</p><button class="ghost-button" type="button" data-action="sp-import-open">Добавить программу</button></section>`;
   }
   const newest = variants.length > 1 ? variants.reduce((best, o) => (o.addedAt || "") > (best.addedAt || "") ? o : best).addedAt : undefined;
-  const chosen = sp2Preview(variants) || C.selectedOption(options, date, kind, s.state);
-  const picker = variants.length > 1 ? `<section class="sp-block"><div class="sp-block-head"><h2>Вариант тренировки</h2><span>${variants.length}</span></div><p class="section-note">Подходы каждого варианта сохраняются отдельно.</p>${variants.map(o => `<button type="button" class="sp-variant ${chosen?.key === o.key ? "on" : ""}" data-action="sp-choose" data-key="${spEsc(o.key)}"><span><strong>${spEsc(o.plan.title)}</strong>${newest && o.addedAt === newest && !o.key.startsWith("free|") ? `<em>Новая программа</em>` : ""}<small>${spEsc(o.programTitle)}</small></span><b>${C.optionCompletion(o, s.state) === 100 ? "✓" : chosen?.key === o.key ? "Выбран" : "Выбрать"}</b></button>`).join("")}</section>` : "";
+  const parts = kind === "splits" && C.dayParts ? C.dayParts(options, date, s.state) : [];
+  const isParts = parts.length > 1 && parts.length === variants.length;
+  const chosen = sp2Preview(variants) || C.selectedOption(options, date, kind, s.state) || (isParts ? parts.find(o => C.optionCompletion(o, s.state) < 100) || parts[0] : undefined);
+  const picker = variants.length > 1 ? `<section class="sp-block"><div class="sp-block-head"><h2>${isParts ? "Части дня" : "Вариант тренировки"}</h2><span>${variants.length}</span></div><p class="section-note">${isParts ? "Мобилити по желанию: части делай в любое время дня и в любом порядке. Каждая сохраняется отдельно." : "Подходы каждого варианта сохраняются отдельно."}</p>${variants.map(o => `<button type="button" class="sp-variant ${chosen?.key === o.key ? "on" : ""}" data-action="sp-choose" data-key="${spEsc(o.key)}"><span><strong>${spEsc(o.plan.title)}</strong>${newest && o.addedAt === newest && !o.key.startsWith("free|") ? `<em>Новая программа</em>` : ""}<small>${spEsc(o.programTitle)}</small></span><b>${C.optionCompletion(o, s.state) === 100 ? "✓" : chosen?.key === o.key ? "Выбран" : "Выбрать"}</b></button>`).join("")}</section>` : "";
   if (!chosen) return picker;
   const readOnly = date > C.todayKey() || Boolean(chosen.historyOnly);
   const finished = Boolean(s.state.workouts?.[chosen.key]);
