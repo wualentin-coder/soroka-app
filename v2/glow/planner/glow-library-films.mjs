@@ -442,9 +442,10 @@ bindFilms = screen => {
 // В Android CSS-фильтры и маски внутри приложения отключены (glow-android.js — обход ошибки
 // WebView), поэтому filter/mask на элементе там не работали: кадр был резким и обрывался полосой.
 const BACKDROP = {
-  card: { blur: 14, dim: .78, sat: 1.25, y: .35, stops: [[0, 0], [.09, 1], [.42, 1], [.68, .55], [.86, .15], [1, 0]] },
+  // Кадр: сверху чёткий, книзу размывается (blurIn — где проявляется размытая копия) и растворяется.
+  card: { blur: 18, dim: .72, sat: 1.15, y: .35, blurIn: [[0, 0], [.34, 0], [.7, 1]], stops: [[0, 0], [.08, 1], [.5, 1], [.74, .5], [.9, .12], [1, 0]] },
   poster: { blur: 20, dim: .72, sat: 1.25, y: .22, stops: [[0, 0], [.09, 1], [.42, 1], [.68, .55], [.86, .15], [1, 0]] },
-  deck: { blur: 12, dim: .8, sat: 1.3, y: .4, stops: [[0, 0], [.14, 1], [.72, 1], [1, 0]] },
+  deck: { blur: 18, dim: .74, sat: 1.15, y: .4, blurIn: [[0, 0], [.4, 0], [.78, 1]], stops: [[0, 0], [.12, 1], [.72, 1], [1, 0]] },
   deckPoster: { blur: 22, dim: .72, sat: 1.3, y: .3, stops: [[0, 0], [.14, 1], [.72, 1], [1, 0]] },
 };
 const backdropImages = new Map();
@@ -470,15 +471,37 @@ async function paintBackdrop(holder, url, kind) {
   const image = await backdropImage(url);
   for (let tries = 0; !holder.clientWidth && tries < 30 && holder.isConnected; tries++) await new Promise(next => requestAnimationFrame(next));
   if (!holder.isConnected) return;
-  const scale = .5, width = Math.max(120, Math.round(holder.clientWidth * scale)), height = Math.max(90, Math.round(holder.clientHeight * scale));
+  // Чёткому кадру нужна полная плотность пикселей; полностью размытому хватает половины.
+  const scale = look.blurIn ? Math.min(2, devicePixelRatio || 1) : .5;
+  const width = Math.max(120, Math.round(holder.clientWidth * scale)), height = Math.max(90, Math.round(holder.clientHeight * scale));
   const canvas = document.createElement('canvas');
   canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext('2d');
   const blur = look.blur * scale, pad = blur * 2.5;
   const ratio = Math.max((width + pad * 2) / image.naturalWidth, (height + pad * 2) / image.naturalHeight);
-  const w = image.naturalWidth * ratio, h = image.naturalHeight * ratio;
-  ctx.filter = `blur(${blur}px) brightness(${look.dim}) saturate(${look.sat})`;
-  ctx.drawImage(image, (width - w) / 2, (height - h) * look.y, w, h);
+  const w = image.naturalWidth * ratio, h = image.naturalHeight * ratio, x = (width - w) / 2, y = (height - h) * look.y;
+  const tone = `brightness(${look.dim}) saturate(${look.sat})`;
+  if (look.blurIn) {
+    // Сверху — чёткий кадр, поверх — размытая копия, проявляющаяся книзу.
+    ctx.filter = tone;
+    ctx.drawImage(image, x, y, w, h);
+    const soft = document.createElement('canvas');
+    soft.width = width; soft.height = height;
+    const sctx = soft.getContext('2d');
+    sctx.filter = `blur(${blur}px) ${tone}`;
+    sctx.drawImage(image, x, y, w, h);
+    sctx.filter = 'none';
+    sctx.globalCompositeOperation = 'destination-in';
+    const reveal = sctx.createLinearGradient(0, 0, 0, height);
+    for (const [at, alpha] of look.blurIn) reveal.addColorStop(at, `rgba(0,0,0,${alpha})`);
+    sctx.fillStyle = reveal;
+    sctx.fillRect(0, 0, width, height);
+    ctx.filter = 'none';
+    ctx.drawImage(soft, 0, 0);
+  } else {
+    ctx.filter = `blur(${blur}px) ${tone}`;
+    ctx.drawImage(image, x, y, w, h);
+  }
   ctx.filter = 'none';
   ctx.globalCompositeOperation = 'destination-in';
   const fade = ctx.createLinearGradient(0, 0, 0, height);
