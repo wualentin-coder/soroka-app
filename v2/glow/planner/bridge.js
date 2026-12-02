@@ -2677,7 +2677,7 @@
         }
         if(module==='render_share')command={action,args:{op,jobId:args.jobId,requestId:args.requestId,label:args.label}};
         if(module==='browser')command={action,op,args:op==='browserrevoke'?{id:args.id}:{},englishOwnerProtocol:2,englishOwnerScope:owner.scope};
-        if(module==='vault'||module==='movies'){const fields=module==='vault'?{state:[],list:[],get:['id'],delete:['id'],save:['id','service','envelope'],setup:['publicKey','wrappedKey','salt','iterations'],rewrap:['wrappedKey','salt','iterations']}[op]:['query','ref','title','original_title','year','kind','genre'];command={action};for(const name of fields)if(Object.hasOwn(args,name))command[name]=structuredClone(args[name]);}
+        if(module==='vault'||module==='movies'){const fields=module==='vault'?{state:[],list:[],get:['id'],delete:['id'],save:['id','service','envelope'],setup:['publicKey','wrappedKey','salt','iterations'],rewrap:['wrappedKey','salt','iterations']}[op]:['query','ref','id','title','original_title','year','kind','genre'];command={action};for(const name of fields)if(Object.hasOwn(args,name))command[name]=structuredClone(args[name]);}
         if(module==='docs'){const fields={list:[],get:['id'],delete:['id'],save:['id','kind','title','envelope','if_updated_at','import_ids']}[op];command={action};for(const name of fields)if(Object.hasOwn(args,name))command[name]=structuredClone(args[name]);}
         if(module==='vault'&&op==='rewrap'){
           const oldBinding=vaultBinding(vaultLastState);if(!oldBinding||oldBinding.length>2000)throw Error('vault_cleanup_state_required');

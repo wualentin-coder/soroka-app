@@ -241,7 +241,10 @@ filmCardStyle.textContent = `
   .fsall{padding:6px 10px;border:0;border-radius:12px;background:rgba(255,255,255,.06);color:var(--text);font:600 12.5px Manrope,sans-serif}
   .fser2 .eps{margin-top:10px}
   .fser2 .ep{height:42px}
-  .fhero .fback,.mhero .fback{-webkit-mask-image:linear-gradient(to bottom,#000 45%,transparent 92%);mask-image:linear-gradient(to bottom,#000 45%,transparent 92%)}
+  /* Свет за постером: без blur+mask — Android WebView обрезал размытие по низу блока (резкая полоса).
+     Градиенты сами гаснут до краёв, блок опущен ниже, чтобы свет уходил плавно. */
+  .fhero .fback,.mhero .fback{inset:0 0 -110px;filter:none;opacity:.7;-webkit-mask-image:none;mask-image:none;
+    background:radial-gradient(62% 40% at 50% 40%,color-mix(in srgb,var(--p1) 85%,transparent),transparent 72%),radial-gradient(60% 36% at 55% 66%,color-mix(in srgb,var(--p2) 70%,transparent),transparent 74%)}
   .fanim{animation:fanim-up .5s var(--fd,120ms) cubic-bezier(.2,.8,.2,1) both}
   @keyframes fanim-up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:reduce){.fanim{animation:none}}
