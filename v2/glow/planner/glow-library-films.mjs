@@ -512,6 +512,43 @@ async function paintBackdrop(holder, url, kind) {
   holder.append(canvas);
   holder.classList.add('ready');
 }
+async function glassPlay(screen, f) {
+  const button = $('[data-fplay]', screen), frame = $('.fhero .fpw', screen);
+  if (!button || !frame || !f.img) return;
+  let image;
+  try { image = await backdropImage(f.img); } catch { return; }
+  for (let tries = 0; (!button.clientWidth || !frame.clientWidth) && tries < 30 && button.isConnected; tries++) await new Promise(next => requestAnimationFrame(next));
+  await new Promise(next => setTimeout(next, 650)); // после въезда экрана — постер и кнопка на своих местах
+  for (let tries = 0; $('.fhero .fstill', screen) && !$('.fhero .fstill.ready canvas', screen) && tries < 15; tries++) await new Promise(next => setTimeout(next, 100));
+  if (!button.isConnected) return;
+  const b = button.getBoundingClientRect(), r = frame.getBoundingClientRect();
+  const dpr = Math.min(2, devicePixelRatio || 1), size = Math.round(b.width * dpr);
+  const canvas = document.createElement('canvas');
+  canvas.className = 'flens';
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const zoom = 1.45, cx = size / 2, cy = size / 2;
+  // Постер в кадре (object-fit: cover) в координатах кнопки, увеличенный вокруг её центра — как линза.
+  const cover = Math.max(r.width / image.naturalWidth, r.height / image.naturalHeight);
+  const iw = image.naturalWidth * cover, ih = image.naturalHeight * cover;
+  const ix = (r.left - b.left) + (r.width - iw) / 2, iy = (r.top - b.top) + (r.height - ih) / 2;
+  ctx.translate(cx, cy); ctx.scale(zoom, zoom); ctx.translate(-cx, -cy);
+  ctx.scale(dpr, dpr);
+  const backdrop = $('.fhero .fstill.ready canvas', screen);
+  if (backdrop) {
+    const s = backdrop.getBoundingClientRect();
+    ctx.filter = 'blur(1.6px) saturate(1.3)';
+    ctx.drawImage(backdrop, s.left - b.left, s.top - b.top, s.width, s.height);
+  }
+  ctx.beginPath();
+  ctx.roundRect(r.left - b.left, r.top - b.top, r.width, r.height, 26);
+  ctx.clip();
+  ctx.filter = 'blur(1.6px) brightness(1.08) saturate(1.35)';
+  ctx.drawImage(image, ix, iy, iw, ih);
+  button.querySelector('.flens')?.remove();
+  button.prepend(canvas);
+  requestAnimationFrame(() => canvas.classList.add('on'));
+}
 function paintBackdrops(scope) {
   for (const holder of scope.querySelectorAll('.fhero .fstill[data-src]:not([data-painted])')) {
     holder.dataset.painted = '1';
@@ -519,14 +556,29 @@ function paintBackdrops(scope) {
   }
 }
 
+// Перетасовка выбирает итоговую карту сразу и передаёт всю последовательность в preloadFilmPosters
+// (шестой элемент — итоговая); остальные вызовы — не больше пяти фильмов.
+let deckFinal = null;
+const rawPreloadFilmPosters = preloadFilmPosters;
+preloadFilmPosters = films => {
+  if (films.length > 5 && films[5]) deckFinal = { film: films[5], at: Date.now() };
+  return rawPreloadFilmPosters(films);
+};
 function bindDeckBackdrop(screen, deck) {
   const wrap = deck?.closest('.deckw');
   if (!wrap) return;
   let current = '';
   const sync = () => {
     if (!wrap.isConnected) { observer.disconnect(); return; }
-    const top = $('.dcard[data-k="0"]', deck);
-    const film = top ? filmById(top.dataset.film) : null;
+    let film;
+    if (deck.classList.contains('shuf')) {
+      // Пока крутится — только итоговая карта: её кадр грузится, пока идёт анимация.
+      if (!deckFinal || Date.now() - deckFinal.at > 4000) return;
+      film = deckFinal.film;
+    } else {
+      const top = $('.dcard[data-k="0"]', deck);
+      film = top ? filmById(top.dataset.film) : null;
+    }
     const card = film ? filmCard(film) : null;
     if (film && !card) {
       loadFilmCard(film);
@@ -536,6 +588,7 @@ function bindDeckBackdrop(screen, deck) {
       }, 400);
       waitCard();
     }
+    if (deck.classList.contains('shuf') && (!card || card.state === 'loading')) return;
     const url = safeURL(card?.data?.still || '') || film?.img || '';
     if (url === current) return;
     current = url;
@@ -553,7 +606,7 @@ function bindDeckBackdrop(screen, deck) {
     }
   };
   const observer = new MutationObserver(() => requestAnimationFrame(sync));
-  observer.observe(deck, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-k', 'data-film'] });
+  observer.observe(deck, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-k', 'data-film', 'class'] });
   sync();
 }
 
@@ -660,6 +713,15 @@ filmCardStyle.textContent = `
      Градиенты сами гаснут до краёв, блок опущен ниже, чтобы свет уходил плавно. */
   .fhero .fback,.mhero .fback{inset:0 0 -110px;filter:none;opacity:.7;-webkit-mask-image:none;mask-image:none;
     background:radial-gradient(62% 40% at 50% 40%,color-mix(in srgb,var(--p1) 85%,transparent),transparent 72%),radial-gradient(60% 36% at 55% 66%,color-mix(in srgb,var(--p2) 70%,transparent),transparent 74%)}
+  /* «Смотреть» — стеклянная линза: под ней увеличенный постер, блик, светлая грань */
+  .fhero .glass.fplay{width:80px;height:80px;margin-left:-40px;bottom:-28px;overflow:hidden;
+    background:linear-gradient(160deg,rgba(255,255,255,.22),rgba(255,255,255,.04) 48%,rgba(255,255,255,.12));
+    box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),inset 0 -10px 18px rgba(0,0,0,.28),inset 0 0 0 1px rgba(255,255,255,.28),0 0 0 1px rgba(0,0,0,.25),0 16px 34px rgba(0,0,0,.55),0 0 30px color-mix(in srgb,var(--a3) 28%,transparent)}
+  .fhero .glass.fplay .flens{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;opacity:0;transition:opacity .5s ease}
+  .fhero .glass.fplay .flens.on{opacity:1}
+  .fhero .glass.fplay::after{content:"";position:absolute;inset:0;border-radius:50%;z-index:4;pointer-events:none;
+    background:radial-gradient(70% 45% at 35% 18%,rgba(255,255,255,.55),rgba(255,255,255,.08) 55%,transparent 70%),radial-gradient(60% 40% at 70% 100%,rgba(255,255,255,.18),transparent 70%)}
+  .fhero .glass.fplay svg{width:44px;height:44px}
   .fhero .fstill{position:absolute;left:0;right:0;top:0;height:calc(100% + 130px);pointer-events:none}
   .fhero .fstill canvas,.deckw .dbg canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .8s ease-out}
   .fhero .fstill.ready canvas,.deckw .dbg.ready canvas{opacity:1}
@@ -876,6 +938,7 @@ bindFilm = screen => {
   if (!f) return;
   prototypeFilm(screen);
   paintBackdrops(screen);
+  void glassPlay(screen, f);
   const filmId = f.record.id;
   const same = () => curId() === 'film' && S.film === f.id;
   const panel = $('#fst', screen);
