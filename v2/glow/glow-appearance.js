@@ -15,33 +15,16 @@
     #env[data-optical-background]::after { visibility: hidden; }
     .glow-background-media, .glow-background-art { position: absolute; inset: 0; pointer-events: none; }
     .glow-background-media { overflow: hidden; background: var(--ink); }
-    .glow-background-media[data-fit="vertical"] {
-      background: var(--background-crossfade, linear-gradient(transparent, transparent)),
-        linear-gradient(180deg, var(--background-head) var(--background-pad-y),
-        var(--background-tail) calc(100% - var(--background-pad-y)));
+    .glow-background-extension {
+      position: absolute; inset: -10px; width: calc(100% + 20px); height: calc(100% + 20px);
+      pointer-events: none; visibility: hidden;
     }
-    .glow-background-media[data-fit="horizontal"] {
-      background: var(--background-crossfade, linear-gradient(transparent, transparent)),
-        linear-gradient(90deg, #070910, var(--background-head) var(--background-pad-x),
-        var(--background-tail) calc(100% - var(--background-pad-x)), #070910);
-    }
+    .glow-background-media[data-extended] .glow-background-extension { visibility: visible; }
     .glow-background-media:not([data-drift]) .glow-background-art {
       inset: var(--background-pad-y, 0px) var(--background-pad-x, 0px);
     }
-    .glow-background-art {
+    .glow-background-art, .glow-background-extension {
       translate: var(--glow-tilt-x, 0px) var(--glow-tilt-y, 0px);
-    }
-    .glow-background-media[data-fit] .glow-background-art::after {
-      content: ''; position: absolute; inset: 0;
-      background: var(--background-crossfade, linear-gradient(transparent, transparent)),
-        linear-gradient(var(--background-feather), var(--background-head), transparent 11%,
-        transparent 85%, var(--background-tail));
-    }
-    #env[data-glow-tilt-active] .glow-background-media[data-fit="vertical"] {
-      --background-crossfade: linear-gradient(90deg,#080c17,transparent 9%,transparent 91%,#080c17);
-    }
-    #env[data-glow-tilt-active] .glow-background-media[data-fit="horizontal"] {
-      --background-crossfade: linear-gradient(180deg,#080c17,transparent 9%,transparent 91%,#080c17);
     }
     .glow-background-media[data-drift] .glow-background-art {
       inset: calc(-1 * var(--background-margin));
@@ -181,8 +164,8 @@
     ['prism', { name: 'Призма', phase: -1.8, margin: 22 }],
     ['fluted', { name: 'Рифлёное стекло', phase: -3.8, margin: 16 }],
     ['amber', { name: 'Янтарные дуги', phase: -2.3, margin: 17 }],
-    ['upward', { name: 'Дуги вверх', clip: 480 / 960, head: '#070b1a', tail: '#22223b' }],
-    ['sliding', { name: 'Боковое стекло', clip: 540 / 960, head: '#080f24', tail: '#202942' }],
+    ['upward', { name: 'Дуги вверх', clip: 480 / 960 }],
+    ['sliding', { name: 'Боковое стекло', clip: 540 / 960, edgeSlopes: [.32, -.56] }],
   ]);
   const mediaRoot = new URL('./assets/ambient/', document.currentScript.src);
   const backgroundSelectModule = new URL('./planner/practice/flow-ui/flow-select.js', document.currentScript.src);
@@ -217,10 +200,12 @@
   layer.className = 'glow-background-media';
   layer.hidden = true;
   layer.setAttribute('aria-hidden', 'true');
-  layer.innerHTML = '<div class="glow-background-art"><img alt=""><video muted loop playsinline></video><canvas></canvas></div>';
-  const [image, video, canvas] = layer.firstChild.children;
+  layer.innerHTML = '<canvas class="glow-background-extension"></canvas><div class="glow-background-art"><img alt=""><video muted loop playsinline></video><canvas></canvas></div>';
+  const [extension, artwork] = layer.children;
+  const [image, video, canvas] = artwork.children;
   video.muted = true;
   const context = canvas.getContext('2d', { alpha: false });
+  const extensionContext = extension.getContext('2d', { alpha: false });
   env.append(layer);
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let selected;
@@ -231,16 +216,33 @@
   let motionSheet;
   let frame = 0;
   let suspended = false;
+  let extensionLayout;
   const hasVideoCallback = typeof video.requestVideoFrameCallback === 'function';
   const motionAllowed = () => !document.hidden && !suspended && !phone.classList.contains('calm')
     && (document.documentElement.dataset.motion === 'on' || !reducedMotion.matches);
   const videoCanvasWidth = document.documentElement.hasAttribute('data-glow-android') ? 164 : 280;
+  const overscan = 10;
+
+  function edgeSlices(size, first, last) {
+    const span = last - first;
+    const tail = size - last;
+    // The adjoining edge pixels match exactly. The edge sample is spread out
+    // into the remaining viewport while the inner artwork keeps its geometry.
+    const before = Math.min(.22, .35 * first / span);
+    const after = Math.min(.22, .35 * tail / span);
+    return [
+      { start: first, length: first, source: 0, sample: before, direction: -1, seam: first, edge: 0 },
+      { start: first, length: span, source: 0, sample: 1, direction: 1 },
+      { start: size, length: tail, source: 1 - after, sample: after, direction: -1, seam: last, edge: 1 },
+    ].filter(slice => slice.length > 0);
+  }
 
   function fitBackground() {
     const option = backgrounds.get(selected);
     const ratio = option?.clip;
     if (!ratio) {
-      layer.removeAttribute('data-fit');
+      extensionLayout = undefined;
+      layer.removeAttribute('data-extended');
       return;
     }
     const { width, height } = layer.getBoundingClientRect();
@@ -250,11 +252,51 @@
     const padY = Math.max(gutter, (height - (width - 2 * gutter) / ratio) / 2);
     layer.style.setProperty('--background-pad-x', `${padX}px`);
     layer.style.setProperty('--background-pad-y', `${padY}px`);
-    const vertical = width / height <= ratio;
-    if (padY > 1 || padX > 1) {
-      layer.dataset.fit = vertical ? 'vertical' : 'horizontal';
-      layer.style.setProperty('--background-feather', vertical ? '180deg' : '90deg');
-    } else layer.removeAttribute('data-fit');
+    if (extensionContext && (padY > 1 || padX > 1)) {
+      // Give the moving extension its own overscan for device tilt.
+      const fullWidth = width + overscan * 2;
+      const fullHeight = height + overscan * 2;
+      const scale = Math.min(1, 128 / Math.min(fullWidth, fullHeight), 352 / Math.max(fullWidth, fullHeight));
+      const rasterWidth = Math.max(1, Math.round(fullWidth * scale));
+      const rasterHeight = Math.max(1, Math.round(fullHeight * scale));
+      if (extension.width !== rasterWidth || extension.height !== rasterHeight) {
+        extension.width = rasterWidth;
+        extension.height = rasterHeight;
+      }
+      const x = (overscan + padX) / fullWidth * rasterWidth;
+      const y = (overscan + padY) / fullHeight * rasterHeight;
+      extensionLayout = {
+        columns: edgeSlices(rasterWidth, x, rasterWidth - x),
+        rows: edgeSlices(rasterHeight, y, rasterHeight - y),
+        slopes: option.edgeSlopes,
+      };
+    } else {
+      extensionLayout = undefined;
+      layer.removeAttribute('data-extended');
+    }
+    paintBackground();
+    followVideo();
+  }
+
+  function paintExtension(source, width, height) {
+    if (!extensionLayout || !width || !height) return;
+    for (const row of extensionLayout.rows) {
+      paintExtensionRow(source, width, height, row, 0);
+      const slope = extensionLayout.slopes?.[row.edge];
+      if (slope) paintExtensionRow(source, width, height, row, slope * 1.35);
+    }
+    layer.toggleAttribute('data-extended', true);
+  }
+
+  function paintExtensionRow(source, width, height, row, shear) {
+    // Continue the glass ribs along their tangent as they leave the frame.
+    const offset = shear ? shear * (row.start - row.seam) : 0;
+    for (const column of extensionLayout.columns) {
+      extensionContext.setTransform(column.direction, 0, shear * row.direction,
+        row.direction, column.start + offset, row.start);
+      extensionContext.drawImage(source, column.source * width, row.source * height,
+        column.sample * width, row.sample * height, 0, 0, column.length, row.length);
+    }
   }
 
   function displayFrame(next) {
@@ -268,6 +310,7 @@
     const height = fromVideo ? video.videoHeight : image.naturalHeight;
     if (!blur || !width || !context) {
       displayFrame(fromVideo ? 'video' : 'image');
+      paintExtension(source, width, height);
       return;
     }
     const widthLimit = fromVideo ? videoCanvasWidth : 280;
@@ -285,10 +328,11 @@
     context.filter = `blur(${(blur * .0006 * drawWidth).toFixed(2)}px)`;
     context.drawImage(source, 0, 0, drawWidth, drawHeight);
     displayFrame('blur');
+    paintExtension(canvas, drawWidth, drawHeight);
   }
 
   function followVideo() {
-    const shouldDraw = blur > 0 && !video.paused && motionAllowed();
+    const shouldDraw = (blur > 0 || extensionLayout) && !video.paused && motionAllowed();
     if (!shouldDraw && frame) {
       if (hasVideoCallback) video.cancelVideoFrameCallback(frame);
       else cancelAnimationFrame(frame);
@@ -372,12 +416,11 @@
     if (clipBlob) URL.revokeObjectURL(clipBlob);
     clipBlob = undefined;
     displayFrame('image');
+    layer.removeAttribute('data-extended');
     if (option) {
       layer.toggleAttribute('data-drift', !option.clip);
       image.src = new URL(`${id}.${option.clip ? 'png' : 'webp'}`, mediaRoot);
       if (option.clip) {
-        layer.style.setProperty('--background-head', option.head);
-        layer.style.setProperty('--background-tail', option.tail);
         clipUrl = new URL(`${id}.mp4`, mediaRoot);
       } else {
         if (!motionSheet) {
