@@ -7,7 +7,9 @@
     "dumbbells",
     "bench",
     "parallel_bars",
-    "pullup_bar"
+    "pullup_bar",
+    "stretch_strap",
+    "foam_roller"
   ],
   "policy": {
     "max_alternatives": 3,
@@ -18,10 +20,10 @@
     "cycles": "канонические рёбра (canonical=true) образуют DAG; обратные ссылки не участвуют в цепочках"
   },
   "summary": {
-    "exercises": 90,
-    "covered": 90,
-    "alternatives": 242,
-    "canonical": 202,
+    "exercises": 112,
+    "covered": 112,
+    "alternatives": 278,
+    "canonical": 238,
     "reverse": 40,
     "canonical_cycle_free": true
   },
@@ -6498,6 +6500,1048 @@
             "glutes"
           ],
           "why": "Ягодицы с гантелью."
+        }
+      ]
+    },
+    {
+      "id": "bw_foam_roll_thoracic",
+      "name": "Прокатка грудного отдела роликом",
+      "group": "Спина",
+      "equipment": [
+        "foam_roller"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "mid_back"
+      ],
+      "secondary": [
+        "traps"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_thoracic_extension",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "mid_back",
+            "traps"
+          ],
+          "same_primary": [
+            "mid_back"
+          ],
+          "why": "Разгибание грудного отдела без ролика."
+        },
+        {
+          "id": "bw_cat_cow",
+          "score": 85,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "mid_back"
+          ],
+          "same_primary": [],
+          "why": "Мягкая подвижность всей спины на полу."
+        }
+      ]
+    },
+    {
+      "id": "bw_foam_roller_thoracic_extension",
+      "name": "Разгибание грудного отдела через ролик",
+      "group": "Спина",
+      "equipment": [
+        "foam_roller"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "mid_back"
+      ],
+      "secondary": [
+        "chest",
+        "abs"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_thoracic_extension",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "mid_back"
+          ],
+          "same_primary": [
+            "mid_back"
+          ],
+          "why": "То же разгибание сидя, без ролика."
+        },
+        {
+          "id": "bw_cat_cow",
+          "score": 85,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "mid_back",
+            "abs"
+          ],
+          "same_primary": [],
+          "why": "Подвижность грудного отдела на четвереньках."
+        }
+      ]
+    },
+    {
+      "id": "bw_foam_roll_lats",
+      "name": "Прокатка широчайших роликом",
+      "group": "Спина",
+      "equipment": [
+        "foam_roller"
+      ],
+      "laterality": "unilateral",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "delts_rear"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_child_pose_lat_stretch",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "unilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "lats"
+          ],
+          "same_primary": [
+            "lats"
+          ],
+          "why": "Растяжка широчайших без ролика."
+        }
+      ]
+    },
+    {
+      "id": "bw_foam_roll_glutes",
+      "name": "Прокатка ягодиц роликом",
+      "group": "Ноги",
+      "equipment": [
+        "foam_roller"
+      ],
+      "laterality": "unilateral",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [],
+      "alternatives": [
+        {
+          "id": "bw_figure_four_stretch",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "unilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "glutes"
+          ],
+          "same_primary": [
+            "glutes"
+          ],
+          "why": "Растяжка ягодицы лёжа вместо ролика."
+        }
+      ]
+    },
+    {
+      "id": "bw_foam_roll_quads",
+      "name": "Прокатка передней поверхности бедра",
+      "group": "Ноги",
+      "equipment": [
+        "foam_roller"
+      ],
+      "laterality": "unilateral",
+      "primary": [
+        "quads"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_hip_flexor_stretch",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "unilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "quads",
+            "hip_flexors"
+          ],
+          "same_primary": [],
+          "why": "Растяжка передней поверхности бедра в выпаде."
+        },
+        {
+          "id": "bw_strap_quad_stretch",
+          "score": 85,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "stretch_strap"
+          ],
+          "laterality": "unilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "quads",
+            "hip_flexors"
+          ],
+          "same_primary": [
+            "quads"
+          ],
+          "why": "Растяжка бедра с ремнём лёжа на боку."
+        }
+      ]
+    },
+    {
+      "id": "bw_foam_roll_calves",
+      "name": "Прокатка икр роликом",
+      "group": "Ноги",
+      "equipment": [
+        "foam_roller"
+      ],
+      "laterality": "unilateral",
+      "primary": [
+        "calves"
+      ],
+      "secondary": [],
+      "alternatives": [
+        {
+          "id": "bw_knee_to_wall_ankle",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "unilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "calves"
+          ],
+          "same_primary": [
+            "calves"
+          ],
+          "why": "Голеностоп и икры у стены."
+        },
+        {
+          "id": "bw_heel_toe_rock",
+          "score": 85,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "both_sides",
+          "same_group": true,
+          "shared_muscles": [
+            "calves"
+          ],
+          "same_primary": [
+            "calves"
+          ],
+          "why": "Мягкие перекаты для икр."
+        }
+      ]
+    },
+    {
+      "id": "bw_strap_hamstring_stretch",
+      "name": "Растяжка задней поверхности бедра с ремнём",
+      "group": "Ноги",
+      "equipment": [
+        "stretch_strap"
+      ],
+      "laterality": "unilateral",
+      "primary": [
+        "hamstrings"
+      ],
+      "secondary": [
+        "calves"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_hip_hinge_shift",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "both_sides",
+          "same_group": true,
+          "shared_muscles": [
+            "hamstrings"
+          ],
+          "same_primary": [],
+          "why": "Наклоны тянут заднюю поверхность бедра без ремня."
+        }
+      ]
+    },
+    {
+      "id": "bw_strap_quad_stretch",
+      "name": "Растяжка передней поверхности бедра с ремнём",
+      "group": "Ноги",
+      "equipment": [
+        "stretch_strap"
+      ],
+      "laterality": "unilateral",
+      "primary": [
+        "quads"
+      ],
+      "secondary": [
+        "hip_flexors"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_hip_flexor_stretch",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "unilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "quads",
+            "hip_flexors"
+          ],
+          "same_primary": [],
+          "why": "Растяжка бедра в выпаде без ремня."
+        }
+      ]
+    },
+    {
+      "id": "bw_strap_adductor_stretch",
+      "name": "Растяжка приводящих с ремнём",
+      "group": "Ноги",
+      "equipment": [
+        "stretch_strap"
+      ],
+      "laterality": "unilateral",
+      "primary": [
+        "adductors"
+      ],
+      "secondary": [
+        "hamstrings"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_deep_squat_hold",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "both_sides",
+          "same_group": true,
+          "shared_muscles": [
+            "adductors"
+          ],
+          "same_primary": [
+            "adductors"
+          ],
+          "why": "Глубокий присед раскрывает приводящие."
+        },
+        {
+          "id": "bw_hip_90_90_switch",
+          "score": 85,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "alternating",
+          "laterality_fit": "one_side",
+          "same_group": true,
+          "shared_muscles": [
+            "adductors"
+          ],
+          "same_primary": [],
+          "why": "Подвижность таза сидя."
+        }
+      ]
+    },
+    {
+      "id": "bw_strap_shoulder_dislocate",
+      "name": "Проводка рук с ремнём",
+      "group": "Плечи и шея",
+      "equipment": [
+        "stretch_strap"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "delts_front",
+        "chest"
+      ],
+      "secondary": [
+        "delts_rear",
+        "mid_back"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_wall_slides",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "delts_front",
+            "mid_back"
+          ],
+          "same_primary": [],
+          "why": "Плечи и лопатки у стены без ремня."
+        },
+        {
+          "id": "bw_doorway_stretch",
+          "score": 85,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "exact",
+          "same_group": false,
+          "shared_muscles": [
+            "delts_front",
+            "chest"
+          ],
+          "same_primary": [
+            "chest"
+          ],
+          "why": "Раскрывает грудь и плечи."
+        }
+      ]
+    },
+    {
+      "id": "bw_open_book",
+      "name": "«Открытая книга» лёжа на боку",
+      "group": "Спина",
+      "equipment": [
+        "bodyweight"
+      ],
+      "laterality": "unilateral",
+      "primary": [
+        "mid_back"
+      ],
+      "secondary": [
+        "chest"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_thoracic_rotation",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "unilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "mid_back",
+            "chest"
+          ],
+          "same_primary": [
+            "mid_back"
+          ],
+          "why": "То же вращение грудного отдела лёжа."
+        },
+        {
+          "id": "bw_thoracic_extension",
+          "score": 85,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "both_sides",
+          "same_group": true,
+          "shared_muscles": [
+            "mid_back"
+          ],
+          "same_primary": [
+            "mid_back"
+          ],
+          "why": "Подвижность грудного отдела сидя."
+        }
+      ]
+    },
+    {
+      "id": "bw_thread_the_needle",
+      "name": "«Нитка в иголку» на четвереньках",
+      "group": "Спина",
+      "equipment": [
+        "bodyweight"
+      ],
+      "laterality": "unilateral",
+      "primary": [
+        "mid_back"
+      ],
+      "secondary": [
+        "delts_rear"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_thoracic_rotation",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "unilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "mid_back"
+          ],
+          "same_primary": [
+            "mid_back"
+          ],
+          "why": "Вращение грудного отдела лёжа."
+        },
+        {
+          "id": "bw_cat_cow",
+          "score": 85,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "both_sides",
+          "same_group": true,
+          "shared_muscles": [
+            "mid_back"
+          ],
+          "same_primary": [],
+          "why": "Подвижность спины на четвереньках."
+        }
+      ]
+    },
+    {
+      "id": "bw_dead_hang",
+      "name": "Вис на турнике",
+      "group": "Спина",
+      "equipment": [
+        "pullup_bar"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "forearms",
+        "delts_rear"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_child_pose_lat_stretch",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "unilateral",
+          "laterality_fit": "both_sides",
+          "same_group": true,
+          "shared_muscles": [
+            "lats"
+          ],
+          "same_primary": [
+            "lats"
+          ],
+          "why": "Вытягивает широчайшие без турника."
+        }
+      ]
+    },
+    {
+      "id": "bw_prone_y_raise",
+      "name": "Подъём рук буквой Y лёжа",
+      "group": "Плечи и шея",
+      "equipment": [
+        "bodyweight"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "traps"
+      ],
+      "secondary": [
+        "delts_rear",
+        "mid_back"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_prone_t_raise",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "traps",
+            "delts_rear",
+            "mid_back"
+          ],
+          "same_primary": [],
+          "why": "Тот же подъём рук лёжа, буквой T."
+        },
+        {
+          "id": "bw_wall_slides",
+          "score": 85,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "traps",
+            "mid_back"
+          ],
+          "same_primary": [
+            "traps"
+          ],
+          "why": "Нижняя трапеция у стены."
+        }
+      ]
+    },
+    {
+      "id": "bw_child_pose_lat_stretch",
+      "name": "Поза ребёнка с вытяжением",
+      "group": "Спина",
+      "equipment": [
+        "bodyweight"
+      ],
+      "laterality": "unilateral",
+      "primary": [
+        "lats"
+      ],
+      "secondary": [
+        "lower_back"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_cat_cow",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "both_sides",
+          "same_group": true,
+          "shared_muscles": [
+            "lower_back"
+          ],
+          "same_primary": [],
+          "why": "Мягкая подвижность спины."
+        }
+      ]
+    },
+    {
+      "id": "bw_90_90_breathing",
+      "name": "Дыхание 90/90 лёжа",
+      "group": "Корпус",
+      "equipment": [
+        "bodyweight"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "abs"
+      ],
+      "secondary": [
+        "obliques"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_dead_bug",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "alternating",
+          "laterality_fit": "both_sides",
+          "same_group": true,
+          "shared_muscles": [
+            "abs",
+            "obliques"
+          ],
+          "same_primary": [
+            "abs"
+          ],
+          "why": "Контроль рёбер и поясницы в движении."
+        }
+      ]
+    },
+    {
+      "id": "bw_posterior_pelvic_tilt",
+      "name": "Подкручивание таза лёжа",
+      "group": "Корпус",
+      "equipment": [
+        "bodyweight"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "abs_lower"
+      ],
+      "secondary": [
+        "glutes"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_dead_bug",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "alternating",
+          "laterality_fit": "both_sides",
+          "same_group": true,
+          "shared_muscles": [],
+          "same_primary": [],
+          "why": "Контроль таза с движением рук и ног."
+        },
+        {
+          "id": "bw_glute_bridge",
+          "score": 85,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "exact",
+          "same_group": false,
+          "shared_muscles": [
+            "glutes"
+          ],
+          "same_primary": [],
+          "why": "Подкрут таза с подъёмом."
+        }
+      ]
+    },
+    {
+      "id": "bw_hip_90_90_switch",
+      "name": "Перекаты 90/90 для тазобедренных",
+      "group": "Ноги",
+      "equipment": [
+        "bodyweight"
+      ],
+      "laterality": "alternating",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "hip_flexors",
+        "adductors"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_hip_flexor_stretch",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "unilateral",
+          "laterality_fit": "one_side",
+          "same_group": true,
+          "shared_muscles": [
+            "hip_flexors"
+          ],
+          "same_primary": [],
+          "why": "Подвижность тазобедренного в выпаде."
+        },
+        {
+          "id": "bw_glute_bridge",
+          "score": 85,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "both_sides",
+          "same_group": true,
+          "shared_muscles": [
+            "glutes"
+          ],
+          "same_primary": [
+            "glutes"
+          ],
+          "why": "Ягодицы и таз лёжа."
+        }
+      ]
+    },
+    {
+      "id": "bw_figure_four_stretch",
+      "name": "Растяжка ягодицы «четвёрка» лёжа",
+      "group": "Ноги",
+      "equipment": [
+        "bodyweight"
+      ],
+      "laterality": "unilateral",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "lower_back"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_hip_90_90_switch",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "alternating",
+          "laterality_fit": "one_side",
+          "same_group": true,
+          "shared_muscles": [
+            "glutes"
+          ],
+          "same_primary": [
+            "glutes"
+          ],
+          "why": "Подвижность ягодиц и таза сидя."
+        },
+        {
+          "id": "bw_glute_bridge",
+          "score": 85,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "both_sides",
+          "same_group": true,
+          "shared_muscles": [
+            "glutes",
+            "lower_back"
+          ],
+          "same_primary": [
+            "glutes"
+          ],
+          "why": "Ягодицы в движении."
+        }
+      ]
+    },
+    {
+      "id": "bw_deep_squat_hold",
+      "name": "Удержание в глубоком приседе",
+      "group": "Ноги",
+      "equipment": [
+        "bodyweight"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "adductors"
+      ],
+      "secondary": [
+        "calves",
+        "glutes"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_squat",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "calves",
+            "glutes"
+          ],
+          "same_primary": [],
+          "why": "Приседания в полной амплитуде."
+        },
+        {
+          "id": "bw_heel_toe_rock",
+          "score": 85,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "calves"
+          ],
+          "same_primary": [],
+          "why": "Голеностоп для глубокого приседа."
+        }
+      ]
+    },
+    {
+      "id": "bw_knee_to_wall_ankle",
+      "name": "Голеностоп «колено к стене»",
+      "group": "Ноги",
+      "equipment": [
+        "bodyweight"
+      ],
+      "laterality": "unilateral",
+      "primary": [
+        "calves"
+      ],
+      "secondary": [],
+      "alternatives": [
+        {
+          "id": "bw_heel_toe_rock",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "both_sides",
+          "same_group": true,
+          "shared_muscles": [
+            "calves"
+          ],
+          "same_primary": [
+            "calves"
+          ],
+          "why": "Перекаты для голеностопа."
+        },
+        {
+          "id": "bw_calf_raise",
+          "score": 85,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "both_sides",
+          "same_group": true,
+          "shared_muscles": [
+            "calves"
+          ],
+          "same_primary": [
+            "calves"
+          ],
+          "why": "Икры в полной амплитуде."
+        }
+      ]
+    },
+    {
+      "id": "bw_upper_trap_stretch",
+      "name": "Растяжка шеи вбок",
+      "group": "Плечи и шея",
+      "equipment": [
+        "bodyweight"
+      ],
+      "laterality": "unilateral",
+      "primary": [
+        "neck"
+      ],
+      "secondary": [
+        "traps"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_chin_tuck",
+          "score": 90,
+          "kind": "muscle",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "both_sides",
+          "same_group": true,
+          "shared_muscles": [
+            "neck",
+            "traps"
+          ],
+          "same_primary": [
+            "neck"
+          ],
+          "why": "Положение головы и шеи лёжа."
         }
       ]
     }
