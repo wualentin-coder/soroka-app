@@ -442,10 +442,10 @@ bindFilms = screen => {
 // В Android CSS-фильтры и маски внутри приложения отключены (glow-android.js — обход ошибки
 // WebView), поэтому filter/mask на элементе там не работали: кадр был резким и обрывался полосой.
 const BACKDROP = {
-  card: { blur: 14, dim: .62, sat: 1.2, y: .35, stops: [[0, 0], [.09, 1], [.42, 1], [.68, .55], [.86, .15], [1, 0]] },
-  poster: { blur: 22, dim: .55, sat: 1.2, y: .22, stops: [[0, 0], [.09, 1], [.42, 1], [.68, .55], [.86, .15], [1, 0]] },
-  deck: { blur: 16, dim: .55, sat: 1.25, y: .4, stops: [[0, 0], [.22, 1], [.62, 1], [1, 0]] },
-  deckPoster: { blur: 26, dim: .5, sat: 1.25, y: .3, stops: [[0, 0], [.22, 1], [.62, 1], [1, 0]] },
+  card: { blur: 14, dim: .78, sat: 1.25, y: .35, stops: [[0, 0], [.09, 1], [.42, 1], [.68, .55], [.86, .15], [1, 0]] },
+  poster: { blur: 20, dim: .72, sat: 1.25, y: .22, stops: [[0, 0], [.09, 1], [.42, 1], [.68, .55], [.86, .15], [1, 0]] },
+  deck: { blur: 12, dim: .8, sat: 1.3, y: .4, stops: [[0, 0], [.14, 1], [.72, 1], [1, 0]] },
+  deckPoster: { blur: 22, dim: .72, sat: 1.3, y: .3, stops: [[0, 0], [.14, 1], [.72, 1], [1, 0]] },
 };
 const backdropImages = new Map();
 function backdropImage(url) {
