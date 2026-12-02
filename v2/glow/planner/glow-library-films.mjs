@@ -98,6 +98,9 @@ async function saveCandidate(candidate, stage, control) {
       title: candidate.t, year: candidate.y || undefined, kind: candidate.s ? 'series' : 'movie', originalTitle: row.originalTitle || '',
       genre, tags, description: row.why || '', imdbUrl: row.imdbUrl || '', kinopoiskUrl: row.kpUrl || '',
       kinopoiskRating: candidate.kp, imdbRating: candidate.im, coverPath: safeURL(row.poster || row.coverPath),
+      ...(row.director ? { director: row.director } : {}), ...(row.countries?.length ? { countries: row.countries } : {}),
+      ...(row.minutes > 0 ? { minutes: row.minutes } : {}), ...(row.plot ? { plot: row.plot } : {}),
+      ...(row.cast?.length ? { cast: row.cast } : {}), ...(row.infoReady ? { infoReady: true } : {}),
     });
     target.status = status[stage];
     target.skipped = stage === 'dropped';
@@ -107,46 +110,218 @@ async function saveCandidate(candidate, stage, control) {
   return id;
 }
 
+// ── Добавление фильма: поиск по своей коллекции и каталогу, предпросмотр, быстрое добавление ──
+// Своё находится сразу; каталог — с видимым процессом (свет по строке поиска и заготовки строк),
+// ответы запоминаются на время сессии. Нажатие на найденное открывает предпросмотр карточки
+// в том же окне; «+» и кнопки статуса отмечают сразу, сохранение идёт следом.
 const rawFind = openFS;
+const findCache = new Map();
+const addedHere = new Set();
+const candidateKey = c => c.i || norm(c.t) + c.y;
+const findState = { term: '', status: 'idle', candidates: [], note: '', slow: false };
+let slowTimer;
+const fsMotion = () => !reduce && !sysReduce;
 openFS = mode => {
   searchVersion++;
   rawFind(mode);
+  closePreview(false);
+  Object.assign(findState, { term: '', status: 'idle', candidates: [], note: '', slow: false });
+  setSearching(false);
   $('#fsres').candidates = null;
   $('#fsres').replaceChildren();
 };
+function searchLabel() { return $('#fsheet .fsh .search'); }
+function setSearching(on) {
+  const label = searchLabel();
+  if (!label) return;
+  if (!$('.fslight', label)) label.insertAdjacentHTML('beforeend', '<span class="fslight" aria-hidden="true"></span>');
+  label.toggleAttribute('data-searching', on);
+}
+const skeleton = () => `<div class="fsk" aria-hidden="true">${'<div class="fskr"><i></i><span><b></b><b></b><b></b></span></div>'.repeat(3)}</div>`;
+function catalogRow(c, index) {
+  const added = !!match(c);
+  return fsRow({ ...catFilm(c), i: String(index), s: c.s }, false)
+    .replace('<div class="fsr" ', `<div class="fsr fscat" data-pick="${index}" role="button" tabindex="0" aria-label="Подробнее: ${esc2(c.t)}" `)
+    .replace(/<button class="fadd"/, added ? '<button class="fadd done" disabled' : '<button class="fadd"')
+    .replace(/(<button class="fadd done" disabled[^>]*>)[\s\S]*?(<\/button>)/, `$1${ic.check}$2`);
+}
+function renderFind({ animate = false } = {}) {
+  const box = $('#fsres');
+  const { term, status: state, candidates, note, slow } = findState;
+  const key = norm(term);
+  const mine = key ? FILMS.filter(film => norm(film.t).includes(key) || norm(film.record?.originalTitle || '').includes(key)).slice(0, 6) : [];
+  let html = mine.length ? `<div class="fsl">В коллекции</div>${mine.map(f => fsRow(f, true)).join('')}` : '';
+  if (term.length >= 2) {
+    const label = `<div class="fsl fslc">Каталог${state === 'searching' ? `<span class="fsdots" aria-hidden="true"><i></i><i></i><i></i></span>` : ''}</div>`;
+    if (state === 'searching') html += label + (slow ? '<p class="fsnote" role="status">Ищу по описанию…</p>' : '') + skeleton();
+    else if (state === 'error') html += label + '<div class="fsempty" role="status">Каталог не ответил<button type="button" class="btn glass" data-fsretry>Повторить</button></div>';
+    else if (state === 'done') {
+      // Уже сохранённое раньше видно в «В коллекции»; добавленное сейчас остаётся с галочкой.
+      const rows = candidates.map((c, index) => !match(c) || addedHere.has(candidateKey(c)) ? catalogRow(c, index) : '').join('');
+      html += label + (rows || `<div class="fsempty" role="status">${esc2(candidates.length ? 'Всё найденное уже в коллекции' : note || 'Ничего не нашлось')}</div>`);
+    }
+  }
+  box.innerHTML = html;
+  box.candidates = candidates;
+  if (animate && fsMotion()) $$('.fscat', box).forEach((row, index) => row.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }],
+    { duration: 380, delay: index * 45, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+}
+async function runFind(term, version) {
+  const lease = libraryLease();
+  const cached = findCache.get(norm(term));
+  if (cached) { Object.assign(findState, { status: 'done', candidates: cached.candidates, note: cached.note }); setSearching(false); renderFind({ animate: true }); return; }
+  Object.assign(findState, { status: 'searching', slow: false });
+  setSearching(true);
+  renderFind();
+  clearTimeout(slowTimer);
+  slowTimer = setTimeout(() => { if (version === searchVersion && findState.status === 'searching') { findState.slow = true; renderFind(); } }, 3500);
+  try {
+    const answer = await movieCall('movie_find', { query: term.slice(0, 500) });
+    if (version !== searchVersion || lease !== libraryLease() || !$('#fsheet').classList.contains('on')) return;
+    const candidates = (answer.found || []).filter(item => item?.title).map(catalogueItem);
+    findCache.set(norm(term), { candidates, note: answer.note || '' });
+    if (findCache.size > 40) findCache.delete(findCache.keys().next().value);
+    Object.assign(findState, { status: 'done', candidates, note: answer.note || '' });
+  } catch {
+    if (version !== searchVersion || lease !== libraryLease()) return;
+    Object.assign(findState, { status: 'error', candidates: [] });
+  }
+  clearTimeout(slowTimer);
+  setSearching(false);
+  renderFind({ animate: true });
+}
 let searchDelay;
-$('#fsq').oninput = event => {
+function onFindInput(input, immediate = false) {
   clearTimeout(searchDelay);
-  const input = event.currentTarget;
+  clearTimeout(slowTimer);
   const term = input.value.trim();
   const version = ++searchVersion;
-  const lease = libraryLease();
-  const box = $('#fsres');
-  const mine = term ? FILMS.filter(film => norm(film.t).includes(norm(term))).map(f => fsRow(f, true)).join('') : '';
-  box.innerHTML = mine;
-  if (term.length < 2) return;
-  searchDelay = setTimeout(async () => {
-    try {
-      const answer = await movieCall('movie_find', { query: term.slice(0, 500) });
-      if (version !== searchVersion || lease !== libraryLease() || !$('#fsheet').classList.contains('on')) return;
-      const candidates = (answer.found || []).filter(item => item?.title).map(catalogueItem).filter(c => !match(c));
-      const rows = candidates.map((c, i) => fsRow({ ...catFilm(c), i: String(i), s: c.s }, false)).join('');
-      box.innerHTML = mine + rows + (!rows && !mine ? '<div class="empty">Ничего не нашлось</div>' : '');
-      box.candidates = candidates;
-    } catch {
-      if (version === searchVersion && lease === libraryLease() && $('#fsheet').classList.contains('on')) box.innerHTML = mine + '<div class="empty">Каталог недоступен</div>';
-    }
-  }, 300);
-};
-$('#fsres').addEventListener('click', async event => {
+  closePreview(false);
+  Object.assign(findState, { term, status: term.length >= 2 ? 'searching' : 'idle', candidates: [], note: '', slow: false });
+  setSearching(term.length >= 2);
+  if (term.length < 2) { renderFind(); return; }
+  if (findCache.has(norm(term))) { void runFind(term, version); return; }
+  renderFind();
+  searchDelay = setTimeout(() => void runFind(term, version), immediate ? 0 : 380);
+}
+$('#fsq').oninput = event => onFindInput(event.currentTarget);
+$('#fsq').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); onFindInput(event.currentTarget, true); } });
+
+// Добавление: отметка сразу, сохранение следом; не вышло — отметка снимается.
+async function addCandidate(candidate, stage, control) {
+  const done = () => { control.classList.add('done'); control.disabled = true; control.innerHTML = ic.check; control.setAttribute('aria-label', 'Добавлено'); };
+  const undo = () => { control.classList.remove('done'); control.disabled = false; control.innerHTML = ic.plus; control.setAttribute('aria-label', `Добавить в «Хочу»: ${candidate.t}`); };
+  done();
+  addedHere.add(candidateKey(candidate));
+  if (fsMotion()) control.animate([{ transform: 'scale(.8)' }, { transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 360, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  sfx('pick'); buzz(8);
+  const id = await saveCandidate(candidate, stage, { set disabled(value) {} });
+  if (!id) { undo(); toast('Не удалось добавить'); }
+  return id;
+}
+$('#fsres').addEventListener('pointerdown', event => { if (event.target.closest('.fadd')) event.preventDefault(); }, true);
+$('#fsres').addEventListener('click', event => {
+  if (event.target.closest('[data-fsretry]')) { event.stopImmediatePropagation(); onFindInput($('#fsq'), true); return; }
   const add = event.target.closest('[data-addc]');
-  if (!add) return;
-  event.stopImmediatePropagation();
-  const candidate = $('#fsres').candidates?.[Number(add.dataset.addc)];
-  if (!candidate) return;
-  const id = await saveCandidate(candidate, 'want', add);
-  if (id && add.isConnected) { add.disabled = true; add.innerHTML = ic.check; add.setAttribute('aria-label', 'Добавлено'); }
+  const pick = event.target.closest('[data-pick]');
+  const candidates = $('#fsres').candidates || [];
+  if (add) {
+    event.stopImmediatePropagation();
+    const candidate = candidates[Number(add.dataset.addc)];
+    if (candidate && !add.disabled) void addCandidate(candidate, 'want', add);
+    return;
+  }
+  if (pick) {
+    event.stopImmediatePropagation();
+    const candidate = candidates[Number(pick.dataset.pick)];
+    if (candidate) openPreview(candidate, pick);
+  }
 }, true);
+$('#fsres').addEventListener('keydown', event => {
+  const pick = event.target.closest?.('[data-pick]');
+  if (pick && (event.key === 'Enter' || event.key === ' ') && event.target === pick) { event.preventDefault(); pick.click(); }
+});
+
+// Предпросмотр карточки в окне поиска.
+function previewHTML(c) {
+  const row = c.record || {};
+  const saved = match(c);
+  const facts = [c.y, (row.genres?.length ? row.genres : movieGenres(row)).slice(0, 2).join(', '), c.s ? 'сериал' : row.minutes ? row.minutes + ' мин' : '',
+    (row.countries || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ');
+  const cast = (row.cast || []).slice(0, 6);
+  const plot = row.plot || row.why || '';
+  const film = { ...catFilm(c), s: c.s };
+  return `<div class="fpvh"><button type="button" class="ib glass" data-pvback aria-label="Назад к поиску">${ic.back}</button></div>
+    <div class="fpvs">
+      <div class="fpvhero"><i class="fpvbg" style="--p1:${film.p[0]};--p2:${film.p[1]}">${film.img ? `<img src="${esc2(film.img)}" alt="" referrerpolicy="no-referrer">` : ''}</i>
+        <span class="fpvp">${poster(film, 'big')}</span></div>
+      <h2 class="fpvt">${esc2(c.t)}</h2>
+      ${row.originalTitle && norm(row.originalTitle) !== norm(c.t) ? `<p class="fpvo">${esc2(row.originalTitle)}</p>` : ''}
+      ${facts ? `<p class="fpvf">${esc2(facts)}</p>` : ''}
+      <div class="fpvr">${rchips(film)}</div>
+      ${row.director || cast.length || plot ? `<div class="glass finfo fpvi">
+        ${row.director ? `<div class="frow"><small>${/,/.test(row.director) ? 'Режиссёры' : 'Режиссёр'}</small><b>${esc2(row.director)}</b></div>` : ''}
+        ${cast.length ? `<div class="frow"><small>В ролях</small></div><div class="fcast">${cast.map(name => `<span class="fperson"><i>${esc2(name.trim()[0] || '·')}</i>${esc2(name)}</span>`).join('')}</div>` : ''}
+        ${plot ? `<p class="fplot open">${esc2(plot)}</p>` : ''}
+      </div>` : ''}
+    </div>
+    <div class="fpva" data-pvactions>${saved ? previewSaved(saved) : `<button type="button" class="btn main" data-pvadd="want">Хочу посмотреть</button>
+      <div class="fpva2"><button type="button" class="btn glass" data-pvadd="watching">Смотрю</button><button type="button" class="btn glass" data-pvadd="done">Посмотрел</button></div>`}</div>`;
+}
+function previewSaved(record) {
+  return `<div class="fpvdone"><span>${ic.check}${esc2(record.status || 'В коллекции')}</span><button type="button" class="btn main" data-pvopen="${rowId(record.id)}">Открыть карточку</button></div>`;
+}
+let previewCandidate = null;
+function openPreview(candidate, from) {
+  const sheet = $('#fsheet');
+  let view = $('#fpv');
+  if (!view) { sheet.insertAdjacentHTML('beforeend', '<div class="fpv" id="fpv" role="region" aria-label="Предпросмотр фильма"></div>'); view = $('#fpv'); bindPreview(view); }
+  previewCandidate = candidate;
+  view.innerHTML = previewHTML(candidate);
+  $('#fsq').blur(); kbShow(false);
+  sheet.classList.add('pv');
+  view.scrollTop = 0;
+  if (fsMotion()) {
+    view.animate([{ opacity: 0, transform: 'translateX(40px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.19,1,.22,1)' });
+    const box = from?.querySelector('.fsp')?.getBoundingClientRect(), target = $('.fpvp', view)?.getBoundingClientRect();
+    if (box && target?.width) $('.fpvp', view).animate([{ transform: `translate(${box.left - target.left}px,${box.top - target.top}px) scale(${box.width / target.width})`, transformOrigin: '0 0' },
+      { transform: 'none', transformOrigin: '0 0' }], { duration: 480, easing: 'cubic-bezier(.19,1,.22,1)' });
+    $$('.fpvt,.fpvo,.fpvf,.fpvr,.fpvi,.fpva', view).forEach((node, index) => node.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 420, delay: 80 + index * 45, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+  }
+  sfx('tick'); buzz(5);
+}
+function closePreview(animate = true) {
+  const sheet = $('#fsheet'), view = $('#fpv');
+  if (!sheet?.classList.contains('pv')) return;
+  previewCandidate = null;
+  const end = () => { sheet.classList.remove('pv'); renderFind(); };
+  if (animate && fsMotion() && view) view.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(40px)' }], { duration: 220, easing: 'cubic-bezier(.4,0,1,1)' }).onfinish = end;
+  else end();
+}
+function bindPreview(view) {
+  view.addEventListener('click', async event => {
+    if (event.target.closest('[data-pvback]')) { closePreview(); return; }
+    const open = event.target.closest('[data-pvopen]');
+    if (open) { closeFS(); setTimeout(() => { S.film = open.dataset.pvopen; go('film'); }, 200); return; }
+    const add = event.target.closest('[data-pvadd]');
+    const candidate = previewCandidate;
+    if (!add || !candidate) return;
+    const actions = $('[data-pvactions]', view);
+    const stage = add.dataset.pvadd;
+    addedHere.add(candidateKey(candidate));
+    const previewButtons = actions.innerHTML;
+    actions.innerHTML = `<div class="fpvdone"><span>${ic.check}${esc2(status[stage])}</span><button type="button" class="btn main" disabled>Открыть карточку</button></div>`;
+    if (fsMotion()) actions.animate([{ opacity: .4, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    sfx('pick'); buzz([10, 30, 10]);
+    const id = await saveCandidate(candidate, stage, { set disabled(value) {} });
+    if (previewCandidate !== candidate || !actions.isConnected) return;
+    if (!id) { toast('Не удалось добавить'); actions.innerHTML = previewButtons; return; }
+    const saved = records('movies').find(row => row.id === id);
+    if (saved) actions.innerHTML = previewSaved(saved);
+  });
+}
+$('#fsheet').addEventListener('keydown', event => { if (event.key === 'Escape' && $('#fsheet').classList.contains('pv')) { event.stopImmediatePropagation(); closePreview(); } }, true);
 
 const filmGridBinding = bindFilms;
 bindFilms = screen => {
@@ -241,6 +416,57 @@ filmCardStyle.textContent = `
   .fsall{padding:6px 10px;border:0;border-radius:12px;background:rgba(255,255,255,.06);color:var(--text);font:600 12.5px Manrope,sans-serif}
   .fser2 .eps{margin-top:10px}
   .fser2 .ep{height:42px}
+  /* Окно добавления: свет по строке поиска, заготовки строк, предпросмотр */
+  #fsheet .fsh .search{position:relative;overflow:hidden}
+  .fslight{position:absolute;inset:0;z-index:3;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .22s ease-out;
+    background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--a3) 55%,transparent),transparent) center bottom / 100% 1px no-repeat}
+  .search[data-searching] .fslight{opacity:1;transition-duration:.08s}
+  .fslight::before{content:"";position:absolute;left:0;bottom:0;width:54%;height:28px;transform:translateX(-46%);
+    background:radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--a3) 55%,transparent),transparent 69%),
+      linear-gradient(90deg,transparent,var(--a2) 28%,var(--a4) 57%,transparent) center bottom / 100% 2px no-repeat}
+  .search[data-searching] .fslight::before{animation:mnsearch-sweep 1.1s linear infinite}
+  .fslc{display:flex;align-items:center;gap:8px}
+  .fsdots{display:inline-flex;gap:3px}.fsdots i{width:4px;height:4px;border-radius:50%;background:var(--a4);animation:fsdot 1s ease-in-out infinite}
+  .fsdots i:nth-child(2){animation-delay:.15s}.fsdots i:nth-child(3){animation-delay:.3s}
+  @keyframes fsdot{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-3px)}}
+  .fsnote{margin:-2px 8px 6px;font-size:12.5px;color:var(--muted)}
+  .fsk{display:grid;gap:4px}
+  .fskr{display:grid;grid-template-columns:52px 1fr;gap:12px;align-items:center;padding:8px;position:relative;overflow:hidden;border-radius:18px}
+  .fskr i{width:52px;height:78px;border-radius:12px;background:rgba(255,255,255,.06)}
+  .fskr span{display:grid;gap:7px}.fskr b{height:11px;border-radius:6px;background:rgba(255,255,255,.07)}
+  .fskr b:nth-child(1){width:72%;height:13px}.fskr b:nth-child(2){width:38%}.fskr b:nth-child(3){width:52%}
+  .fskr::after{content:"";position:absolute;inset:0;transform:translateX(-100%);
+    background:linear-gradient(100deg,transparent 30%,color-mix(in srgb,var(--a3) 12%,rgba(255,255,255,.05)) 50%,transparent 70%);animation:fsk 1.3s cubic-bezier(.4,0,.2,1) infinite}
+  .fskr:nth-child(2)::after{animation-delay:.12s}.fskr:nth-child(3)::after{animation-delay:.24s}
+  @keyframes fsk{to{transform:translateX(100%)}}
+  .fsempty{display:grid;justify-items:center;gap:10px;padding:18px 12px;text-align:center;font-size:14px;color:var(--muted)}
+  .fsempty .btn{height:40px;padding:0 18px;font-size:13.5px}
+  .fscat{cursor:pointer}.fscat:active{background:rgba(255,255,255,.05)}
+  .fsheet.pv .fsh,.fsheet.pv .fsres{visibility:hidden}
+  .fpv{position:absolute;inset:0;z-index:8;display:none;flex-direction:column;border-radius:inherit;overflow:hidden}
+  .fsheet.pv .fpv{display:flex}
+  .fpvh{position:absolute;top:10px;left:10px;z-index:3}.fpvh .ib{width:44px;height:44px}
+  .fpvs{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 14px 14px;scrollbar-width:none}.fpvs::-webkit-scrollbar{display:none}
+  .fpvhero{position:relative;display:grid;place-items:center;padding:26px 0 14px;margin:0 -14px}
+  .fpvbg{position:absolute;inset:0 0 -40px;overflow:hidden;opacity:.55;
+    background:radial-gradient(60% 50% at 50% 40%,color-mix(in srgb,var(--p1) 70%,transparent),transparent 72%);
+    -webkit-mask-image:linear-gradient(#000 40%,transparent);mask-image:linear-gradient(#000 40%,transparent)}
+  .fpvbg img{width:100%;height:100%;object-fit:cover;filter:blur(28px) saturate(1.2);transform:scale(1.2);opacity:.6}
+  .fpvp{position:relative;display:block;width:132px;height:198px;border-radius:20px;overflow:hidden;box-shadow:0 26px 50px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.14)}
+  .fpvp .poster-art{width:100%;height:100%}
+  .fpvt{margin:6px 0 0;text-align:center;font-size:22px;line-height:1.15;font-weight:800}
+  .fpvo{margin:3px 0 0;text-align:center;font-size:13px;color:var(--faint)}
+  .fpvf{margin:6px 0 0;text-align:center;font-size:13px;color:var(--muted)}
+  .fpvr{display:flex;justify-content:center;gap:6px;margin-top:10px}.fpvr:empty{display:none}
+  .fpvi{margin-top:14px}
+  .fpva{position:relative;z-index:2;display:grid;gap:8px;padding:10px 12px 12px;border-top:1px solid rgba(255,255,255,.06);background:linear-gradient(transparent,rgba(0,0,0,.25))}
+  .fpva .btn{height:48px;font-size:15px}
+  .fpva2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fpva2 .btn{height:44px;font-size:14px}
+  .fpvdone{display:grid;gap:8px}
+  .fpvdone span{display:flex;align-items:center;justify-content:center;gap:6px;font-size:13.5px;font-weight:700;color:var(--a4)}
+  .fpvdone span svg{width:16px;height:16px}
+  @media (prefers-reduced-motion:reduce){.search[data-searching] .fslight::before,.fskr::after,.fsdots i{animation:none}}
+  .phone.calm .search[data-searching] .fslight::before,.phone.calm .fskr::after,.phone.calm .fsdots i{animation:none}
   /* Свет за постером: без blur+mask — Android WebView обрезал размытие по низу блока (резкая полоса).
      Градиенты сами гаснут до краёв, блок опущен ниже, чтобы свет уходил плавно. */
   .fhero .fback,.mhero .fback{inset:0 0 -110px;filter:none;opacity:.7;-webkit-mask-image:none;mask-image:none;
