@@ -290,7 +290,7 @@ function previewHTML(c) {
       <div class="fpvr">${rchips(film)}</div>
       ${row.director || cast.length || plot ? `<div class="glass finfo fpvi">
         ${row.director ? `<div class="frow"><small>${/,/.test(row.director) ? 'Режиссёры' : 'Режиссёр'}</small><b>${esc2(row.director)}</b></div>` : ''}
-        ${cast.length ? `<div class="frow"><small>В ролях</small></div><div class="fcast">${cast.map(name => `<span class="fperson"><i>${esc2(name.trim()[0] || '·')}</i>${esc2(name)}</span>`).join('')}</div>` : ''}
+        ${cast.length ? `<div class="frow"><small>В ролях</small></div><div class="fcast">${cast.map(name => `<span class="fperson">${esc2(name)}</span>`).join('')}</div>` : ''}
         ${plot ? `<p class="fplot open">${esc2(plot)}</p>` : ''}
       </div>` : ''}
     </div>
@@ -472,6 +472,16 @@ filmCardStyle.textContent = `
   .fsall{padding:6px 10px;border:0;border-radius:12px;background:rgba(255,255,255,.06);color:var(--text);font:600 12.5px Manrope,sans-serif}
   .fser2 .eps{margin-top:10px}
   .fser2 .ep{height:42px}
+  /* Единый язык карточки: подписи блоков одинаковые, актёры — имена, действия — текстом */
+  .finfo .frow small,.flabel{flex:none;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .fserh>span:first-child{align-items:center}
+  .fserh>span:first-child small:last-child{font-size:13px;color:var(--text);font-variant-numeric:tabular-nums}
+  .fperson{padding:0 14px}
+  .fperson i{display:none}
+  .fser2 .fsall{display:block;margin-top:12px;padding:0;background:none;border-radius:0;color:var(--a4);font:600 13px Manrope,sans-serif}
+  .fser2{margin-top:12px}
+  #rnum:empty{display:none}
+  .frate-row[hidden],.frev[hidden]{display:none}
   /* Окно добавления: свет по строке поиска, заготовки строк, предпросмотр */
   #fsheet .fsh .search{position:relative;overflow:hidden}
   .fslight{position:absolute;inset:0;z-index:3;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .22s ease-out;
@@ -527,6 +537,16 @@ filmCardStyle.textContent = `
      Градиенты сами гаснут до краёв, блок опущен ниже, чтобы свет уходил плавно. */
   .fhero .fback,.mhero .fback{inset:0 0 -110px;filter:none;opacity:.7;-webkit-mask-image:none;mask-image:none;
     background:radial-gradient(62% 40% at 50% 40%,color-mix(in srgb,var(--p1) 85%,transparent),transparent 72%),radial-gradient(60% 36% at 55% 66%,color-mix(in srgb,var(--p2) 70%,transparent),transparent 74%)}
+  .fhero .fstill{position:absolute;left:0;right:0;top:0;height:calc(100% + 130px);overflow:hidden;pointer-events:none;
+    -webkit-mask-image:linear-gradient(transparent,#000 9%,#000 42%,rgba(0,0,0,.55) 68%,rgba(0,0,0,.15) 86%,transparent);
+    mask-image:linear-gradient(transparent,#000 9%,#000 42%,rgba(0,0,0,.55) 68%,rgba(0,0,0,.15) 86%,transparent)}
+  .fhero .fstill img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 35%;
+    filter:brightness(.6) saturate(1.1);opacity:0;transition:opacity .8s ease-out}
+  .fhero .fstill::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(6,5,9,.35),rgba(6,5,9,.1) 35%,rgba(6,5,9,.55))}
+  .fhero .fstill.ready img,.fhero .fstill.shown img{opacity:1}
+  .fhero .fstill.poster img{inset:-24px;width:calc(100% + 48px);height:calc(100% + 48px);object-position:center 22%;filter:blur(10px) brightness(.55) saturate(1.15)}
+  .fhero .fstill.shown img{transition:none}
+  .fhero .fstill ~ .fback{opacity:.25}
   .fanim{animation:fanim-up .5s var(--fd,120ms) cubic-bezier(.2,.8,.2,1) both}
   @keyframes fanim-up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:reduce){.fanim{animation:none}}
@@ -586,16 +606,14 @@ function seriesBlock(f) {
   const total = s.seasons.reduce((sum, season) => sum + season.count, 0);
   const seen = s.seasons.reduce((sum, season) => sum + (season.seen?.length || 0), 0);
   const season = s.seasons[s.cur];
-  const own = season.seen?.length || 0;
   const offer = f.st === 'done' && seen < total;
   return `<div class="glass fser fser2">
-    <div class="fserh"><span><b>Серии</b><small>${seen} из ${total} · ${s.seasons.length} ${filmPlural(s.seasons.length, 'сезон', 'сезона', 'сезонов')}</small></span>
+    <div class="fserh"><span><small class="flabel">Серии</small><small>${seen} из ${total}</small></span>
       <span class="lbar2 fserbar"><i style="--v:${total ? seen / total : 0}"></i></span></div>
     ${offer ? `<button type="button" class="btn glass fserall" data-series-all>${ic.check}Отметить всё просмотренным</button>` : ''}
     <div class="sesc">${s.seasons.map((row, i) => `<button class="chip fsc${i === s.cur ? ' on' : ''}${seasonDone(row) ? ' done' : ''}" data-season="${i}">${seasonDone(row) ? ic.check : ''}Сезон ${row.n}<small>${row.seen?.length || 0}/${row.count}</small></button>`).join('')}</div>
-    <div class="fseason"><span>Сезон ${season.n} · ${own} из ${season.count}</span>
-      <button type="button" class="fsall" data-season-toggle>${seasonDone(season) ? 'Снять отметки' : 'Отметить сезон'}</button></div>
-    <div class="eps" id="eps">${epsHTML(s)}</div></div>`;
+    <div class="eps" id="eps">${epsHTML(s)}</div>
+    <button type="button" class="fmore fsall" data-season-toggle>${seasonDone(season) ? 'Снять отметки сезона' : 'Отметить весь сезон'}</button></div>`;
 }
 function peopleBlock(f) {
   const card = filmCard(f);
@@ -609,7 +627,7 @@ function peopleBlock(f) {
   if (!director && !cast.length && !plot) return '';
   return `<div class="glass finfo">
     ${director ? `<div class="frow"><small>${/,/.test(director) ? 'Режиссёры' : 'Режиссёр'}</small><b>${esc2(director)}</b></div>` : ''}
-    ${cast.length ? `<div class="frow"><small>В ролях</small></div><div class="fcast">${cast.map(name => `<span class="fperson"><i>${esc2(name.trim()[0] || '·')}</i>${esc2(name)}</span>`).join('')}</div>` : ''}
+    ${cast.length ? `<div class="frow"><small>В ролях</small></div><div class="fcast">${cast.map(name => `<span class="fperson">${esc2(name)}</span>`).join('')}</div>` : ''}
     ${plot ? `<p class="fplot" data-fplot>${esc2(plot)}</p>${plot.length > 90 ? '<button type="button" class="fmore" data-fmore>Подробнее</button>' : ''}` : ''}
   </div>`;
 }
@@ -624,7 +642,8 @@ R.film = () => {
   const data = filmCard(f)?.data || {};
   const facts = [f.y || data.year, (data.genres?.length ? data.genres.slice(0, 2).join(', ') : f.g) || '',
     (data.minutes || f.record.minutes) && f.record.kind !== 'series' ? (data.minutes || f.record.minutes) + ' мин' : '',
-    (data.countries || []).slice(0, 2).join(', ')].filter(Boolean);
+    (data.countries || []).slice(0, 2).join(', '),
+    f.series ? f.series.seasons.length + ' ' + filmPlural(f.series.seasons.length, 'сезон', 'сезона', 'сезонов') : ''].filter(Boolean);
   const meta = root.querySelector('.fmeta');
   if (meta) meta.textContent = facts.join(' · ');
   if (data.originalTitle && data.originalTitle !== f.t) root.querySelector('.ftitle')?.insertAdjacentHTML('afterend', `<div class="forig">${esc2(data.originalTitle)}</div>`);
@@ -634,7 +653,25 @@ R.film = () => {
   if (desc && (data.plot || f.record.plot)) desc.remove();
   root.querySelector('.frate-row')?.insertAdjacentHTML('afterend', people);
   const ser = root.querySelector('.fser');
-  if (ser && f.series) ser.outerHTML = seriesBlock(f);
+  if (ser && f.series) {
+    ser.outerHTML = seriesBlock(f);
+    // У сериала серии — главное действие: сразу под статусом.
+    const block = root.querySelector('.fser2'), stage = root.querySelector('#fst');
+    if (block && stage) stage.after(block);
+  }
+  if (f.st === 'want') root.querySelectorAll('#frate, .frev').forEach(node => { node.hidden = true; });
+  const score = root.querySelector('#rnum');
+  if (score && !f.r) score.textContent = '';
+  const review = root.querySelector('#frev');
+  if (review && f.s) review.placeholder = 'Пара слов о сериале';
+  // Задник — кадр из фильма (IMDb, movie_card.still) на всю ширину, затемнён и растворяется книзу;
+  // затухание — маской обёртки, не картинки (на одном элементе Android обрезал полосой). Нет кадра — свечение.
+  const back = root.querySelector('.fhero .fback');
+  // Нет кадра — та же подача обложкой (чуть размыта, чтобы не повторять постер спереди).
+  const frame = safeURL(data.still || ''), still = frame || f.img || '';
+  if (back && still) back.insertAdjacentHTML('beforebegin', `<i class="fstill${frame ? '' : ' poster'}${stillShown.has(still) ? ' shown' : ''}" aria-hidden="true"><img src="${esc2(still)}" alt="" referrerpolicy="no-referrer" draggable="false"
+    onload="this.parentElement.classList.add('ready')" onerror="this.parentElement.remove()"></i>`);
+  if (still) stillShown.add(still);
   // Анимация появления блоков — только при первом открытии карточки, не при каждом обновлении.
   if (animatedFilm !== f.id) {
     animatedFilm = f.id;
@@ -643,6 +680,7 @@ R.film = () => {
   return view.innerHTML;
 };
 let animatedFilm = null;
+const stillShown = new Set();
 let seriesSaving = 0;
 const episodeBatches = new Map();
 // Обновление на месте: сведения с сервера и серии меняют только свой блок, без перерисовки экрана.
@@ -657,6 +695,13 @@ function patchFilmInfo(id) {
   const fresh = document.createElement('template');
   fresh.innerHTML = R.film();
   const next = fresh.content;
+  // Кадр пришёл с movie_card — меняет задник-обложку (или появляется) плавно, без перерисовки экрана.
+  const still = next.querySelector('.fstill'), oldStill = $('.fhero .fstill', screen);
+  if (still && (!oldStill || oldStill.classList.contains('poster') && !still.classList.contains('poster'))) {
+    still.classList.remove('shown');
+    if (oldStill) { oldStill.after(still); oldStill.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, fill: 'forwards' }).onfinish = () => oldStill.remove(); }
+    else $('.fhero .fback', screen)?.before(still);
+  }
   const meta = $('.fmeta', screen), nextMeta = next.querySelector('.fmeta');
   if (meta && nextMeta && meta.textContent !== nextMeta.textContent) meta.textContent = nextMeta.textContent;
   const orig = next.querySelector('.forig');
@@ -719,6 +764,13 @@ bindFilm = screen => {
       button.classList.toggle('on', selected);
       button.setAttribute('aria-pressed', String(selected));
     }
+    // Оценка и отзыв — когда фильм уже смотрят; в «Хочу» их нет.
+    for (const node of $$('#frate, .frev', screen)) {
+      const hide = stage === 'want';
+      if (node.hidden === hide) continue;
+      node.hidden = hide;
+      if (!hide && !reduce) node.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    }
   };
   let revision = 0;
   const update = async (fn, changesControls = true) => {
@@ -737,8 +789,12 @@ bindFilm = screen => {
     return result;
   };
   const play = $('[data-fplay]', screen);
-  const url = safeURL(f.record.where) || safeURL(f.record.kinopoiskUrl) || safeURL(f.record.imdbUrl);
+  // «Смотреть» — на reyoho.ru по номеру Кинопоиска (/film/N, сериалы сайт переадресует сам);
+  // без номера — своя ссылка «где смотреть», Кинопоиск или IMDb.
+  const kp = String(f.record.kinopoiskUrl || '').match(/kinopoisk\.ru\/(?:film|series)\/(\d+)/)?.[1];
+  const url = kp ? `https://reyoho.ru/film/${kp}` : safeURL(f.record.where) || safeURL(f.record.kinopoiskUrl) || safeURL(f.record.imdbUrl);
   play.disabled = !url;
+  play.setAttribute('aria-label', kp ? 'Смотреть на YoHo' : 'Смотреть');
   play.onclick = () => {
     if (openExternal(url) && f.st === 'want') { showStatus('watching'); void update(target => { target.status = status.watching; }); }
   };
@@ -799,6 +855,9 @@ function renderSeries(screen, filmKey, filmId, animateEpisodes = false) {
 function bindSeries(screen, filmKey, filmId) {
   const f = filmById(filmKey);
   if (!f?.series) return;
+  // У кнопок серий остаются обработчики прототипа («отмечено до N» с перерисовкой ряда) —
+  // они перехватывали нажатие раньше нашего и показывали не те серии.
+  $$('[data-ep]', screen).forEach(button => { button.onclick = null; });
   // Сохранения идут очередью; блок перерисовывается по данным сервера, когда очередь опустела,
   // иначе промежуточный ответ на миг «откатывал» только что отмеченные серии.
   const save = fn => { seriesSaving++; return saveRecord('movies', filmId, fn).catch(() => toast('Не удалось сохранить серии'))

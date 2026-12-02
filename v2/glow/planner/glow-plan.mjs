@@ -468,14 +468,33 @@ function updateVisibleAgenda(previous, date) {
 // с «Сохранение ещё идёт» (быстрые отметки серий, задач, покупок). Изменение — функция,
 // поэтому применяется к снимку, который вернул сервер после предыдущей записи.
 let writeQueue = Promise.resolve(), queuedWrites = 0;
+// Мгновенный отклик: изменение сразу показывается на копии серверного снимка, сохранение идёт
+// следом. Пока очередь не пуста, каждый ответ сервера накрывается ещё не сохранёнными изменениями
+// (иначе отметки мигали бы назад). Не сохранилось — экран возвращается к данным сервера.
+const optimisticChanges = [];
+function withOptimistic(snapshot) {
+  if (!snapshot || !optimisticChanges.length) return snapshot;
+  const next = structuredClone(snapshot);
+  for (const change of optimisticChanges) { try { change(next); } catch {} }
+  return next;
+}
+function adoptServer() {
+  const server = runtime?.getState();
+  if (server) adopt(withOptimistic(server));
+}
 async function write(change, key = null) {
   if (!runtime || !state) return false;
   if (showingCachedPlan) { toast('Для сохранения нужна связь'); return false; }
   queuedWrites++;
   busy = true;
+  const optimistic = typeof change === 'function' && !key ? change : null;
+  if (optimistic) { optimisticChanges.push(optimistic); adoptServer(); }
   const run = writeQueue.then(() => writeNow(change, key));
   writeQueue = run.catch(() => false);
-  try { return await run; } finally { if (--queuedWrites === 0) busy = false; }
+  try { return await run; } finally {
+    if (optimistic) { optimisticChanges.splice(optimisticChanges.indexOf(optimistic), 1); adoptServer(); }
+    if (--queuedWrites === 0) busy = false;
+  }
 }
 async function writeNow(change, key) {
   if (!runtime || !state) return false;
@@ -748,7 +767,7 @@ try {
       document.head.append(sdk);
     });
   }
-  runtime = await openPlannerRuntime({ onState: adopt, snapshotCache: createPlannerOfflineCache(localStorage),
+  runtime = await openPlannerRuntime({ onState: snapshot => adopt(withOptimistic(snapshot)), snapshotCache: createPlannerOfflineCache(localStorage),
     isOffline: () => navigator.onLine === false || root.hasAttribute('data-flow-offline-shell') });
   const originalPlan = R.plan;
   R.plan = () => (showingCachedPlan ? '<div class="sylab" role="status" data-plan-offline>Без сети · План для просмотра</div>' : '') + originalPlan();

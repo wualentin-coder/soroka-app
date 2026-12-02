@@ -41,7 +41,8 @@ export async function saveRecord(kind, id, change, { create = false, remove = fa
   const ok = await write(next => {
     const list = getCollection(next, kind);
     const index = list.findIndex(row => row.id === id || row.id === resolveId(id));
-    found = index >= 0 || create;
+    // Изменение применяется и к экрану сразу, и повторно поверх ответа сервера (где удалённой записи уже нет).
+    found ||= index >= 0 || create;
     if (remove && index >= 0) list.splice(index, 1);
     else if (index >= 0) change(list[index]);
     else if (create) {

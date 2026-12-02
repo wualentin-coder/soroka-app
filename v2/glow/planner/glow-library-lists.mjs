@@ -3,6 +3,7 @@ import { openRecordEditor } from './glow-library-form.mjs';
 import { cookSteps } from './recipe-format.mjs';
 import { paintLibraryCounter } from './glow-library-counter.mjs';
 import { imageLoading, imageShown } from './glow-images.mjs';
+import { confirmMore } from './glow-more-ui.mjs';
 
 const groceryTitle = /^(продукты|покупки|список покупок|для .+ · \d+ порц\.)$/i;
 const packingKinds = { documents: 'docs', clothes: 'wear', shoes: 'wear', tech: 'tech' };
@@ -82,25 +83,31 @@ bindLists = screen => {
   });
 };
 
-async function changeList(L, change, fresh, reveal) {
+// Список меняется на экране сразу (изменение уже применено к данным экрана), сохранение — следом;
+// после ответа сервера список сверяется ещё раз (не сохранилось — пункт возвращается).
+async function changeList(L, change, fresh, reveal, delay = 0) {
   const id = L.id;
-  const saved = await saveRecord(L.packing ? 'notes' : 'lists', listId(L), target => {
+  const pending = saveRecord(L.packing ? 'notes' : 'lists', listId(L), target => {
     const items = itemsOf(target, L.packing);
     change(items);
   });
-  if (saved && curId() === 'list' && S.list === id && listById(id)) {
+  const flip = () => {
+    if (curId() !== 'list' || S.list !== id || !listById(id)) return;
     const screen = $('.screen[data-s="list"]');
     lFlip(screen, null, fresh);
     if (reveal) $('[data-it="' + reveal + '"]', screen)?.classList.add('open');
-  }
+  };
+  if (delay) setTimeout(flip, delay); else flip();
+  const saved = await pending;
+  if (!saved) flip();
   return saved;
 }
 
-function changeItem(L, item, fn, reveal = true) {
+function changeItem(L, item, fn, reveal = true, delay = 0) {
   return changeList(L, items => {
     const target = items.find(row => row.id === item.item.id);
     if (target) fn(target);
-  }, null, reveal ? item.id : null);
+  }, null, reveal ? item.id : null, delay);
 }
 
 function removeItems(items, predicate) {
@@ -148,12 +155,19 @@ bindRows = screen => {
       $$('.lrow.open', screen).forEach(node => node.classList.remove('open'));
       row.classList.toggle('open', !expanded);
     };
-    check.onclick = () => void changeItem(L, x, target => {
-      target.done = !x.done;
-      if (!L.packing && target.subtasks?.length) {
-        for (const sub of target.subtasks) sub.done = target.done;
-      }
-    }, false);
+    check.onclick = () => {
+      // Как в прототипе: отметка и вспышка сразу, пункт уезжает вниз через 0,38 с.
+      const done = !x.done;
+      row.classList.toggle('done', done);
+      row.classList.remove('open');
+      if (done && !reduce) check.animate([{ boxShadow: '0 0 0 0 var(--a3)' }, { boxShadow: '0 0 0 14px transparent' }], { duration: 600, easing: 'cubic-bezier(.19,1,.22,1)' });
+      void changeItem(L, x, target => {
+        target.done = done;
+        if (!L.packing && target.subtasks?.length) {
+          for (const sub of target.subtasks) sub.done = done;
+        }
+      }, false, done ? 380 : 80);
+    };
     const quantity = $('[data-q]', row);
     if (quantity) quantity.onclick = expand;
     const heading = $('.ltw', row);
@@ -362,3 +376,60 @@ export function editListOrRecipe(screen) {
   }
 }
 
+
+// Корзина в шапке списка: удаление с подтверждением (как у фильма).
+const pendingListDeletions = new Set();
+export function deleteList(trigger) {
+  const L = listById(S.list);
+  if (!L || pendingListDeletions.has(L.id)) return;
+  const id = L.id;
+  const lease = libraryLease();
+  const sameList = () => libraryLease() === lease && curId() === 'list' && S.list === id;
+  const title = 'Удалить список?';
+  confirmMore(title, L.t, 'Удалить', async (_fields, form) => {
+    if (!sameList() || pendingListDeletions.has(id)) return false;
+    pendingListDeletions.add(id);
+    try {
+      if (!await saveRecord(L.packing ? 'notes' : 'lists', listId(L), () => {}, { remove: true })) {
+        throw Error('Не удалось удалить. Попробуй ещё раз.');
+      }
+      if (form.closest('#sySheet.on')) closeSy();
+      // Список могли открыть с главной «Сохранённого» — возвращаемся в раздел «Списки».
+      if (sameList()) { S.cat ||= 'lists'; pop(); }
+      return false;
+    } finally {
+      pendingListDeletions.delete(id);
+    }
+  }, form => {
+    const sheet = form.closest('#sySheet');
+    const cancel = $('[data-more-close]', form);
+    const confirm = $('[type="submit"]', form);
+    form.classList.add('film-delete');
+    $('.empty', form).id = 'list-delete-name';
+    sheet.setAttribute('aria-label', title);
+    sheet.setAttribute('aria-describedby', 'list-delete-name');
+    confirm.classList.replace('main', 'glass');
+    confirm.classList.add('arm');
+    confirm.before(cancel);
+    cancel.focus({ preventScroll: true });
+    syOnClose = () => {
+      sheet.removeAttribute('aria-label');
+      sheet.removeAttribute('aria-describedby');
+      if (sameList() && listById(id)) trigger?.focus({ preventScroll: true });
+    };
+  });
+}
+
+// Ветка подпунктов видна только у раскрытого пункта и уходит под кружок (не пересекает его);
+// ровно по центру колонки отметки. Зачёркивание — по каждой строке, а не одной чертой посередине.
+const listLineStyle = document.createElement('style');
+listLineStyle.textContent = `
+  .lrow .chk{position:relative;z-index:1}
+  .lrow .subs::before{left:20px;width:2px;transition:opacity .25s}
+  .lrow:not(.open) .subs::before{opacity:0}
+  .lrow .lt::after,.ev b::after,.st-i span::after,.trow b::after{display:none}
+  .lrow .lt,.ev b,.st-i span,.trow b{text-decoration:line-through;text-decoration-thickness:1.5px;text-decoration-color:transparent;
+    transition:color .4s,text-decoration-color .45s cubic-bezier(.65,0,.35,1)}
+  .lrow.done .lt,.ev.done b,.st-i.done span,.trow.done b{text-decoration-color:rgba(255,255,255,.4)}
+  .lt[contenteditable="true"],.st-i>span[contenteditable="true"]{text-decoration-color:transparent}`;
+document.head.append(listLineStyle);

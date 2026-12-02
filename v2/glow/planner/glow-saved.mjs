@@ -3,7 +3,7 @@ import { adoptNotes, openSavedNote } from './glow-notes.mjs';
 import { libraryReady, libraryScreens, rowId, setLibrary } from './glow-library-store.mjs';
 import { openRecordEditor } from './glow-library-form.mjs';
 import { adoptLibraryItems, editLibraryItem, openMaterial, releaseAddressMap } from './glow-library-items.mjs';
-import { adoptListsAndRecipes, editListOrRecipe } from './glow-library-lists.mjs';
+import { adoptListsAndRecipes, deleteList, editListOrRecipe } from './glow-library-lists.mjs';
 import { adoptMovies, deleteFilm, editMarathon } from './glow-library-films.mjs';
 
 const prototypeCard = itemCard;
@@ -231,8 +231,11 @@ const editRoutes = { list: editListOrRecipe, recipe: editListOrRecipe, mat: edit
 for (const id of Object.keys(editRoutes)) {
   const original = HEAD[id];
   HEAD[id] = () => [...original().slice(0, 2), 'savedEdit', 'Изменить'];
+  HEAD[id].base = original;
 }
 HEAD.film = () => ['', '', 'savedTrash', 'Удалить из коллекции'];
+const listHeadBase = HEAD.list.base;
+HEAD.list = () => [...listHeadBase().slice(0, 2), 'savedTrash', 'Удалить список'];
 HEAD.savedCat = () => S.cat === 'cards' && S.lcard ? ['', '', 'savedEdit', 'Изменить карту'] : prototypeSavedHead();
 
 const addCategories = ['notes', 'lists', 'movies', 'recipes', 'links', 'products', 'addresses', 'tickets', 'cards'];
@@ -260,6 +263,7 @@ $('#hAct').onclick = () => {
   if (id === 'saved') addToLibrary();
   else if (id === 'savedCat' && S.cat === 'cards') editLibraryItem(id);
   else if (id === 'film' && libraryReady()) deleteFilm($('#hAct'));
+  else if (id === 'list' && libraryReady()) deleteList($('#hAct'));
   else if (editRoutes[id] && libraryReady()) editRoutes[id](id);
   else if (!libraryScreens.includes(id) || id === 'note') headAction();
 };
