@@ -19,8 +19,9 @@
     gym: "Зал · блок", bodyweight: "Свой вес", dumbbells: "Гантели", barbell: "Штанга",
     kettlebell: "Гиря", plates: "Диски", band: "Резинка", pullup_bar: "Турник", parallel_bars: "Брусья",
     pushup_bars: "Упоры", bench: "Скамья", expander: "Эспандер", powerball: "Повербол",
+    stretch_strap: "Ремень", foam_roller: "Ролик",
   };
-  const EQUIPMENT_ORDER = ["gym", "dumbbells", "barbell", "kettlebell", "band", "pullup_bar", "parallel_bars", "pushup_bars", "bench", "bodyweight"];
+  const EQUIPMENT_ORDER = ["gym", "dumbbells", "barbell", "kettlebell", "band", "pullup_bar", "parallel_bars", "pushup_bars", "bench", "stretch_strap", "foam_roller", "bodyweight"];
   const LOAD = { external: "с весом", bodyweight: "свой вес", assisted: "с помощью", time: "на время" };
   const LATERALITY = { bilateral: "две стороны", unilateral: "одна сторона", alternating: "попеременно" };
   const GROUPS = [
