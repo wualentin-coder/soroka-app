@@ -556,15 +556,16 @@ placeNow = (screen, animate = false) => {
     if (positions) animateAgendaShift(positions);
   }
   const previous = $('.ev.now', agenda);
-  if (previous !== after) {
+  const happening = timed.find(row => row.dataset.t === clock);
+  if (previous !== happening) {
     if (previous) {
       previous.classList.remove('now');
       const subtitle = $('.ss', previous);
       subtitle.textContent = subtitle.textContent.replace(/^Сейчас · /, '');
     }
-    if (after) {
-      after.classList.add('now');
-      const subtitle = $('.ss', after);
+    if (happening) {
+      happening.classList.add('now');
+      const subtitle = $('.ss', happening);
       subtitle.textContent = 'Сейчас · ' + subtitle.textContent;
     }
   }
@@ -780,7 +781,7 @@ try {
     const projects = template.content.querySelector('[data-go="projects"]');
     projects?.insertAdjacentHTML('afterend', goRows([['metrics', 'list', 'Показатели', 'Личные измерения']]));
     const subtitles = {
-      projects: state ? state.projects.filter(project => project.status === 'Активен').length + ' активных' : 'Проекты Flow',
+      projects: state ? counted(state.projects.filter(project => project.status === 'Активен').length, 'активный', 'активных', 'активных') : 'Проекты Flow',
       docs: 'Под замком',
       vault: 'Под замком',
       archive: state ? 'В корзине: ' + state.trash.length : 'История записей',

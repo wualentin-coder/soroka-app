@@ -20,6 +20,7 @@ export function connectEnglishPhotos({ current, command, changed, canSpeak }) {
     .en-photo-trigger svg { width:18px; height:18px; }
     [data-practice-action="photo-practice"] { margin-top:10px; width:100%; min-height:44px; }
     [data-practice-action="photo-practice"][hidden] { display:none; }
+    .en-photo-help { color:var(--muted); }
     .phone #sySheet:has(.en-photo-editor) {
       background-color: color-mix(in srgb, var(--ink) 94%, var(--text));
     }
@@ -221,7 +222,18 @@ export function connectEnglishPhotos({ current, command, changed, canSpeak }) {
     if (!visible()) throw Error('Открой Английский заново');
     if (loading || cachedScope !== scope) await reload();
     if (!visible()) return;
-    if (!album.length) throw Error(failure || 'Добавь фото к слову в словаре');
+    if (!album.length) {
+      const help = $('#egBody [data-photo-help]');
+      if (help) {
+        help.textContent = failure || 'Нажми камеру рядом со словом и сохрани первое фото';
+        help.hidden = false;
+        const firstCamera = $('#egBody [data-practice-action="word-photo"]');
+        const target = !failure && firstCamera || help;
+        target.scrollIntoView({ block: 'center' });
+        if (target === firstCamera) target.focus({ preventScroll: true });
+      }
+      return;
+    }
     const cards = [...album];
     for (let i = cards.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -309,7 +321,7 @@ export function connectEnglishPhotos({ current, command, changed, canSpeak }) {
   }
   return {
     setOwner, edit, start, finish, bindReview, closeEditor,
-    available: () => visible() && album.length > 0,
+    empty: () => visible() && cachedScope === scope && !failure && !album.length,
     has: id => !!latest(id),
     deckImage(word) {
       const photo = latest(word?.id);

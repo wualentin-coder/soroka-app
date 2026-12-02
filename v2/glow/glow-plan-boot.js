@@ -22,6 +22,7 @@
       html[data-glow-release]:not([data-glow-plan="ready"]) #phone { visibility: hidden; }
       .glow-release-status { position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(320px, 90vw); text-align: center; }
       .glow-release-status a { color: inherit; }
+      .glow-release-status .btn { display: inline-flex; margin: 12px auto; }
       /* Запуск Glow. Звезда собирается из света, вокруг неё медленно вращается тонкое кольцо (индикатор загрузки),
          фон — два больших мягких свечения палитры, которые медленно плывут. Искры мерцают по очереди, ниже — «Flow».
          Только transform и opacity (слои на видеокарте), без зерна, смешивания и фильтров. Первый кадр совпадает
@@ -183,7 +184,15 @@
       }
       const authenticated = window.Telegram?.WebApp?.initData || window.SorokaAndroid;
       status.removeAttribute('aria-label');
-      status.textContent = authenticated ? 'Не удалось загрузить Flow. Обнови страницу.' : 'Открой Glow из приложения Flow или Telegram.';
+      status.textContent = authenticated ? 'Не удалось загрузить Flow.' : 'Открой Glow из приложения Flow или Telegram.';
+      if (authenticated) {
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'btn glass';
+        retry.textContent = 'Повторить';
+        retry.onclick = () => location.reload();
+        status.append(document.createElement('br'), retry);
+      }
       const fallback = document.createElement('a');
       legacyURL.search = location.search;
       legacyURL.hash = location.hash;

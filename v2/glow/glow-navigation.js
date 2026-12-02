@@ -19,23 +19,75 @@
   }
   focusScreen(curId());
 
-  const sheet = document.querySelector('#sheet');
+  const layers = Array.from(phone.querySelectorAll('[role="dialog"], #imenu'));
+  const head = document.querySelector('#head');
+  const topLayer = () => layers.filter(layer => layer.classList.contains('on'))
+    .sort((a, b) => Number(getComputedStyle(b).zIndex) - Number(getComputedStyle(a).zIndex)).at(0);
+  const focusLayer = () => {
+    const layer = topLayer();
+    return layer?.matches('#fsheet.pv') ? layer.querySelector('#fpv') : layer;
+  };
+  const focusTargets = layer => Array.from(layer.querySelectorAll(
+    'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex]'
+  )).filter(node => node.tabIndex >= 0 && !node.closest('[inert]') && node.getClientRects().length &&
+    getComputedStyle(node).visibility === 'visible');
+
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Tab') return;
+    const layer = focusLayer();
+    if (!layer) return;
+    const targets = focusTargets(layer);
+    const index = targets.indexOf(document.activeElement);
+    if (index < 0 || (event.shiftKey ? index === 0 : index === targets.length - 1)) {
+      event.preventDefault();
+      (event.shiftKey ? targets.at(-1) : targets[0])?.focus({ preventScroll: true });
+    }
+  }, true);
   const floatingBars = [
     ['#egBar', 'egchatting'], ['#ntool', 'noting'], ['#lbar', 'listing'],
     ['#mnbar', 'marnewing'], ['#rcbar', 'recipeing'],
   ].map(([selector, mode]) => [document.querySelector(selector), mode]);
   const dock = document.querySelector('#dock');
   function syncFloatingFocus() {
-    sheet.inert = !sheet.classList.contains('on');
+    head.inert = !head.classList.contains('sub');
     for (const [bar, mode] of floatingBars) bar.inert = !phone.classList.contains(mode);
     dock.inert = phone.matches('.coding, .cooking, .recipeing, .marnewing, .listing, .noting, .kbon, .egchatting, .egfocus');
   }
   const focusObserver = new MutationObserver(syncFloatingFocus);
-  for (const element of [phone, sheet]) focusObserver.observe(element, { attributes: true, attributeFilter: ['class'] });
+  for (const element of [phone, head]) focusObserver.observe(element, { attributes: true, attributeFilter: ['class'] });
   syncFloatingFocus();
+
+  // AppActivity dispatches Escape on document and checks defaultPrevented
+  // before falling back to WebView history or closing the activity.
+  const closeNativeLayer = {
+    fsheet() {
+      const previewBack = document.querySelector('#fsheet.pv [data-pvback]');
+      if (previewBack) previewBack.click(); else closeFS();
+    },
+    sySheet: () => document.querySelector('#syscrim').click(),
+    addSheet: () => document.querySelector('#ascrim').click(),
+    fnSheet: () => document.querySelector('#fnscrim').click(),
+    codev: () => closeCode(), cook: () => closeCook(), sheet: () => asst(false),
+    imenu: () => window.imenu(false),
+  };
+  window.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.target !== document || event.defaultPrevented) return;
+    const layer = topLayer();
+    const dismiss = layer && closeNativeLayer[layer.id];
+    if (dismiss) dismiss();
+    else if (S.sub) document.querySelector('#back').click();
+    else return;
+    event.preventDefault();
+  });
 
   const style = document.createElement('style');
   style.textContent = `
+    /* Opening a dialog and focusing its field happen in the same input event. */
+    #phone > :is([role="dialog"], #imenu):not(.on) { interactivity: inert; }
+    @supports not (interactivity: inert) {
+      #phone > :is([role="dialog"], #imenu):not(.on) { visibility: hidden; }
+    }
+    .ev:not(.open) .more { visibility: hidden; }
     .phone.glow-transitioning:not(.calm) .screen.on { filter: url(#mbx); }
     .phone:not(.calm) .glow-motion-card { filter: url(#glow-card-smear); }
     html[data-glow-android] #phone:not(.calm) .glow-motion-card { filter: url(#glow-card-smear) !important; }

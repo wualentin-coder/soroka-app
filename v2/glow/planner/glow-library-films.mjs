@@ -281,6 +281,7 @@ function openPreview(candidate, from) {
   $('#fsq').blur(); kbShow(false);
   sheet.classList.add('pv');
   view.scrollTop = 0;
+  view.querySelector('[data-pvback]').focus({ preventScroll: true });
   if (fsMotion()) {
     view.animate([{ opacity: 0, transform: 'translateX(40px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.19,1,.22,1)' });
     const box = from?.querySelector('.fsp')?.getBoundingClientRect(), target = $('.fpvp', view)?.getBoundingClientRect();
@@ -294,8 +295,17 @@ function openPreview(candidate, from) {
 function closePreview(animate = true) {
   const sheet = $('#fsheet'), view = $('#fpv');
   if (!sheet?.classList.contains('pv')) return;
+  const candidate = previewCandidate;
   previewCandidate = null;
-  const end = () => { sheet.classList.remove('pv'); renderFind(); };
+  const end = () => {
+    sheet.classList.remove('pv');
+    renderFind();
+    if (sheet.classList.contains('on') && candidate) {
+      const index = findState.candidates.findIndex(row => candidateKey(row) === candidateKey(candidate));
+      const target = $('#fsres [data-pick="' + index + '"]') || $('#fsq');
+      target.focus({ preventScroll: true });
+    }
+  };
   if (animate && fsMotion() && view) view.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(40px)' }], { duration: 220, easing: 'cubic-bezier(.4,0,1,1)' }).onfinish = end;
   else end();
 }

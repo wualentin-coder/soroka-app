@@ -19,7 +19,10 @@ const targetUnits = { kg: 'кг', reps: 'повт.', seconds: 'с' };
 const libraryGroups = { all: 'Все', legs: 'Ноги', chest: 'Грудь', back: 'Спина', shoulders: 'Плечи и шея', arms: 'Руки', abs: 'Корпус' };
 let catalogRequest, substitutionRequest;
 async function readExerciseData(file, error) {
-  const reply = await fetch(new URL('./practice/' + file, import.meta.url));
+  // The main release shares the catalog with the other Flow clients.
+  const url = file === 'sport-catalog.json' && document.documentElement.dataset.glowRelease === 'true'
+    ? new URL(file, document.baseURI) : new URL('./practice/' + file, import.meta.url);
+  const reply = await fetch(url);
   if (!reply.ok) throw Error(error);
   return reply.json();
 }

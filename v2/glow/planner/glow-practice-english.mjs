@@ -63,14 +63,23 @@ export function connectGlowEnglish(env) {
   });
   const music = createPracticeSongs({ host: () => host, active: () => env.selected('english') && tab === 'media',
     onOpen(item) { songs = null; songError = ''; showSong(item); } });
-  const workspaceModel = (model, id) => id === 'enchat' ? { ...model, task: null, taskKind: null, nativeView: null } : model;
+  let theoryRoute = null;
+  function workspaceModel(model, route) {
+    const ownsTask = route === 'enrun' || route === 'endeck' && model.taskKind === 'deck';
+    return { ...model, task: ownsTask ? model.task : null, taskKind: ownsTask ? model.taskKind : null,
+      nativeView: route === theoryRoute ? model.nativeView : null };
+  }
   const data = () => model?.data || {};
   const photos = connectEnglishPhotos({
     current: scope => host?.captureOwner()?.scope === scope,
     command: (name, args) => owner.command(name, args),
     changed() {
       if (work?.isConnected) work.wordPhoto = photos.deckImage;
-      if (touchWords?.isConnected) paintWords(touchWords);
+      if (touchWords?.isConnected) {
+        paintWords(touchWords);
+        const hint = $('#egBody [data-photo-empty]');
+        if (hint) hint.hidden = !photos.empty();
+      }
     },
     canSpeak: () => !!model?.capabilities.speech,
   });
@@ -248,7 +257,8 @@ export function connectGlowEnglish(env) {
       ${bands.length ? `<span class="ezbands" aria-hidden="true">${bands.map(band =>
         `<span style="--v:${progress(band.known, band.size || band.to - band.from + 1)}"><i></i><small>${Math.ceil(band.to / 1000)}к</small></span>`).join('')}</span>` : ''}</div>
       <div class="ezbtns">${model?.capabilities.deck ? `<button class="btn main" type="button" data-practice-action="deck">${eic().words}Учить слова</button>` : ''}${practiceButton('phrases', 'Фразы', eic().msg)}</div>
-      ${practiceButton('photo-practice','Фото → слово',fic().camera)}</div>
+      ${practiceButton('photo-practice','Фото → слово',fic().camera)}
+      <p class="synote" data-photo-empty ${photos.empty() ? '' : 'hidden'}>Для первого занятия добавь фото к слову в словаре ниже.</p></div>
       <div class="sylab">Курс</div><button class="glass ezhero ezcourse" type="button" data-practice-action="course"><span class="ezh1"><span class="ezt">
       <small>${label([level?.level, coursePosition].filter(Boolean).join(' · '))}</small>
       <b>${label(level?.grammar || level?.title || 'Программа')}</b><em>${label(level?.topic?.title)}</em></span>
@@ -298,17 +308,25 @@ export function connectGlowEnglish(env) {
     return header + (!owner || model?.status !== 'ready' ? practiceMessage(error || 'Подключаем английский…', !!error)
       : `<div id="egBody" data-english-tab="${tab}">${tab === 'today' ? lesson() : tab === 'learn' ? learn() : media()}</div>`);
   }
+  function canResume(operation, args) {
+    if (operation === 'deck.start') return model.taskKind === 'deck' && !model.task.done;
+    return operation === 'lesson.start' && model.taskKind === 'lesson' && !model.confirmed &&
+      (!args?.unit || args.unit === model.task?.unit?.key);
+  }
   async function to(route, operation, args) {
     const domain = await open();
     if (!domain || !env.selected('english')) return;
     if (operation) {
-      if (operation === 'lesson.start' && model.taskKind === 'lesson' && !model.confirmed) {
+      if (canResume(operation, args)) {
         go(route);
         return;
       }
       await domain.command(operation, args);
     }
-    if (env.selected('english')) go(route);
+    if (env.selected('english')) {
+      if (operation === 'theory.open') theoryRoute = route;
+      go(route);
+    }
   }
   async function refresh() {
     if (owner && model?.status === 'ready') {
@@ -1042,7 +1060,22 @@ export function connectGlowEnglish(env) {
         return;
       }
       try {
-        await domain.command(name, args, options);
+        if (!canResume(name, args)) await domain.command(name, args, options);
+        if (curId() === id && name === 'theory.open' && model.nativeView) {
+          theoryRoute = id === 'enrun' ? id : 'encourse';
+          if (id !== theoryRoute) {
+            element.settle(requestId, { ok: true });
+            go(theoryRoute);
+            return;
+          }
+          element.model = workspaceModel(model, id);
+        }
+        if (curId() === id && !['enrun','endeck'].includes(id) && model.task &&
+            ['practice.start','exercise.start','lesson.start','rule.start','deck.start'].includes(name)) {
+          element.settle(requestId, { ok: true });
+          go(name === 'deck.start' ? 'endeck' : 'enrun');
+          return;
+        }
         if (element.isConnected && curId() === id) {
           element.settle(requestId, { ok: true });
           const closed = ['lesson.close', 'rule.close', 'exercise.close', 'deck.quit', 'reader.close', 'chat.close'].includes(name);
@@ -1054,7 +1087,8 @@ export function connectGlowEnglish(env) {
       scheduleLyricPlayback();
       scheduleLyricAdvance();
     }
-    if (id === 'enchat' || !model.task && !model.reader?.book) element.selectTab(element.tab);
+    const visibleModel = workspaceModel(model, id);
+    if (!visibleModel.task && !visibleModel.nativeView && !(id === 'enread' && model.reader?.book)) element.selectTab(element.tab);
     if (id === 'enchat' && startChatVoice) {
       startChatVoice = false;
       requestAnimationFrame(() => {
@@ -1091,6 +1125,7 @@ export function connectGlowEnglish(env) {
       void open().then(() => { if (!owner && !(curId() === 'practice' && S.prac === 'english')) error = ''; });
     },
     leave(from, to) {
+      if (theoryRoute === from && from !== to) theoryRoute = null;
       photos.closeEditor();
       if (from === 'enphoto') {
         photos.finish();
