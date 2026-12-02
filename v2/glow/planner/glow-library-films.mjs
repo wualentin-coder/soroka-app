@@ -438,6 +438,64 @@ bindFilms = screen => {
 };
 // За стопкой — обложка верхнего фильма во всю ширину (как задник карточки); при перетасовке
 // новая плавно проступает поверх старой. Размытие у картинки, затухание — маской обёртки.
+// Задник (кадр или обложка): размытие, затемнение и плавные края рисуются на холсте.
+// В Android CSS-фильтры и маски внутри приложения отключены (glow-android.js — обход ошибки
+// WebView), поэтому filter/mask на элементе там не работали: кадр был резким и обрывался полосой.
+const BACKDROP = {
+  card: { blur: 14, dim: .62, sat: 1.2, y: .35, stops: [[0, 0], [.09, 1], [.42, 1], [.68, .55], [.86, .15], [1, 0]] },
+  poster: { blur: 22, dim: .55, sat: 1.2, y: .22, stops: [[0, 0], [.09, 1], [.42, 1], [.68, .55], [.86, .15], [1, 0]] },
+  deck: { blur: 16, dim: .55, sat: 1.25, y: .4, stops: [[0, 0], [.22, 1], [.62, 1], [1, 0]] },
+  deckPoster: { blur: 26, dim: .5, sat: 1.25, y: .3, stops: [[0, 0], [.22, 1], [.62, 1], [1, 0]] },
+};
+const backdropImages = new Map();
+function backdropImage(url) {
+  let task = backdropImages.get(url);
+  if (!task) {
+    task = new Promise((resolve, reject) => {
+      const image = new Image();
+      image.referrerPolicy = 'no-referrer';
+      image.decoding = 'async';
+      image.onload = () => resolve(image);
+      image.onerror = reject;
+      image.src = url;
+    });
+    task.catch(() => backdropImages.delete(url));
+    backdropImages.set(url, task);
+    if (backdropImages.size > 40) backdropImages.delete(backdropImages.keys().next().value);
+  }
+  return task;
+}
+async function paintBackdrop(holder, url, kind) {
+  const look = BACKDROP[kind] || BACKDROP.card;
+  const image = await backdropImage(url);
+  for (let tries = 0; !holder.clientWidth && tries < 30 && holder.isConnected; tries++) await new Promise(next => requestAnimationFrame(next));
+  if (!holder.isConnected) return;
+  const scale = .5, width = Math.max(120, Math.round(holder.clientWidth * scale)), height = Math.max(90, Math.round(holder.clientHeight * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width; canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  const blur = look.blur * scale, pad = blur * 2.5;
+  const ratio = Math.max((width + pad * 2) / image.naturalWidth, (height + pad * 2) / image.naturalHeight);
+  const w = image.naturalWidth * ratio, h = image.naturalHeight * ratio;
+  ctx.filter = `blur(${blur}px) brightness(${look.dim}) saturate(${look.sat})`;
+  ctx.drawImage(image, (width - w) / 2, (height - h) * look.y, w, h);
+  ctx.filter = 'none';
+  ctx.globalCompositeOperation = 'destination-in';
+  const fade = ctx.createLinearGradient(0, 0, 0, height);
+  for (const [at, alpha] of look.stops) fade.addColorStop(at, `rgba(0,0,0,${alpha})`);
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, width, height);
+  holder.querySelector('canvas')?.remove();
+  holder.append(canvas);
+  holder.classList.add('ready');
+}
+function paintBackdrops(scope) {
+  for (const holder of scope.querySelectorAll('.fhero .fstill[data-src]:not([data-painted])')) {
+    holder.dataset.painted = '1';
+    paintBackdrop(holder, holder.dataset.src, holder.classList.contains('poster') ? 'poster' : 'card').catch(() => holder.remove());
+  }
+}
+
 function bindDeckBackdrop(screen, deck) {
   const wrap = deck?.closest('.deckw');
   if (!wrap) return;
@@ -463,11 +521,8 @@ function bindDeckBackdrop(screen, deck) {
       const layer = document.createElement('i');
       layer.className = 'dbg' + (url === film?.img ? ' poster' : '');
       layer.setAttribute('aria-hidden', 'true');
-      layer.innerHTML = `<img src="${esc2(url)}" alt="" referrerpolicy="no-referrer" draggable="false">`;
-      const img = layer.firstChild;
       wrap.prepend(layer);
-      const show = () => { layer.classList.add('on'); };
-      if (img.complete && img.naturalWidth) show(); else { img.onload = show; img.onerror = () => layer.remove(); }
+      paintBackdrop(layer, url, url === film?.img ? 'deckPoster' : 'deck').then(() => layer.classList.add('on'), () => layer.remove());
     }
     for (const node of old) {
       node.classList.remove('on');
@@ -582,21 +637,13 @@ filmCardStyle.textContent = `
      Градиенты сами гаснут до краёв, блок опущен ниже, чтобы свет уходил плавно. */
   .fhero .fback,.mhero .fback{inset:0 0 -110px;filter:none;opacity:.7;-webkit-mask-image:none;mask-image:none;
     background:radial-gradient(62% 40% at 50% 40%,color-mix(in srgb,var(--p1) 85%,transparent),transparent 72%),radial-gradient(60% 36% at 55% 66%,color-mix(in srgb,var(--p2) 70%,transparent),transparent 74%)}
-  .fhero .fstill{position:absolute;left:0;right:0;top:0;height:calc(100% + 130px);overflow:hidden;pointer-events:none;
-    -webkit-mask-image:linear-gradient(transparent,#000 9%,#000 42%,rgba(0,0,0,.55) 68%,rgba(0,0,0,.15) 86%,transparent);
-    mask-image:linear-gradient(transparent,#000 9%,#000 42%,rgba(0,0,0,.55) 68%,rgba(0,0,0,.15) 86%,transparent)}
-  .fhero .fstill img{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);object-fit:cover;object-position:center 35%;
-    filter:blur(14px) brightness(.62) saturate(1.2);opacity:0;transition:opacity .8s ease-out}
-  .fhero .fstill::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(6,5,9,.35),rgba(6,5,9,.1) 35%,rgba(6,5,9,.55))}
-  .fhero .fstill.ready img,.fhero .fstill.shown img{opacity:1}
-  .fhero .fstill.poster img{object-position:center 22%;filter:blur(20px) brightness(.55) saturate(1.2)}
-  .fhero .fstill.shown img{transition:none}
+  .fhero .fstill{position:absolute;left:0;right:0;top:0;height:calc(100% + 130px);pointer-events:none}
+  .fhero .fstill canvas,.deckw .dbg canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .8s ease-out}
+  .fhero .fstill.ready canvas,.deckw .dbg.ready canvas{opacity:1}
+  .fhero .fstill.shown canvas{transition:none}
   .fhero .fstill ~ .fback{opacity:.25}
-  .deckw .dbg{position:absolute;left:-16px;right:-16px;top:-70px;bottom:-70px;z-index:0;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .8s ease;
-    -webkit-mask-image:linear-gradient(transparent,#000 22%,#000 62%,transparent);mask-image:linear-gradient(transparent,#000 22%,#000 62%,transparent)}
+  .deckw .dbg{position:absolute;left:-16px;right:-16px;top:-70px;bottom:-70px;z-index:0;pointer-events:none;opacity:0;transition:opacity .8s ease}
   .deckw .dbg.on{opacity:1}
-  .deckw .dbg img{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(16px) brightness(.55) saturate(1.25)}
-  .deckw .dbg.poster img{filter:blur(26px) brightness(.5) saturate(1.25)}
   .deckw .deck{z-index:1}
   .deckw .dbg ~ .dglow{opacity:.35}
   .fanim{animation:fanim-up .5s var(--fd,120ms) cubic-bezier(.2,.8,.2,1) both}
@@ -721,8 +768,7 @@ R.film = () => {
   const back = root.querySelector('.fhero .fback');
   // Нет кадра — та же подача обложкой (чуть размыта, чтобы не повторять постер спереди).
   const frame = safeURL(data.still || ''), still = frame || f.img || '';
-  if (back && still) back.insertAdjacentHTML('beforebegin', `<i class="fstill${frame ? '' : ' poster'}${stillShown.has(still) ? ' shown' : ''}" aria-hidden="true"><img src="${esc2(still)}" alt="" referrerpolicy="no-referrer" draggable="false"
-    onload="this.parentElement.classList.add('ready')" onerror="this.parentElement.remove()"></i>`);
+  if (back && still) back.insertAdjacentHTML('beforebegin', `<i class="fstill${frame ? '' : ' poster'}${stillShown.has(still) ? ' shown' : ''}" aria-hidden="true" data-src="${esc2(still)}"></i>`);
   if (still) stillShown.add(still);
   // Анимация появления блоков — только при первом открытии карточки, не при каждом обновлении.
   if (animatedFilm !== f.id) {
@@ -753,6 +799,7 @@ function patchFilmInfo(id) {
     still.classList.remove('shown');
     if (oldStill) { oldStill.after(still); oldStill.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, fill: 'forwards' }).onfinish = () => oldStill.remove(); }
     else $('.fhero .fback', screen)?.before(still);
+    paintBackdrops(screen);
   }
   const meta = $('.fmeta', screen), nextMeta = next.querySelector('.fmeta');
   if (meta && nextMeta && meta.textContent !== nextMeta.textContent) meta.textContent = nextMeta.textContent;
@@ -805,6 +852,7 @@ bindFilm = screen => {
   const f = filmById(S.film);
   if (!f) return;
   prototypeFilm(screen);
+  paintBackdrops(screen);
   const filmId = f.record.id;
   const same = () => curId() === 'film' && S.film === f.id;
   const panel = $('#fst', screen);
