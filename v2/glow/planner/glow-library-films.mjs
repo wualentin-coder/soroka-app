@@ -326,7 +326,7 @@ function peopleBlock(f) {
   return `<div class="glass finfo">
     ${director ? `<div class="frow"><small>${/,/.test(director) ? 'Режиссёры' : 'Режиссёр'}</small><b>${esc2(director)}</b></div>` : ''}
     ${cast.length ? `<div class="frow"><small>В ролях</small></div><div class="fcast">${cast.map(name => `<span class="fperson"><i>${esc2(name.trim()[0] || '·')}</i>${esc2(name)}</span>`).join('')}</div>` : ''}
-    ${plot ? `<p class="fplot" data-fplot>${esc2(plot)}</p>${plot.length > 180 ? '<button type="button" class="fmore" data-fmore>Подробнее</button>' : ''}` : ''}
+    ${plot ? `<p class="fplot" data-fplot>${esc2(plot)}</p>${plot.length > 90 ? '<button type="button" class="fmore" data-fmore>Подробнее</button>' : ''}` : ''}
   </div>`;
 }
 R.film = () => {
@@ -359,6 +359,7 @@ R.film = () => {
   return view.innerHTML;
 };
 let animatedFilm = null;
+let seriesSaving = 0;
 // Обновление на месте: сведения с сервера и серии меняют только свой блок, без перерисовки экрана.
 function filmScreen(f) {
   return curId() === 'film' && filmById(S.film)?.record.id === f.record.id ? $('.screen[data-s="film"]') : null;
@@ -385,14 +386,28 @@ function patchFilmInfo(id) {
   }
   if (!next.querySelector('.fdesc')) $('.fdesc', screen)?.remove();
 }
+// «Подробнее» — когда текст на экране правда обрезан (длина в символах не годится: на телефоне
+// крупнее шрифт, и 177 символов уже не влезали в 4 строки без кнопки). Раскрыть можно и тапом по тексту.
 function bindFilmInfo(screen) {
-  $('[data-fmore]', screen)?.addEventListener('click', event => {
-    const plot = $('[data-fplot]', screen);
+  const plot = $('[data-fplot]', screen), more = $('[data-fmore]', screen);
+  if (!plot) return;
+  const open = () => {
+    if (plot.classList.contains('open')) return;
     const from = plot.offsetHeight;
     plot.classList.add('open');
     plot.animate([{ height: from + 'px' }, { height: plot.offsetHeight + 'px' }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' });
-    event.currentTarget.remove();
+    $('[data-fmore]', screen)?.remove();
+  };
+  more?.addEventListener('click', open);
+  plot.addEventListener('click', open);
+  const check = (tries = 0) => requestAnimationFrame(() => {
+    if (!plot.isConnected || plot.classList.contains('open')) return;
+    if (!plot.clientHeight) { if (tries < 20) setTimeout(() => check(tries + 1), 150); return; }
+    const clipped = plot.scrollHeight > plot.clientHeight + 1;
+    if (!clipped) $('[data-fmore]', screen)?.remove();
+    else if (!$('[data-fmore]', screen)) plot.insertAdjacentHTML('afterend', '<button type="button" class="fmore" data-fmore>Подробнее</button>'), $('[data-fmore]', screen).addEventListener('click', open);
   });
+  check();
 }
 const rawEpisodes = epsHTML;
 epsHTML = s => {
@@ -478,7 +493,10 @@ function renderSeries(screen, filmKey, filmId, animateEpisodes = false) {
 function bindSeries(screen, filmKey, filmId) {
   const f = filmById(filmKey);
   if (!f?.series) return;
-  const save = fn => saveRecord('movies', filmId, fn).then(() => renderSeries(screen, filmKey, filmId)).catch(() => toast('Не удалось сохранить серии'));
+  // Сохранения идут очередью; блок перерисовывается по данным сервера, когда очередь опустела,
+  // иначе промежуточный ответ на миг «откатывал» только что отмеченные серии.
+  const save = fn => { seriesSaving++; return saveRecord('movies', filmId, fn).catch(() => toast('Не удалось сохранить серии'))
+    .finally(() => { if (--seriesSaving === 0 && screen.isConnected) renderSeries(screen, filmKey, filmId); }); };
   $$('[data-season]', screen).forEach((button, index) => {
     button.onclick = () => {
       if (f.series.cur === index) return;
@@ -490,7 +508,8 @@ function bindSeries(screen, filmKey, filmId) {
   });
   $('[data-season-toggle]', screen)?.addEventListener('click', () => {
     const season = f.series.seasons[f.series.cur];
-    const all = seasonDone(season) ? [] : Array.from({ length: season.count }, (_, i) => i + 1);
+    const eps = $$('.ep', screen);
+    const all = eps.length && eps.every(ep => ep.classList.contains('on')) ? [] : Array.from({ length: season.count }, (_, i) => i + 1);
     $$('.ep', screen).forEach((ep, index) => { ep.classList.toggle('on', !!all.length); ep.animate([{ transform: 'scale(.9)' }, { transform: 'none' }], { duration: 240, delay: index * 12, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
     void save(target => {
       const found = target.episodes?.find(row => row.n === season.n);
@@ -507,14 +526,16 @@ function bindSeries(screen, filmKey, filmId) {
     if (!button) return;
     const episode = Number(button.dataset.ep);
     const season = f.series.seasons[f.series.cur];
-    const seen = new Set(season.seen || []);
-    seen.has(episode) ? seen.delete(episode) : seen.add(episode);
-    // Сразу на экране, сохранение следом.
-    button.classList.toggle('on', seen.has(episode));
+    // Сразу на экране; в запись идёт только эта серия — поверх актуальных отметок, а не старой копии.
+    const want = !button.classList.contains('on');
+    button.classList.toggle('on', want);
     button.animate([{ transform: 'scale(.84)' }, { transform: 'scale(1.06)' }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' });
     void save(target => {
       const found = target.episodes?.find(row => row.n === season.n);
-      if (found) found.seen = [...seen];
+      if (!found) return;
+      const seen = new Set(found.seen || []);
+      want ? seen.add(episode) : seen.delete(episode);
+      found.seen = [...seen].sort((a, b) => a - b);
     });
   };
 }

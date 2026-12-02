@@ -453,10 +453,21 @@ function updateVisibleAgenda(previous, date) {
   else render();
 }
 
+// Записи идут по очереди: нажатие во время сохранения ждёт своей очереди, а не теряется
+// с «Сохранение ещё идёт» (быстрые отметки серий, задач, покупок). Изменение — функция,
+// поэтому применяется к снимку, который вернул сервер после предыдущей записи.
+let writeQueue = Promise.resolve(), queuedWrites = 0;
 async function write(change, key = null) {
   if (!runtime || !state) return false;
   if (showingCachedPlan) { toast('Для сохранения нужна связь'); return false; }
-  if (busy) { toast('Сохранение ещё идёт'); return false; }
+  queuedWrites++;
+  busy = true;
+  const run = writeQueue.then(() => writeNow(change, key));
+  writeQueue = run.catch(() => false);
+  try { return await run; } finally { if (--queuedWrites === 0) busy = false; }
+}
+async function writeNow(change, key) {
+  if (!runtime || !state) return false;
   const retryOnly = key === 'recover-pending' || key === 'recover' && runtime.hasPendingFinance;
   const matched = key !== null && key === pendingWriteKey;
   if (runtime.hasPending && !matched && !retryOnly && (key || pendingWriteKey || runtime.hasPendingFinance)) {
@@ -464,7 +475,6 @@ async function write(change, key = null) {
     return false;
   }
   if (retryOnly && !runtime.hasPending) return false;
-  busy = true;
   try {
     const retrySame = retryOnly || matched && runtime.hasPendingFinance;
     const ok = await (runtime.hasPending ? runtime.retry(retrySame ? undefined : change) : runtime.commit(change));
@@ -474,8 +484,6 @@ async function write(change, key = null) {
   } catch {
     toast('Не удалось сохранить');
     return false;
-  } finally {
-    busy = false;
   }
 }
 
