@@ -49,7 +49,7 @@ export function connectMoreSettings({ snapshot, write, refresh, hasPending, retr
     const template = document.createElement('template');
     template.innerHTML = lookOriginal();
     if (tilt) {
-      const background = $('[data-sseg="bg"]', template.content)?.closest('.syrow');
+      const background = $('[data-glow-background-choice], [data-sseg="bg"]', template.content)?.closest('.syrow');
       background?.insertAdjacentHTML('afterend', onOff('Фон при наклоне', 'tilt', tilt.enabled, 'data-background'));
     }
     const density = $('[data-sseg="dense"]', template.content)?.closest('.syrow');
