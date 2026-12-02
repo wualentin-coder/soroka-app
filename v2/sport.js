@@ -345,8 +345,10 @@ function sp2Week(options) {
   const monday = C.startOfWeekKey(s.date);
   const days = Array.from({ length: 7 }, (_, index) => {
     const date = C.offsetDateKey(monday, index);
-    const slots = ["main", "splits"].map(kind => C.selectedOption(options, date, kind, s.state)).filter(Boolean);
-    const count = slots.filter(option => sp2Completed(option, s.state)).length;
+    // Mobility parts are optional: they light a day when done, never count as planned.
+    const slots = [C.selectedOption(options, date, "main", s.state)].filter(Boolean);
+    const parts = C.dayParts ? C.dayParts(options, date, s.state) : [];
+    const count = [...slots, ...parts].filter(option => sp2Completed(option, s.state)).length;
     return { date, planned: slots.length, count };
   });
   const planned = days.reduce((sum, day) => sum + day.planned, 0);
@@ -364,7 +366,8 @@ function sp2Week(options) {
 function sp2DayHero(options, date) {
   const s = spState(), C = SP();
   const planOptions = options.filter(option => option.sport2PlanId);
-  const selected = ["main", "splits"].map(kind => C.selectedOption(planOptions, date, kind, s.state)).filter(Boolean);
+  const parts = C.dayParts ? C.dayParts(planOptions, date, s.state) : [];
+  const selected = [C.selectedOption(planOptions, date, "main", s.state), ...(parts.length ? parts : [C.selectedOption(planOptions, date, "splits", s.state)])].filter(Boolean);
   const free = options.filter(option => option.key.startsWith("free|") && option.date === date &&
     !option.historyOnly && !option.deleted);
   const all = [...selected, ...free.filter(option => !selected.some(item => item.key === option.key))];
@@ -379,7 +382,9 @@ function sp2DayHero(options, date) {
   const figures = window.SportFigures;
   const media = figures && (primary.length || secondary.length)
     ? spFigureSvg(spShapes(primary), spShapes(secondary), figures.FIGURE_VIEWBOX, false) : "";
-  const label = option => option.key.startsWith("free|") ? "Свободная тренировка" : option.kind === "splits" ? "Растяжка" : "Тренировка";
+  const label = option => option.key.startsWith("free|") ? "Свободная тренировка" : option.kind === "splits" ? (parts.length > 1 ? "Мобилити" : "Растяжка") : "Тренировка";
+  const partNote = option => parts.length > 1 && parts.includes(option) ? ` · часть ${parts.indexOf(option) + 1} из ${parts.length}` : "";
+  const partsDone = parts.filter(option => sp2Completed(option, s.state)).length;
   const program = sp2Programs(options).find(p => p.key === C.optionProgramKey(lead));
   const startDate = program && sp2ProgramStart(program);
   const original = lead.originalDate || lead.date;
@@ -394,11 +399,12 @@ function sp2DayHero(options, date) {
     : date > today && !option.historyOnly && option.kind === "main" ? `<button class="${main ? "primary-button sp2-f-primary" : "ghost-button"}" type="button" data-action="sp-run-day" data-key="${spEsc(option.key)}">${s.state.workoutTimes?.[spTodayCopyKey(option)] ? "Продолжить" : "Выполнить сегодня"}</button>` : "";
   return `<article class="sp2-f-card sp2-f-hero">
     ${media ? `<div class="sp2-f-media" role="img" aria-label="${spEsc(C.muscleNames([...new Set([...primary, ...secondary])]))}">${media}</div>` : ""}
-    <div class="sp2-f-herobody"><p class="sp2-f-kicker">${label(lead)} дня${week ? ` · неделя ${week}, день ${weekDay}` : ""}</p><h2>${spEsc(plan.title)}</h2>
+    <div class="sp2-f-herobody"><p class="sp2-f-kicker">${label(lead)} дня${parts.length > 1 && parts.includes(lead) ? ` · по желанию${partNote(lead)}` : week ? ` · неделя ${week}, день ${weekDay}` : ""}</p><h2>${spEsc(plan.title)}</h2>
     <p class="sp2-f-chips">${duration ? `<span>${duration}</span>` : ""}<span>${count} ${spPlural(count, "упражнение", "упражнения", "упражнений")}</span>${plan.focus ? `<span>${spEsc(plan.focus)}</span>` : ""}</p></div></article>
     <button class="sp2-f-card sp2-f-composition" type="button" data-action="sp-2-workout" data-key="${spEsc(lead.key)}"><strong>Состав и замены</strong><span>${sets} ${spPlural(sets, "подход", "подхода", "подходов")} ${icon("right")}</span></button>
     ${open(lead) || (date > today && !sp2Completed(lead, s.state)) ? `<div class="sp2-f-cta">${start(lead, true)}</div>` : start(lead, true)}
-    ${all.filter(option => option !== lead).map(option => `<div class="sp2-f-card sp2-f-secondary"><button type="button" data-action="sp-2-workout" data-key="${spEsc(option.key)}"><small>${label(option)}</small><strong>${spEsc(option.plan.title)}</strong></button>${start(option, false)}</div>`).join("")}`;
+    ${parts.length > 1 && parts.includes(lead) ? `<p class="section-note sp2-f-partsnote">Части можно делать в любое время дня и в любом порядке. Сделано ${partsDone} из ${parts.length} — несделанное не считается пропуском.</p>` : ""}
+    ${all.filter(option => option !== lead).map(option => `<div class="sp2-f-card sp2-f-secondary"><button type="button" data-action="sp-2-workout" data-key="${spEsc(option.key)}"><small>${label(option)}${partNote(option)}</small><strong>${spEsc(option.plan.title)}</strong></button>${start(option, false)}</div>`).join("")}`;
 }
 
 function renderSportPage() {
@@ -522,7 +528,8 @@ function spDayList(options, date) {
   const s = spState(), C = SP(), today = C.todayKey();
   const rows = [];
   const mobility = ["main", "splits", "test"].map(kind => C.selectedOption(options, date, kind, s.state)?.mobility).find(Boolean);
-  rows.push(spMobilityRow(date, mobility));
+  // A mobility day is mobility already: no second "morning mobility" habit row.
+  if (!(C.dayParts && C.dayParts(options, date, s.state).length > 1)) rows.push(spMobilityRow(date, mobility));
   rows.push(spHabitRow({ id: "shower", label: "Контрастный душ", marks: s.state.showers || {}, date }));
   for (const [id, habit] of Object.entries(s.state.customHabits || {})) {
     if (habit.archived || habit.createdOn > date) continue;
