@@ -47,6 +47,8 @@ var SportCore = (() => {
     MAX_REMINDERS: () => MAX_REMINDERS,
     MAX_STRIP_DAYS: () => MAX_STRIP_DAYS,
     MEASUREMENT_LABELS: () => MEASUREMENT_LABELS,
+    MOBILITY_COMPLEXES: () => MOBILITY_COMPLEXES,
+    MOBILITY_IDS: () => MOBILITY_IDS,
     MORNING_BEFORE: () => MORNING_BEFORE,
     MUSCLE_GROUPS: () => MUSCLE_GROUPS,
     MUSCLE_IDS: () => MUSCLE_IDS,
@@ -78,6 +80,7 @@ var SportCore = (() => {
     addGymMovement: () => addGymMovement,
     ageFromBirthDate: () => ageFromBirthDate,
     answeredProfileFields: () => answeredProfileFields,
+    applyMobilityDays: () => applyMobilityDays,
     applyStateChanges: () => applyStateChanges,
     applyTechnique: () => applyTechnique,
     baselinePoint: () => baselinePoint,
@@ -106,6 +109,7 @@ var SportCore = (() => {
     customGoalHistory: () => customGoalHistory,
     dateFromKey: () => dateFromKey,
     dateKeyForDay: () => dateKeyForDay,
+    dayParts: () => dayParts,
     elapsedTime: () => elapsedTime,
     equipmentKg: () => equipmentKg,
     equipmentKind: () => equipmentKind,
@@ -148,6 +152,7 @@ var SportCore = (() => {
     isFavorite: () => isFavorite,
     isMorningEvening: () => isMorningEvening,
     isMuscleId: () => isMuscleId,
+    isOptionalKind: () => isOptionalKind,
     isRequiredField: () => isRequiredField,
     isSport2Enabled: () => isSport2Enabled,
     knownMuscles: () => knownMuscles,
@@ -405,13 +410,13 @@ var SportCore = (() => {
     "замер",
     "разогрев"
   ].join("|"), "i");
-  function isBodyweight(exercise2) {
-    if (typeof exercise2.bodyweight === "boolean") return exercise2.bodyweight;
-    return BODYWEIGHT_NAMES.test(exercise2.name);
+  function isBodyweight(exercise3) {
+    if (typeof exercise3.bodyweight === "boolean") return exercise3.bodyweight;
+    return BODYWEIGHT_NAMES.test(exercise3.name);
   }
-  function holdSecondsFor(exercise2) {
-    if (typeof exercise2.hold === "number") return Math.max(0, exercise2.hold);
-    const match = exercise2.sets_reps.match(/^\s*\d+\s*[×x]\s*(\d+)(?:\s*[–—-]\s*(\d+))?\s*(сек|мин)/i);
+  function holdSecondsFor(exercise3) {
+    if (typeof exercise3.hold === "number") return Math.max(0, exercise3.hold);
+    const match = exercise3.sets_reps.match(/^\s*\d+\s*[×x]\s*(\d+)(?:\s*[–—-]\s*(\d+))?\s*(сек|мин)/i);
     if (!match) return 0;
     const value = Number(match[2] ?? match[1]);
     return /^мин/i.test(match[3]) ? value * 60 : value;
@@ -422,12 +427,12 @@ var SportCore = (() => {
     if (!numbers) return null;
     return Math.max(...numbers.map(Number));
   }
-  function restSecondsFor(exercise2, routineType) {
-    if (typeof exercise2.rest === "number") return Math.max(0, exercise2.rest);
+  function restSecondsFor(exercise3, routineType) {
+    if (typeof exercise3.rest === "number") return Math.max(0, exercise3.rest);
     if (routineType === "splits" || routineType === "warmup") return 20;
     if (routineType === "posture") return 45;
-    if (/сек|мин/i.test(exercise2.sets_reps)) return 60;
-    const reps = maxRepsIn(exercise2.sets_reps);
+    if (/сек|мин/i.test(exercise3.sets_reps)) return 60;
+    const reps = maxRepsIn(exercise3.sets_reps);
     if (reps === null) return 60;
     if (reps <= 8) return 120;
     if (reps <= 12) return 90;
@@ -441,11 +446,11 @@ var SportCore = (() => {
   var ASSUMED_WORK_SECONDS_PER_SET = 40;
   function estimateWorkoutSeconds(plan) {
     let total = 0;
-    plan.exercises.forEach((exercise2, index) => {
-      const sets = exerciseSets(exercise2);
-      const hold = holdSecondsFor(exercise2);
+    plan.exercises.forEach((exercise3, index) => {
+      const sets = exerciseSets(exercise3);
+      const hold = holdSecondsFor(exercise3);
       total += sets * (hold > 0 ? hold + PREP_SECONDS : ASSUMED_WORK_SECONDS_PER_SET);
-      total += Math.max(0, sets - 1) * restSecondsFor(exercise2, plan.routine_type);
+      total += Math.max(0, sets - 1) * restSecondsFor(exercise3, plan.routine_type);
       const next = plan.exercises[index + 1];
       if (next) total += restBetweenExercisesFor(next, plan.routine_type);
     });
@@ -458,18 +463,18 @@ var SportCore = (() => {
     const rest = minutes % 60;
     return rest ? `${hours} ч ${rest} мин` : `${hours} ч`;
   }
-  function exerciseVideoId(exercise2) {
-    return youtubeVideoId(exercise2.video) ?? clipVideoId(exercise2.name);
+  function exerciseVideoId(exercise3) {
+    return youtubeVideoId(exercise3.video) ?? clipVideoId(exercise3.name);
   }
-  function hasVideo(exercise2) {
-    return exerciseVideoId(exercise2) !== null;
+  function hasVideo(exercise3) {
+    return exerciseVideoId(exercise3) !== null;
   }
-  function videoUrl(exercise2) {
-    const id2 = exerciseVideoId(exercise2);
-    return id2 ? `https://www.youtube.com/watch?v=${id2}` : videoSearchUrl(exercise2);
+  function videoUrl(exercise3) {
+    const id2 = exerciseVideoId(exercise3);
+    return id2 ? `https://www.youtube.com/watch?v=${id2}` : videoSearchUrl(exercise3);
   }
-  function videoSearchUrl(exercise2) {
-    return `https://www.youtube.com/results?search_query=${encodeURIComponent(`${exercise2.name} техника выполнения`)}`;
+  function videoSearchUrl(exercise3) {
+    return `https://www.youtube.com/results?search_query=${encodeURIComponent(`${exercise3.name} техника выполнения`)}`;
   }
   function youtubeVideoId(video) {
     if (!video) return null;
@@ -542,8 +547,8 @@ var SportCore = (() => {
     const millisecondsPerDay = 864e5;
     return currentDay + Math.round((dateFromKey(key).getTime() - dateFromKey(todayKey()).getTime()) / millisecondsPerDay);
   }
-  function dateKeyForDay(day, currentDay) {
-    return offsetDateKey(todayKey(), day - currentDay);
+  function dateKeyForDay(day2, currentDay) {
+    return offsetDateKey(todayKey(), day2 - currentDay);
   }
   function checksKey(date2, routineType) {
     return `${date2}|${routineType}`;
@@ -552,8 +557,8 @@ var SportCore = (() => {
     const match = setsReps.match(/^\s*(\d+)\s*[×x]/i);
     return match ? Math.max(1, Number(match[1])) : 1;
   }
-  function exerciseSets(exercise2) {
-    return exercise2.sets ?? setsInExercise(exercise2.sets_reps);
+  function exerciseSets(exercise3) {
+    return exercise3.sets ?? setsInExercise(exercise3.sets_reps);
   }
   function completedSets(check, totalSets) {
     if (typeof check === "number") return Math.min(totalSets, Math.max(0, check));
@@ -572,7 +577,7 @@ var SportCore = (() => {
         // The merged card reports routine_type "main", so posture work would
         // otherwise inherit heavy-lifting rest times. Stamp its own default
         // here; an explicit `rest` from the plan still wins.
-        ...posture.exercises.map((exercise2) => ({ ...exercise2, rest: exercise2.rest ?? 45 }))
+        ...posture.exercises.map((exercise3) => ({ ...exercise3, rest: exercise3.rest ?? 45 }))
       ]
     };
   }
@@ -876,9 +881,9 @@ var SportCore = (() => {
   }
   function workoutOptions(planDays, catalog, currentDay, startedOn, state = {}) {
     const options = [];
-    for (const day of [...new Set(planDays.map((p) => p.day_number))]) {
-      const rows = planDays.filter((p) => p.day_number === day);
-      const date2 = startedOn ? offsetDateKey(startedOn, day - 1) : dateKeyForDay(day, currentDay);
+    for (const day2 of [...new Set(planDays.map((p) => p.day_number))]) {
+      const rows = planDays.filter((p) => p.day_number === day2);
+      const date2 = startedOn ? offsetDateKey(startedOn, day2 - 1) : dateKeyForDay(day2, currentDay);
       for (const kind of ["main", "splits", "test"]) {
         const plan = kind === "main" ? mergeMainAndPosture(rows) : rows.find((p) => p.routine_type === kind);
         if (plan) options.push({
@@ -952,6 +957,14 @@ var SportCore = (() => {
       }))
     ];
     return items.sort((a, b) => scheduledProgramRank(a.key, a.addedAt, state) - scheduledProgramRank(b.key, b.addedAt, state));
+  }
+  var isOptionalKind = (kind) => kind === "splits";
+  function dayParts(options, date2, state, today = todayKey()) {
+    const variants = options.filter((o) => o.date === date2 && o.kind === "splits" && !o.historyOnly);
+    if (!variants.length) return [];
+    const best = [...variants].sort((a, b) => optionPriority(a, state, date2, today) - optionPriority(b, state, date2, today))[0];
+    const program = optionProgramKey(best);
+    return variants.filter((o) => optionProgramKey(o) === program).sort((a, b) => a.key.localeCompare(b.key, void 0, { numeric: true }));
   }
   function selectedOption(options, date2, kind, state, today = todayKey()) {
     const variants = options.filter((o) => o.date === date2 && o.kind === kind);
@@ -1071,10 +1084,10 @@ var SportCore = (() => {
   function calendarPlans(planDays, routine) {
     const days2 = [...new Set(planDays.map((plan) => plan.day_number))];
     const plans = /* @__PURE__ */ new Map();
-    for (const day of days2) {
-      const rows = planDays.filter((plan2) => plan2.day_number === day);
+    for (const day2 of days2) {
+      const rows = planDays.filter((plan2) => plan2.day_number === day2);
       const plan = routine === "main" ? mergeMainAndPosture(rows) : rows.find((row) => row.routine_type === "splits");
-      if (plan) plans.set(day, plan);
+      if (plan) plans.set(day2, plan);
     }
     return plans;
   }
@@ -1083,8 +1096,8 @@ var SportCore = (() => {
     if (state.workouts?.[key]) return 100;
     if (!exercises.length) return 0;
     const marks = state.checks[key] ?? [];
-    const total = exercises.reduce((sum, exercise2) => sum + setsInExercise(exercise2.sets_reps), 0);
-    const done = exercises.reduce((sum, exercise2, index) => sum + completedSets(marks[index], setsInExercise(exercise2.sets_reps)), 0);
+    const total = exercises.reduce((sum, exercise3) => sum + setsInExercise(exercise3.sets_reps), 0);
+    const done = exercises.reduce((sum, exercise3, index) => sum + completedSets(marks[index], setsInExercise(exercise3.sets_reps)), 0);
     return done === total ? 100 : Math.min(99, Math.round(done / total * 100));
   }
 
@@ -1181,13 +1194,17 @@ var SportCore = (() => {
     { id: "pushup_bars", label: "Упоры для отжиманий", hint: "Глубже отжимания, легче запястьям" },
     { id: "bench", label: "Скамья" },
     { id: "expander", label: "Эспандер", hint: "Кистевой или грудной" },
-    { id: "powerball", label: "Повербол", hint: "Кистевой тренажёр-гироскоп" }
+    { id: "powerball", label: "Повербол", hint: "Кистевой тренажёр-гироскоп" },
+    { id: "stretch_strap", label: "Ремень для растяжки", hint: "С петлями, только чтобы держать растяжку" },
+    { id: "foam_roller", label: "Ролик МФР", hint: "Самомассаж перед растяжкой" }
   ];
   var BY_NAME = [
     ["dumbbells", /гантел/i],
     ["barbell", /штанг/i],
     ["kettlebell", /гир[еюия]|гиря/i],
     ["plates", /диск/i],
+    ["stretch_strap", /с ремн[её]м|ремень для растяж/i],
+    ["foam_roller", /ролик/i],
     ["band", /резинк|эластичн/i],
     ["expander", /эспандер/i],
     ["powerball", /повербол/i],
@@ -1213,8 +1230,8 @@ var SportCore = (() => {
     if (!place) return null;
     if (place.where === "home") return "Занятия проходят дома, зала нет";
     if (place.where === "gym") return "Каждое занятие проходит в зале";
-    const days2 = (place.gymDays ?? []).filter((day) => day >= 1 && day <= 7).sort((a, b) => a - b);
-    return days2.length ? `Часть дней в зале, часть дома. Дни в зале: ${days2.map((day) => WEEKDAYS[day - 1]).join(", ")}; в остальные дни — только домашний инвентарь` : "Часть дней в зале, часть дома; какие именно дни — не указано, спроси";
+    const days2 = (place.gymDays ?? []).filter((day2) => day2 >= 1 && day2 <= 7).sort((a, b) => a - b);
+    return days2.length ? `Часть дней в зале, часть дома. Дни в зале: ${days2.map((day2) => WEEKDAYS[day2 - 1]).join(", ")}; в остальные дни — только домашний инвентарь` : "Часть дней в зале, часть дома; какие именно дни — не указано, спроси";
   }
   var MAX_EQUIPMENT_KG = 500;
   function equipmentOf(state) {
@@ -1482,7 +1499,9 @@ var SportCore = (() => {
     { id: "parallel_bars", label: "Брусья" },
     { id: "band", label: "Резинка" },
     { id: "barbell", label: "Штанга" },
-    { id: "kettlebell", label: "Гиря" }
+    { id: "kettlebell", label: "Гиря" },
+    { id: "stretch_strap", label: "Ремень для растяжки" },
+    { id: "foam_roller", label: "Ролик МФР" }
   ];
   var SPORT2_LIMITS = [
     { id: "shoulder", label: "Плечо", effect: "без жима над головой и тяги к лицу" },
@@ -1630,11 +1649,11 @@ var SportCore = (() => {
   function exerciseStats(options, state) {
     const byName = /* @__PURE__ */ new Map();
     for (const workout of workoutJournal(options, state)) {
-      for (const exercise2 of workout.exercises) {
-        if (!exercise2.completedSets) continue;
-        const key = exerciseKey(exercise2.name);
+      for (const exercise3 of workout.exercises) {
+        if (!exercise3.completedSets) continue;
+        const key = exerciseKey(exercise3.name);
         const stat = byName.get(key) ?? {
-          name: exercise2.name,
+          name: exercise3.name,
           sessions: 0,
           completedSets: 0,
           plannedSets: 0,
@@ -1642,11 +1661,11 @@ var SportCore = (() => {
           weights: []
         };
         stat.sessions += 1;
-        stat.completedSets += exercise2.completedSets;
-        stat.plannedSets += exercise2.plannedSets;
+        stat.completedSets += exercise3.completedSets;
+        stat.plannedSets += exercise3.plannedSets;
         if (workout.date > stat.lastDate) {
           stat.lastDate = workout.date;
-          stat.name = exercise2.name;
+          stat.name = exercise3.name;
         }
         byName.set(key, stat);
       }
@@ -1750,8 +1769,8 @@ var SportCore = (() => {
       return { parameter: field.label, latest: all[0] ? map(all[0]) : null, history: all.filter((r) => inPeriod(r.recordedAt.slice(0, 10))).map(map) };
     }).filter((f) => f.latest) : [];
     const weights = Object.values(state.workingWeights ?? {}).filter((w) => inPeriod(w.date)).sort((a, b) => b.date.localeCompare(a.date)).map((w) => ({ exercise: w.exercise, date: w.date, kilograms: w.kilograms, basis: w.basis ? WEIGHT_BASIS[w.basis] : null, actualSets: w.sets ?? null, actualRepsPerSet: w.reps ?? null, effortOutOf10: w.effort || null }));
-    const tests = Object.entries(state.tests).map(([day, values]) => ({
-      date: /^\d+$/.test(day) ? dateKeyForDay(Number(day), currentDay) : day,
+    const tests = Object.entries(state.tests).map(([day2, values]) => ({
+      date: /^\d+$/.test(day2) ? dateKeyForDay(Number(day2), currentDay) : day2,
       pullups: values.pullups,
       pushups: values.pushups,
       splitsDegrees: values.splits
@@ -1810,8 +1829,8 @@ var SportCore = (() => {
     if ((key === "pullups" || key === "pushups") && !Number.isInteger(result2)) return null;
     return result2;
   }
-  function logBuiltInGoal(state, day, key, value) {
-    return { ...state, tests: { ...state.tests, [String(day)]: { ...state.tests[String(day)], [key]: value } } };
+  function logBuiltInGoal(state, day2, key, value) {
+    return { ...state, tests: { ...state.tests, [String(day2)]: { ...state.tests[String(day2)], [key]: value } } };
   }
   function goalTarget(state, key) {
     const override = state.goalTargets?.[key];
@@ -2300,9 +2319,9 @@ ${JSON.stringify(context, null, 2)}
       return false;
     }
   }
-  async function trainingPacket(state, options, day, { periodDays = 7, profile = true, health = false } = {}) {
+  async function trainingPacket(state, options, day2, { periodDays = 7, profile = true, health = false } = {}) {
     const instruction = await planInstruction();
-    return buildTrainingPacket(instruction, buildTrainingContext(state, options, day, periodDays, health && profile, profile));
+    return buildTrainingPacket(instruction, buildTrainingContext(state, options, day2, periodDays, health && profile, profile));
   }
 
   // sport/core/supabase/functions/_shared/planV2.ts
@@ -2572,16 +2591,16 @@ ${JSON.stringify(context, null, 2)}
     return `${option.key}|${option.plan.exercises[index].id ?? `index:${index}`}`;
   }
   function workoutLoad(state, option, index) {
-    const exercise2 = option.plan.exercises[index];
+    const exercise3 = option.plan.exercises[index];
     const selected = state.workoutWeights?.[workoutExerciseKey(option, index)];
     if (selected) return { ...selected, source: "selected" };
-    if (exercise2.weight_kg !== void 0 && exercise2.weight_basis) return { kilograms: exercise2.weight_kg, basis: exercise2.weight_basis, source: "plan" };
-    const previous = latestWeight(state, exercise2.name);
+    if (exercise3.weight_kg !== void 0 && exercise3.weight_basis) return { kilograms: exercise3.weight_kg, basis: exercise3.weight_basis, source: "plan" };
+    const previous = latestWeight(state, exercise3.name);
     return previous ? { kilograms: previous.kilograms, basis: previous.basis, actualReps: previous.reps, source: "previous" } : null;
   }
   function confirmWorkoutSet(state, option, index, target) {
-    const exercise2 = option.plan.exercises[index];
-    const total = exerciseSets(exercise2);
+    const exercise3 = option.plan.exercises[index];
+    const total = exerciseSets(exercise3);
     const before = completedSets(optionChecks(option, state)[index], total);
     const count = Math.min(total, Math.max(0, Math.floor(target)));
     if (count <= before) return state;
@@ -2616,7 +2635,7 @@ ${JSON.stringify(context, null, 2)}
   }
   function recordSets(state, option, index, sets, basis, now = /* @__PURE__ */ new Date()) {
     validateSets(sets);
-    const exercise2 = option.plan.exercises[index];
+    const exercise3 = option.plan.exercises[index];
     const base = workoutExerciseKey(option, index);
     const kept = Object.fromEntries(Object.entries(state.workoutSetLogs ?? {}).filter(([key]) => !key.startsWith(`${base}|`)));
     const weighted = sets.some((set) => set.kilograms !== null);
@@ -2624,8 +2643,8 @@ ${JSON.stringify(context, null, 2)}
     sets.forEach((set, i) => {
       kept[`${base}|${i + 1}`] = {
         workout: option.key,
-        exerciseId: exercise2.id ?? `index:${index}`,
-        exercise: exercise2.name,
+        exerciseId: exercise3.id ?? `index:${index}`,
+        exercise: exercise3.name,
         date: option.date,
         setNumber: i + 1,
         kilograms: set.kilograms,
@@ -2639,7 +2658,7 @@ ${JSON.stringify(context, null, 2)}
     next = confirmWorkoutSet(next, option, index, sets.length);
     if (weighted) {
       const top = sets.filter((set) => set.kilograms !== null).reduce((a, b) => (b.kilograms ?? 0) > (a.kilograms ?? 0) || (b.kilograms ?? 0) === (a.kilograms ?? 0) && b.reps > a.reps ? b : a);
-      const entry = { exercise: exercise2.name, date: option.date, kilograms: top.kilograms ?? 0, sets: sets.length, reps: top.reps, ...basis ? { basis } : {} };
+      const entry = { exercise: exercise3.name, date: option.date, kilograms: top.kilograms ?? 0, sets: sets.length, reps: top.reps, ...basis ? { basis } : {} };
       next = recordWorkingWeight(next, entry);
       next = selectWorkoutLoad(next, option, index, { kilograms: entry.kilograms, ...basis ? { basis } : {}, actualReps: top.reps });
     }
@@ -2725,8 +2744,8 @@ ${JSON.stringify(context, null, 2)}
     const normalized = new Date(value).toISOString();
     return date(normalized.slice(0, 10)) ? normalized : null;
   }
-  function setKey(exercise2, index) {
-    return JSON.stringify([exercise2, index]);
+  function setKey(exercise3, index) {
+    return JSON.stringify([exercise3, index]);
   }
   function emptyResult(status = "unconfirmed") {
     return {
@@ -2789,13 +2808,13 @@ ${JSON.stringify(context, null, 2)}
     if (!id2 || !device || !occurred || !integer2(seq, 1) || !object2(payload)) invalid("event");
     if (!allowed.includes(type)) invalid("type");
     const eventType = type;
-    const exercise2 = value.plan_exercise_id ?? null;
+    const exercise3 = value.plan_exercise_id ?? null;
     const index = value.set_index ?? null;
-    if (exercise2 !== null && !string(exercise2, 200)) invalid("plan_exercise_id");
-    if (index !== null && (!integer2(index, 1, 100) || exercise2 === null)) invalid("set_index");
+    if (exercise3 !== null && !string(exercise3, 200)) invalid("plan_exercise_id");
+    if (index !== null && (!integer2(index, 1, 100) || exercise3 === null)) invalid("set_index");
     if (setTypes.has(eventType) && index === null) invalid("set_index");
-    if (exerciseTypes.has(eventType) && (exercise2 === null || index !== null)) invalid("plan_exercise_id");
-    if (!setTypes.has(eventType) && !exerciseTypes.has(eventType) && !optionalTarget.has(eventType) && exercise2 !== null) invalid("plan_exercise_id");
+    if (exerciseTypes.has(eventType) && (exercise3 === null || index !== null)) invalid("plan_exercise_id");
+    if (!setTypes.has(eventType) && !exerciseTypes.has(eventType) && !optionalTarget.has(eventType) && exercise3 !== null) invalid("plan_exercise_id");
     const allowedFields = ["id", "type", "device_id", "seq", "occurred_at", "plan_exercise_id", "set_index", "payload"];
     if (Object.keys(value).some((key) => !allowedFields.includes(key))) invalid("event");
     let clean = {};
@@ -2848,7 +2867,7 @@ ${JSON.stringify(context, null, 2)}
       device_id: device,
       seq,
       occurred_at: occurred,
-      plan_exercise_id: exercise2,
+      plan_exercise_id: exercise3,
       set_index: index,
       payload: clean
     };
@@ -2867,46 +2886,46 @@ ${JSON.stringify(context, null, 2)}
     const ids = /* @__PURE__ */ new Set();
     const blocks = input.blocks.map((block) => {
       if (!object2(block) || !string(block.type, 50) || !string(block.title, 160, 0) || block.order_policy !== "fixed" && block.order_policy !== "reorderable" || !Array.isArray(block.exercises) || !integer2(block.exercises.length, 1, 100)) return fail2("blocks");
-      const exercises = block.exercises.map((exercise2) => {
-        if (!object2(exercise2) || !string(exercise2.plan_exercise_id, 200) || ids.has(exercise2.plan_exercise_id) || !string(exercise2.name, 160) || !integer2(exercise2.sets, 1, 100) || exercise2.exercise_id != null && !string(exercise2.exercise_id, 200) || exercise2.mode !== "reps" && exercise2.mode !== "timed" && exercise2.mode !== "manual" || exercise2.priority != null && !integer2(exercise2.priority, -2147483648)) return fail2("exercises");
-        const load = readLoad(exercise2.load);
-        if (exercise2.load != null && !load) return fail2("load");
+      const exercises = block.exercises.map((exercise3) => {
+        if (!object2(exercise3) || !string(exercise3.plan_exercise_id, 200) || ids.has(exercise3.plan_exercise_id) || !string(exercise3.name, 160) || !integer2(exercise3.sets, 1, 100) || exercise3.exercise_id != null && !string(exercise3.exercise_id, 200) || exercise3.mode !== "reps" && exercise3.mode !== "timed" && exercise3.mode !== "manual" || exercise3.priority != null && !integer2(exercise3.priority, -2147483648)) return fail2("exercises");
+        const load = readLoad(exercise3.load);
+        if (exercise3.load != null && !load) return fail2("load");
         const clean = {
-          plan_exercise_id: exercise2.plan_exercise_id,
-          exercise_id: exercise2.exercise_id ?? null,
-          name: exercise2.name,
-          sets: exercise2.sets,
-          mode: exercise2.mode,
-          priority: exercise2.priority ?? null,
+          plan_exercise_id: exercise3.plan_exercise_id,
+          exercise_id: exercise3.exercise_id ?? null,
+          name: exercise3.name,
+          sets: exercise3.sets,
+          mode: exercise3.mode,
+          priority: exercise3.priority ?? null,
           load
         };
         for (const field of ["reps", "target", "technique"]) {
-          if (exercise2[field] == null) continue;
-          if (!string(exercise2[field], field === "technique" ? 5e3 : 160, 0)) return fail2(field);
-          clean[field] = exercise2[field];
+          if (exercise3[field] == null) continue;
+          if (!string(exercise3[field], field === "technique" ? 5e3 : 160, 0)) return fail2(field);
+          clean[field] = exercise3[field];
         }
         for (const field of ["work_seconds", "execution_seconds", "rest_seconds"]) {
-          if (exercise2[field] == null) continue;
-          if (!integer2(exercise2[field], 0, 86400)) return fail2(field);
-          clean[field] = exercise2[field];
+          if (exercise3[field] == null) continue;
+          if (!integer2(exercise3[field], 0, 86400)) return fail2(field);
+          clean[field] = exercise3[field];
         }
-        if (exercise2.sides != null) {
-          if (exercise2.sides !== 2 || exercise2.sets % 2 !== 0) return fail2("sides");
+        if (exercise3.sides != null) {
+          if (exercise3.sides !== 2 || exercise3.sets % 2 !== 0) return fail2("sides");
           clean.sides = 2;
-          if (exercise2.side_rest_seconds != null) {
-            if (!integer2(exercise2.side_rest_seconds, 0, 600)) return fail2("side_rest_seconds");
-            clean.side_rest_seconds = exercise2.side_rest_seconds;
+          if (exercise3.side_rest_seconds != null) {
+            if (!integer2(exercise3.side_rest_seconds, 0, 600)) return fail2("side_rest_seconds");
+            clean.side_rest_seconds = exercise3.side_rest_seconds;
           }
         }
-        if (exercise2.bodyweight != null) {
-          if (typeof exercise2.bodyweight !== "boolean") return fail2("bodyweight");
-          clean.bodyweight = exercise2.bodyweight;
+        if (exercise3.bodyweight != null) {
+          if (typeof exercise3.bodyweight !== "boolean") return fail2("bodyweight");
+          clean.bodyweight = exercise3.bodyweight;
         }
-        if (exercise2.muscles != null) {
-          if (!object2(exercise2.muscles)) return fail2("muscles");
+        if (exercise3.muscles != null) {
+          if (!object2(exercise3.muscles)) return fail2("muscles");
           const muscles2 = {};
           for (const field of ["primary", "secondary"]) {
-            const values = exercise2.muscles[field];
+            const values = exercise3.muscles[field];
             if (values == null) continue;
             if (!Array.isArray(values) || values.length > 100 || !values.every((id2) => string(id2, 100))) return fail2("muscles");
             muscles2[field] = values;
@@ -2928,37 +2947,37 @@ ${JSON.stringify(context, null, 2)}
     } };
   }
   var SIDE_REST_SECONDS = 15;
-  function setSide(exercise2, setIndex) {
-    if (exercise2.sides !== 2) return { number: setIndex, total: exercise2.sets, side: null };
-    return { number: Math.ceil(setIndex / 2), total: Math.ceil(exercise2.sets / 2), side: setIndex % 2 === 1 ? "left" : "right" };
+  function setSide(exercise3, setIndex) {
+    if (exercise3.sides !== 2) return { number: setIndex, total: exercise3.sets, side: null };
+    return { number: Math.ceil(setIndex / 2), total: Math.ceil(exercise3.sets / 2), side: setIndex % 2 === 1 ? "left" : "right" };
   }
-  function restAfter(exercise2, setIndex) {
-    if (exercise2.sides === 2 && setIndex % 2 === 1) return exercise2.side_rest_seconds ?? SIDE_REST_SECONDS;
-    return exercise2.rest_seconds ?? 90;
+  function restAfter(exercise3, setIndex) {
+    if (exercise3.sides === 2 && setIndex % 2 === 1) return exercise3.side_rest_seconds ?? SIDE_REST_SECONDS;
+    return exercise3.rest_seconds ?? 90;
   }
   function exerciseIndex(snapshot) {
-    return new Map(snapshot.workout.blocks.flatMap((block) => block.exercises.map((exercise2) => [exercise2.plan_exercise_id, { exercise: exercise2, isWarmup: block.type === "warmup" }])));
+    return new Map(snapshot.workout.blocks.flatMap((block) => block.exercises.map((exercise3) => [exercise3.plan_exercise_id, { exercise: exercise3, isWarmup: block.type === "warmup" }])));
   }
-  function plannedSet(exercise2) {
-    const reps = /^([0-9]{1,4})(?:\s*[-–—]\s*([0-9]{1,4}))?$/.exec(exercise2.reps?.trim() ?? "");
+  function plannedSet(exercise3) {
+    const reps = /^([0-9]{1,4})(?:\s*[-–—]\s*([0-9]{1,4}))?$/.exec(exercise3.reps?.trim() ?? "");
     return {
-      kg: exercise2.load?.kg ?? null,
-      basis: exercise2.load?.basis ?? null,
-      units: exercise2.load?.units ?? null,
+      kg: exercise3.load?.kg ?? null,
+      basis: exercise3.load?.basis ?? null,
+      units: exercise3.load?.units ?? null,
       reps_min: reps ? Number(reps[1]) : null,
       reps_max: reps ? Number(reps[2] ?? reps[1]) : null,
-      seconds: (exercise2.mode === "timed" ? exercise2.work_seconds : exercise2.mode === "reps" ? exercise2.execution_seconds : null) ?? null,
-      rest_seconds: exercise2.rest_seconds ?? null
+      seconds: (exercise3.mode === "timed" ? exercise3.work_seconds : exercise3.mode === "reps" ? exercise3.execution_seconds : null) ?? null,
+      rest_seconds: exercise3.rest_seconds ?? null
     };
   }
-  function plannedResult(exercise2, isWarmup, index) {
+  function plannedResult(exercise3, isWarmup, index) {
     return {
-      plan_exercise_id: exercise2.plan_exercise_id,
+      plan_exercise_id: exercise3.plan_exercise_id,
       set_index: index,
-      exercise_id: exercise2.exercise_id,
-      performed_name: exercise2.name,
+      exercise_id: exercise3.exercise_id,
+      performed_name: exercise3.name,
       is_warmup: isWarmup,
-      planned: plannedSet(exercise2),
+      planned: plannedSet(exercise3),
       ...emptyResult(),
       work_started_at: null,
       work_ended_at: null,
@@ -3029,8 +3048,8 @@ ${JSON.stringify(context, null, 2)}
       const targetOK = e.type === "set_corrected" ? e.plan_exercise_id != null && index.has(e.plan_exercise_id) && Number.isInteger(e.set_index) && e.set_index >= 1 && e.set_index <= 100 : validTarget(index, e);
       if (!targetOK || phase === "completed" || phase === "abandoned" || Date.parse(e.occurred_at) < Date.parse(startedAt)) return false;
       const at = e.occurred_at;
-      const exercise2 = e.plan_exercise_id;
-      const key = exercise2 !== null && e.set_index !== null ? { plan_exercise_id: exercise2, set_index: e.set_index } : null;
+      const exercise3 = e.plan_exercise_id;
+      const key = exercise3 !== null && e.set_index !== null ? { plan_exercise_id: exercise3, set_index: e.set_index } : null;
       const id2 = key ? setKey(key.plan_exercise_id, key.set_index) : "";
       const row = sets.get(id2);
       const running = phase === "preparing" || phase === "work" || phase === "rest";
@@ -3088,12 +3107,12 @@ ${JSON.stringify(context, null, 2)}
         }
         case "exercise_skipped": {
           if (!running && phase !== "review") return false;
-          if (open?.key.plan_exercise_id === exercise2) return false;
-          const slot = index.get(exercise2);
+          if (open?.key.plan_exercise_id === exercise3) return false;
+          const slot = index.get(exercise3);
           for (let i = 1; i <= slot.exercise.sets; i++) {
-            const skipKey = setKey(exercise2, i);
+            const skipKey = setKey(exercise3, i);
             if (!sets.has(skipKey)) sets.set(skipKey, {
-              ...blank({ plan_exercise_id: exercise2, set_index: i }),
+              ...blank({ plan_exercise_id: exercise3, set_index: i }),
               ...emptyResult("skipped"),
               note: notes.get(skipKey) ?? null
             });
@@ -3123,7 +3142,7 @@ ${JSON.stringify(context, null, 2)}
           sets.set(id2, { ...base2, ...result2, recorded_at: e.type === "set_confirmed" ? at : null });
           if (phase === "review") {
             for (const previous of pending.values()) {
-              if (previous.type === "set_confirmed" && previous.plan_exercise_id === exercise2 && previous.set_index === e.set_index) pending.delete(previous.id);
+              if (previous.type === "set_confirmed" && previous.plan_exercise_id === exercise3 && previous.set_index === e.set_index) pending.delete(previous.id);
             }
           }
           return true;
@@ -3183,7 +3202,7 @@ ${JSON.stringify(context, null, 2)}
           reviewReturn = null;
           return true;
         case "session_abandoned": {
-          if (key || exercise2 !== null) return false;
+          if (key || exercise3 !== null) return false;
           const finished = Math.max(Date.parse(at), appliedAt);
           const cutoff = pause ? Date.parse(pause.at) : phase === "review" ? Date.parse(phaseStarted) : finished;
           if (open) activeMs += Math.max(0, cutoff - Date.parse(open.started) - open.paused);
@@ -3233,7 +3252,7 @@ ${JSON.stringify(context, null, 2)}
   var eventFor = (type, key, payload) => ({ type, key, payload });
   var addressed = (key) => ({ plan_exercise_id: key.plan_exercise_id, set_index: key.set_index });
   var interval = (key, started, approximate = false) => ({ key: addressed(key), id: keyOf(key), started, paused: 0, approximate });
-  var workLimit = (exercise2) => exercise2.mode === "timed" ? exercise2.work_seconds ?? 0 : exercise2.execution_seconds ?? 0;
+  var workLimit = (exercise3) => exercise3.mode === "timed" ? exercise3.work_seconds ?? 0 : exercise3.execution_seconds ?? 0;
   function resumeSportRun(projection, startedAt, activeSeconds, pausedSeconds) {
     const recent = projection.sets.filter((row) => row.work_ended_at && (row.status !== "skipped" || row.rest_seconds_actual !== null)).sort((a, b) => Date.parse(b.work_ended_at) - Date.parse(a.work_ended_at))[0];
     const { phase, phase_started_at: since, open_set: open } = projection;
@@ -3257,19 +3276,19 @@ ${JSON.stringify(context, null, 2)}
     const phase = pause?.phase ?? projection.phase;
     const slots = exerciseIndex(snapshot);
     const slot = (key) => {
-      const exercise2 = key && slots.get(key.plan_exercise_id)?.exercise;
-      return exercise2 && key ? { ...addressed(key), exercise: exercise2 } : null;
+      const exercise3 = key && slots.get(key.plan_exercise_id)?.exercise;
+      return exercise3 && key ? { ...addressed(key), exercise: exercise3 } : null;
     };
     const rows = new Map(projection.sets.map((row) => [keyOf(row), row]));
     let next = null;
     let nextExercise = null;
-    for (const { exercise: exercise2 } of slots.values()) {
-      for (let set_index = 1; set_index <= exercise2.sets; set_index++) {
-        const key = { plan_exercise_id: exercise2.plan_exercise_id, set_index };
+    for (const { exercise: exercise3 } of slots.values()) {
+      for (let set_index = 1; set_index <= exercise3.sets; set_index++) {
+        const key = { plan_exercise_id: exercise3.plan_exercise_id, set_index };
         const id2 = keyOf(key);
         if (rows.has(id2) || id2 === open?.id) continue;
-        next ?? (next = { ...key, exercise: exercise2 });
-        if (open && key.plan_exercise_id !== open.key.plan_exercise_id) nextExercise ?? (nextExercise = { ...key, exercise: exercise2 });
+        next ?? (next = { ...key, exercise: exercise3 });
+        if (open && key.plan_exercise_id !== open.key.plan_exercise_id) nextExercise ?? (nextExercise = { ...key, exercise: exercise3 });
         if (next && (!open || nextExercise)) break;
       }
       if (next && (!open || nextExercise)) break;
@@ -3718,14 +3737,14 @@ ${JSON.stringify(context, null, 2)}
     }
     return { status: "change", text: sentence(parts.join(" · ")) };
   }
-  function targetOf(exercise2) {
-    const units = exercise2.units === 1 || exercise2.units === 2 ? exercise2.units : null;
-    const kg = typeof exercise2.kg === "number" && exercise2.kg > 0 ? exercise2.kg : null;
+  function targetOf(exercise3) {
+    const units = exercise3.units === 1 || exercise3.units === 2 ? exercise3.units : null;
+    const kg = typeof exercise3.kg === "number" && exercise3.kg > 0 ? exercise3.kg : null;
     return units && kg ? { units, kg } : null;
   }
   function unitPlan(unit, inventory, options) {
-    const configs = unit.exercises.map((exercise2) => {
-      const target = targetOf(exercise2);
+    const configs = unit.exercises.map((exercise3) => {
+      const target = targetOf(exercise3);
       const list3 = target ? configurations(inventory, target, options) : [];
       return { target, best: list3[0] ?? null, list: list3 };
     });
@@ -3758,15 +3777,15 @@ ${JSON.stringify(context, null, 2)}
     return allocation.sides.map((side) => side.join(",")).join("|");
   }
   function unitPriority(unit) {
-    return unit.exercises.some((exercise2) => exercise2.priority === "primary");
+    return unit.exercises.some((exercise3) => exercise3.priority === "primary");
   }
   function unitCompound(unit) {
-    const values = unit.exercises.map((exercise2) => exercise2.compound).filter((value) => typeof value === "boolean");
+    const values = unit.exercises.map((exercise3) => exercise3.compound).filter((value) => typeof value === "boolean");
     if (!values.length) return null;
     return values.some(Boolean) && !values.every(Boolean) ? null : values[0] === true;
   }
   function unitMuscles(unit) {
-    return new Set(unit.exercises.flatMap((exercise2) => exercise2.muscles ?? []));
+    return new Set(unit.exercises.flatMap((exercise3) => exercise3.muscles ?? []));
   }
   function precedence(units) {
     const preds = units.map(() => /* @__PURE__ */ new Set());
@@ -3883,7 +3902,7 @@ ${JSON.stringify(context, null, 2)}
     return { ...best, sequence };
   }
   function unreachableUnits(units, plans) {
-    return units.flatMap((unit, index) => unit.exercises.flatMap((exercise2, item) => plans[index].configs[item]?.target && !plans[index].configs[item].best ? [exercise2.id] : []));
+    return units.flatMap((unit, index) => unit.exercises.flatMap((exercise3, item) => plans[index].configs[item]?.target && !plans[index].configs[item].best ? [exercise3.id] : []));
   }
   function planOrder(input) {
     const units = input.units ?? [];
@@ -4035,6 +4054,8 @@ ${JSON.stringify(context, null, 2)}
     { id: "lauersen2014", cite: "Lauersen J. B. et al. Exercise interventions to prevent sports injuries: meta-analysis of RCTs. Br J Sports Med, 2014", url: "https://pubmed.ncbi.nlm.nih.gov/24100287/" },
     { id: "sheikhhoseini2018", cite: "Sheikhhoseini R. et al. Therapeutic exercise for forward head posture: systematic review and meta-analysis. J Manipulative Physiol Ther, 2018", url: "https://pubmed.ncbi.nlm.nih.gov/30107937/" },
     { id: "mahmoud2019", cite: "Mahmoud N. F. et al. Forward head posture and neck pain: systematic review and meta-analysis. Curr Rev Musculoskelet Med, 2019", url: "https://pubmed.ncbi.nlm.nih.gov/31773477/" },
+    { id: "wiewelhove2019", cite: "Wiewelhove T. et al. A meta-analysis of the effects of foam rolling on performance and recovery. Front Physiol, 2019", url: "https://pubmed.ncbi.nlm.nih.gov/?term=Wiewelhove+foam+rolling+meta-analysis+2019" },
+    { id: "behm2016", cite: "Behm D. G. et al. Acute effects of muscle stretching on physical performance, range of motion, and injury incidence. Appl Physiol Nutr Metab, 2016", url: "https://pubmed.ncbi.nlm.nih.gov/?term=Behm+2016+acute+effects+of+muscle+stretching+range+of+motion" },
     { id: "harkin2016", cite: "Harkin B. et al. Does monitoring goal progress promote goal attainment? Psychol Bull, 2016", url: "https://pubmed.ncbi.nlm.nih.gov/26479070/" },
     { id: "lally2010", cite: "Lally P. et al. How are habits formed: modelling habit formation in the real world. Eur J Soc Psychol, 2010", url: "https://doi.org/10.1002/ejsp.674" },
     { id: "momma2022", cite: "Momma H. et al. Muscle-strengthening activities and risk of major non-communicable diseases. Br J Sports Med, 2022", url: "https://pubmed.ncbi.nlm.nih.gov/35228201/" },
@@ -4283,6 +4304,39 @@ ${JSON.stringify(context, null, 2)}
       triggers: ["posture_photo"],
       title: "Пора сфотографироваться",
       text: "Прошло 4 недели — сделай фото сбоку и со спины в том же месте и свете. Так видно, что даёт комплекс осанки.",
+      sources: ["course"]
+    },
+    // Mobility days: optional, in parts during the day (02.12)
+    {
+      id: "mobility-optional",
+      topic: "posture",
+      triggers: ["rest_day"],
+      title: "Мобилити — по желанию",
+      text: "В день без силовой 10–15 минут подвижности держат осанку в работе. Не успел — это не пропуск: части можно сделать утром, днём или вечером.",
+      sources: ["sheikhhoseini2018"]
+    },
+    {
+      id: "foam-first",
+      topic: "stretching",
+      triggers: ["rest_day"],
+      title: "Сначала ролик",
+      text: "Ролик по 1–2 минуты на зону ненадолго добавляет подвижности и снимает ощущение забитости. Сразу за ним растяжка идёт легче. Поясницу и шею не катай.",
+      sources: ["wiewelhove2019"]
+    },
+    {
+      id: "stretch-hold",
+      topic: "stretching",
+      triggers: ["rest_day"],
+      title: "Держи 30–60 секунд",
+      text: "Для подвижности хватает 30–60 секунд на сторону. Тянуть до боли не нужно — до заметного натяжения и на спокойном длинном выдохе.",
+      sources: ["behm2016"]
+    },
+    {
+      id: "ribs-down",
+      topic: "posture",
+      triggers: ["rest_day", "today"],
+      title: "Рёбра вниз",
+      text: "Длинный выдох опускает рёбра и выравнивает поясницу. Это основа и в дыхании 90/90, и в висе, и в проводке рук с ремнём.",
       sources: ["course"]
     },
     // Measurements and habit
@@ -5251,6 +5305,204 @@ ${JSON.stringify(context, null, 2)}
       ],
       "mistake": "Заваливать таз назад и тянуть ногу вперёд",
       "progress": "Пауза 2 с или больше повторов"
+    },
+    "bw_foam_roll_thoracic": {
+      "cues": [
+        "Ролик под лопатками, руки на груди",
+        "Медленно катайся до верха плеч",
+        "На плотном месте задержись и дыши"
+      ],
+      "mistake": "Не катай поясницу и шею — только между лопатками",
+      "progress": "Дольше задерживайся на плотных участках"
+    },
+    "bw_foam_roller_thoracic_extension": {
+      "cues": [
+        "Ролик под лопатками, руки за головой",
+        "Рёбра вниз, прогнись через ролик",
+        "Выдох вниз, вдох вверх, 2–3 точки"
+      ],
+      "mistake": "Не прогибай поясницу и не раскрывай рёбра",
+      "progress": "Опускай плечи ниже, таз остаётся на полу"
+    },
+    "bw_foam_roll_lats": {
+      "cues": [
+        "Лёжа на боку, ролик под подмышкой",
+        "Рука вверх, катайся до середины рёбер",
+        "Подкручивай корпус, дыши спокойно"
+      ],
+      "mistake": "Не дави на рёбра — ролик по мышце сбоку спины",
+      "progress": "Задерживайся там, где плотнее всего"
+    },
+    "bw_foam_roll_glutes": {
+      "cues": [
+        "Сядь на ролик, нога на колено",
+        "Наклонись на сторону поднятой ноги",
+        "Катайся медленно, задерживайся"
+      ],
+      "mistake": "Не катайся быстро — медленно и с наклоном",
+      "progress": "Дольше держи плотные точки"
+    },
+    "bw_foam_roll_quads": {
+      "cues": [
+        "Лицом вниз, ролик под одним бедром",
+        "Корпус ровный, катайся до колена",
+        "Поворачивай ногу внутрь и наружу"
+      ],
+      "mistake": "Не прогибай поясницу и не катай само колено",
+      "progress": "Переходи с двух ног на одну"
+    },
+    "bw_foam_roll_calves": {
+      "cues": [
+        "Ролик под икрой, вторая нога сверху",
+        "Таз вверх, катайся медленно",
+        "Поворачивай стопу в стороны"
+      ],
+      "mistake": "Не дави на ахилл и подколенную ямку",
+      "progress": "Добавь вес второй ноги сверху"
+    },
+    "bw_strap_hamstring_stretch": {
+      "cues": [
+        "Лёжа на спине, ремень на стопе",
+        "Нога прямая вверх, таз на полу",
+        "На выдохе бери петлю ближе"
+      ],
+      "mistake": "Не отрывай таз и не сгибай ногу на полу",
+      "progress": "Каждую неделю на петлю ближе"
+    },
+    "bw_strap_quad_stretch": {
+      "cues": [
+        "Лёжа на боку, ремень на стопе",
+        "Подкрути таз, пятку к ягодице",
+        "Колено чуть назад, дыши ровно"
+      ],
+      "mistake": "Не прогибай поясницу — таз подкручен",
+      "progress": "Бери петлю ближе к стопе"
+    },
+    "bw_strap_adductor_stretch": {
+      "cues": [
+        "Лёжа, ремень на стопе, нога вверх",
+        "Опусти ногу в сторону",
+        "Таз на полу, дыши спокойно"
+      ],
+      "mistake": "Не перекатывайся на бок за ногой",
+      "progress": "Опускай ногу ниже без поворота таза"
+    },
+    "bw_strap_shoulder_dislocate": {
+      "cues": [
+        "Широкий хват, руки прямые",
+        "Рёбра вниз, руки за спину и обратно",
+        "Медленно, на 4–5 счётов"
+      ],
+      "mistake": "Не сгибай локти и не прогибай поясницу",
+      "progress": "Сужай хват на одну петлю"
+    },
+    "bw_open_book": {
+      "cues": [
+        "На боку, колени 90°, руки вместе",
+        "Верхней рукой раскройся назад",
+        "Колени на полу, выдох в повороте"
+      ],
+      "mistake": "Не отрывай колени — поворачивается грудь",
+      "progress": "Дольше задержка в раскрытии"
+    },
+    "bw_thread_the_needle": {
+      "cues": [
+        "Четвереньки, ладони под плечами",
+        "Рука под корпус, плечо к полу",
+        "Затем рукой вверх, таз на месте"
+      ],
+      "mistake": "Таз не уезжает — вращается грудной отдел",
+      "progress": "Задерживайся 2 вдоха в каждой точке"
+    },
+    "bw_dead_hang": {
+      "cues": [
+        "Хват чуть шире плеч, руки прямые",
+        "Рёбра вниз, ноги расслаблены",
+        "Дыши спокойно, можно с опорой ног"
+      ],
+      "mistake": "Не прогибайся и не раскрывай рёбра",
+      "progress": "Добавляй по 5 секунд, затем без опоры"
+    },
+    "bw_prone_y_raise": {
+      "cues": [
+        "Лёжа на животе, руки буквой Y",
+        "Лопатки вниз, руки вверх на 3–5 см",
+        "Пауза 2 с, шея длинная"
+      ],
+      "mistake": "Не задирай голову и плечи к ушам",
+      "progress": "Дольше пауза наверху"
+    },
+    "bw_child_pose_lat_stretch": {
+      "cues": [
+        "Таз на пятках, руки вперёд",
+        "Руки в сторону, тянется бок",
+        "Дыши в рёбра, на выдохе дальше"
+      ],
+      "mistake": "Не поднимай таз с пяток",
+      "progress": "Дольше выдох и дальше руки"
+    },
+    "bw_90_90_breathing": {
+      "cues": [
+        "Голени на стуле, колени 90°",
+        "Вдох в бока, длинный выдох ртом",
+        "На выдохе рёбра вниз, пауза 2 с"
+      ],
+      "mistake": "Не дыши грудью и не поднимай плечи",
+      "progress": "Удлиняй выдох до 6–8 секунд"
+    },
+    "bw_posterior_pelvic_tilt": {
+      "cues": [
+        "Лёжа, колени согнуты",
+        "На выдохе поясница к полу",
+        "Пауза 3 с, мягко отпусти"
+      ],
+      "mistake": "Не поднимай таз — только подкручивай",
+      "progress": "Держи подкрут и дыши 3 вдоха"
+    },
+    "bw_hip_90_90_switch": {
+      "cues": [
+        "Сидя, обе ноги согнуты под 90°",
+        "Переведи колени в другую сторону",
+        "Медленно, спина ровная"
+      ],
+      "mistake": "Не делай рывком и не заваливайся назад",
+      "progress": "Убери опору рук"
+    },
+    "bw_figure_four_stretch": {
+      "cues": [
+        "Лодыжка на колено другой ноги",
+        "Подтяни ноги к груди",
+        "Голова на полу, дыши ровно"
+      ],
+      "mistake": "Не отрывай голову и плечи от пола",
+      "progress": "Подтягивай ближе к груди"
+    },
+    "bw_deep_squat_hold": {
+      "cues": [
+        "Стопы шире плеч, держись за опору",
+        "Вниз, пока пятки на полу",
+        "Колени в стороны, спина вверх"
+      ],
+      "mistake": "Не отрывай пятки и не округляй спину",
+      "progress": "Меньше держись за опору"
+    },
+    "bw_knee_to_wall_ankle": {
+      "cues": [
+        "Стопа в 10 см от стены",
+        "Колено к стене, пятка на полу",
+        "Касается легко — отодвинь стопу"
+      ],
+      "mistake": "Не отрывай пятку и не заваливай колено внутрь",
+      "progress": "Каждую неделю стопа дальше от стены"
+    },
+    "bw_upper_trap_stretch": {
+      "cues": [
+        "Сидя прямо, подбородок втянут",
+        "Ухо к плечу, другое плечо вниз",
+        "Рука лишь лежит, не тяни"
+      ],
+      "mistake": "Не тяни голову рукой и не поднимай плечо",
+      "progress": "Дольше держи на спокойном выдохе"
     }
   };
 
@@ -5328,6 +5580,7 @@ ${JSON.stringify(context, null, 2)}
   var POSTURE_IDS = [...POSTURE_PRE, ...POSTURE_MAIN, ...POSTURE_COOL].flatMap((spec) => [spec.id, ...spec.alt ?? []]);
   var DELOAD_EVERY = 7;
   var isDeloadWeek = (week) => week > 0 && week % DELOAD_EVERY === 0;
+  var SIDE_REST = { reps: 15, timed: 10 };
   function techniqueText(exerciseId) {
     const item = exerciseId ? TECHNIQUE[exerciseId] : void 0;
     return item ? item.cues.join("\n") : null;
@@ -5344,5 +5597,139 @@ ${JSON.stringify(context, null, 2)}
       }))
     }));
   }
+
+  // sport/core/src/mobilityDays.ts
+  var ROLL_BACK = ["bw_cat_cow"];
+  var ROLL_EXT = ["bw_thoracic_extension"];
+  var STRAP_HAM = ["bw_figure_four_stretch"];
+  var MOBILITY_COMPLEXES = [
+    { key: "A", title: "спина и шея", parts: [
+      { title: "утро · ролик и грудной отдел", specs: [
+        { id: "bw_foam_roll_thoracic", alt: ROLL_BACK, sets: 1, seconds: 90, rest: 20 },
+        { id: "bw_foam_roller_thoracic_extension", alt: ROLL_EXT, sets: 2, reps: "6", execution: 40, rest: 20 },
+        { id: "bw_foam_roll_lats", alt: ["bw_child_pose_lat_stretch"], sets: 1, seconds: 60, rest: 15, sides: true },
+        { id: "bw_cat_cow", sets: 2, seconds: 40, rest: 15 },
+        { id: "bw_open_book", alt: ["bw_thoracic_rotation"], sets: 2, reps: "6", execution: 35, rest: 15, sides: true }
+      ] },
+      { title: "день · шея и лопатки", specs: [
+        { id: "bw_chin_tuck", sets: 2, reps: "10", execution: 50, rest: 20 },
+        { id: "bw_upper_trap_stretch", sets: 1, seconds: 40, rest: 15, sides: true },
+        { id: "bw_doorway_stretch", sets: 2, seconds: 45, rest: 15 },
+        { id: "bw_wall_slides", sets: 2, reps: "10", execution: 40, rest: 20 },
+        { id: "bw_prone_y_raise", alt: ["bw_prone_t_raise"], sets: 2, reps: "8", execution: 35, rest: 20 }
+      ] },
+      { title: "вечер · вис и дыхание", specs: [
+        { id: "bw_dead_hang", sets: 3, seconds: 30, rest: 45 },
+        { id: "bw_strap_shoulder_dislocate", alt: ["bw_wall_slides"], sets: 2, reps: "10", execution: 45, rest: 20 },
+        { id: "bw_child_pose_lat_stretch", sets: 1, seconds: 45, rest: 15, sides: true },
+        { id: "bw_90_90_breathing", sets: 2, seconds: 90, rest: 20 }
+      ] }
+    ] },
+    { key: "B", title: "таз и ноги", parts: [
+      { title: "утро · ролик по ногам", specs: [
+        { id: "bw_foam_roll_glutes", alt: ["bw_figure_four_stretch"], sets: 1, seconds: 60, rest: 15, sides: true },
+        { id: "bw_foam_roll_quads", alt: ["bw_strap_quad_stretch", "bw_hip_flexor_stretch"], sets: 1, seconds: 60, rest: 15, sides: true },
+        { id: "bw_foam_roll_calves", alt: ["bw_knee_to_wall_ankle"], sets: 1, seconds: 45, rest: 15, sides: true },
+        { id: "bw_posterior_pelvic_tilt", alt: ["bw_dead_bug"], sets: 2, reps: "10", execution: 50, rest: 20 }
+      ] },
+      { title: "день · задняя поверхность и таз", specs: [
+        { id: "bw_strap_hamstring_stretch", alt: STRAP_HAM, sets: 2, seconds: 45, rest: 15, sides: true },
+        { id: "bw_strap_adductor_stretch", alt: ["bw_deep_squat_hold"], sets: 1, seconds: 45, rest: 15, sides: true },
+        { id: "bw_figure_four_stretch", sets: 1, seconds: 45, rest: 15, sides: true },
+        { id: "bw_hip_90_90_switch", sets: 2, reps: "8", execution: 40, rest: 20 }
+      ] },
+      { title: "вечер · бедро и голеностоп", specs: [
+        { id: "bw_strap_quad_stretch", alt: ["bw_hip_flexor_stretch"], sets: 1, seconds: 45, rest: 15, sides: true },
+        { id: "bw_hip_flexor_stretch", sets: 1, seconds: 40, rest: 15, sides: true },
+        { id: "bw_knee_to_wall_ankle", sets: 2, reps: "10", execution: 35, rest: 15, sides: true },
+        { id: "bw_deep_squat_hold", sets: 2, seconds: 45, rest: 20 },
+        { id: "bw_90_90_breathing", sets: 1, seconds: 120, rest: 0 }
+      ] }
+    ] },
+    { key: "C", title: "плечи, руки и вся осанка", parts: [
+      { title: "утро · ролик и грудь", specs: [
+        { id: "bw_foam_roll_thoracic", alt: ROLL_BACK, sets: 1, seconds: 60, rest: 20 },
+        { id: "bw_foam_roller_thoracic_extension", alt: ROLL_EXT, sets: 2, reps: "6", execution: 40, rest: 20 },
+        { id: "bw_thread_the_needle", alt: ["bw_open_book"], sets: 2, reps: "6", execution: 35, rest: 15, sides: true },
+        { id: "bw_doorway_stretch", sets: 2, seconds: 45, rest: 15 }
+      ] },
+      { title: "день · плечи и кисти", specs: [
+        { id: "bw_strap_shoulder_dislocate", alt: ["bw_wall_slides"], sets: 2, reps: "10", execution: 45, rest: 20 },
+        { id: "bw_wall_slides", sets: 2, reps: "10", execution: 40, rest: 20 },
+        { id: "bw_prone_t_raise", sets: 2, reps: "10", execution: 40, rest: 20 },
+        { id: "bw_wrist_warmup", sets: 2, seconds: 30, rest: 10 },
+        { id: "bw_arm_circles", sets: 1, seconds: 45, rest: 0 }
+      ] },
+      { title: "вечер · вис и всё тело", specs: [
+        { id: "bw_dead_hang", sets: 3, seconds: 30, rest: 45 },
+        { id: "bw_cat_cow", sets: 2, seconds: 40, rest: 15 },
+        { id: "bw_strap_hamstring_stretch", alt: STRAP_HAM, sets: 1, seconds: 45, rest: 15, sides: true },
+        { id: "bw_bird_dog", sets: 2, reps: "6", execution: 35, rest: 15, sides: true },
+        { id: "bw_90_90_breathing", sets: 2, seconds: 60, rest: 20 }
+      ] }
+    ] }
+  ];
+  var SAFE2 = "Лёгкое натяжение, без боли. Дыши ровно, выдох длиннее вдоха.";
+  var LEGS = /* @__PURE__ */ new Set(["glutes", "quads", "hamstrings", "adductors", "calves", "hip_flexors"]);
+  var day = (date2, shift) => new Date(Date.parse(`${date2}T12:00:00Z`) + shift * 864e5).toISOString().slice(0, 10);
+  function exercise2(spec, item, n) {
+    const timed = Boolean(spec.seconds);
+    const base = {
+      id: `mob-${n}`,
+      exercise_id: item.id,
+      name: item.name,
+      rest_seconds: spec.rest,
+      bodyweight: true,
+      technique: techniqueText(item.id) ?? SAFE2,
+      muscles: { primary: [...item.muscles.primary], secondary: [...item.muscles.secondary] },
+      sets: spec.sides ? spec.sets * 2 : spec.sets,
+      ...timed ? { mode: "timed", work_seconds: spec.seconds } : { mode: "reps", work_seconds: 0, reps: spec.reps, execution_seconds: spec.execution }
+    };
+    return spec.sides ? { ...base, sides: 2, side_rest_seconds: SIDE_REST.timed } : base;
+  }
+  function legsDay(workouts, date2) {
+    const muscles2 = workouts.filter((w) => w.kind === "main" && w.date === date2).flatMap((w) => w.blocks.filter((b) => b.type === "main").flatMap((b) => b.exercises.flatMap((e) => e.muscles?.primary ?? [])));
+    const legs = muscles2.filter((m) => LEGS.has(m)).length;
+    return muscles2.length > 0 && legs * 2 > muscles2.length;
+  }
+  function mobilityDay(date2, complex, catalog) {
+    const byId = new Map(catalog.map((item) => [item.id, item]));
+    return complex.parts.flatMap((part, index) => {
+      const used = /* @__PURE__ */ new Set();
+      let n = 0;
+      const exercises = part.specs.flatMap((spec) => {
+        const item = [spec.id, ...spec.alt ?? []].map((id2) => byId.get(id2)).find((it) => it && !used.has(it.id));
+        if (!item) return [];
+        used.add(item.id);
+        return [exercise2(spec, item, ++n)];
+      });
+      if (exercises.length < 3) return [];
+      return [{
+        id: `mob-${date2.split("-").join("")}-${index + 1}`,
+        date: date2,
+        kind: "splits",
+        title: `Мобилити · ${part.title}`,
+        focus: `Комплекс ${complex.key}: ${complex.title} · по желанию, часть ${index + 1} из 3`,
+        blocks: [{ type: "mobility", title: `Мобилити · ${part.title}`, exercises }]
+      }];
+    });
+  }
+  function applyMobilityDays(workouts, catalog, range = {}) {
+    const mains = workouts.filter((w) => w.kind === "main").map((w) => w.date).sort();
+    if (!mains.length) return workouts;
+    const taken = new Set(workouts.filter((w) => w.kind === "main" || w.kind === "splits").map((w) => w.date));
+    const added = [];
+    let upper = 0, previous = "";
+    const first = range.from && range.to ? range.from : mains[0];
+    const last = range.from && range.to ? range.to : mains[mains.length - 1];
+    for (let date2 = first; date2 <= last; date2 = day(date2, 1)) {
+      if (taken.has(date2) || range.from && date2 < range.from) continue;
+      const complex = legsDay(workouts, day(date2, -1)) && previous !== "B" ? MOBILITY_COMPLEXES[1] : MOBILITY_COMPLEXES[upper++ % 2 === 0 ? 0 : 2];
+      previous = complex.key;
+      added.push(...mobilityDay(date2, complex, catalog));
+    }
+    return [...workouts, ...added].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  }
+  var MOBILITY_IDS = [...new Set(MOBILITY_COMPLEXES.flatMap((c) => c.parts.flatMap((p) => p.specs.flatMap((s) => [s.id, ...s.alt ?? []]))))];
   return __toCommonJS(core_exports);
 })();
