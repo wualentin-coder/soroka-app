@@ -51,11 +51,42 @@
   const DELTA = new Set(["planner_snapshot", "planner_sync", "income_split"]);
   let lastFull = null;
   function remember(full) { if (full && full.__hashes) lastFull = JSON.parse(JSON.stringify(full)); }
-  function expand(answer) {
+  // Большие разделы-списки (фильмы ~300 КБ) — построчно: серверу уходят отпечатки строк,
+  // в ответе неизменённые строки — «#отпечаток», их берём из своей копии. Отпечаток — тот же FNV,
+  // что в supabase/functions/_shared/snapshot-delta.ts.
+  function rowFingerprint(text) {
+    let h1 = 0x811c9dc5, h2 = 0x01000193;
+    for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822519); }
+    return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + text.length.toString(36);
+  }
+  function snapshotRows(full) {
+    const rows = {}, maps = {};
+    for (const [top, value] of Object.entries(full || {})) {
+      const entries = (top === "saved" || top === "finance") && value && typeof value === "object" && !Array.isArray(value)
+        ? Object.entries(value).map(([sub, inner]) => [`${top}.${sub}`, inner]) : [[top, value]];
+      for (const [key, list] of entries) {
+        if (!Array.isArray(list) || list.length < 40 || list.length > 5000) continue;
+        const map = new Map();
+        for (const row of list) map.set(rowFingerprint(JSON.stringify(row ?? null)), row);
+        rows[key] = [...map.keys()]; maps[key] = map;
+      }
+    }
+    return { rows, maps };
+  }
+  function expand(answer, rowMaps = null) {
     if (!answer || !answer.__partial) return answer;
     if (!lastFull) throw new Error("server");
     const full = JSON.parse(JSON.stringify(lastFull));
-    for (const [key, value] of Object.entries(answer.parts || {})) {
+    for (let [key, value] of Object.entries(answer.parts || {})) {
+      if (value && typeof value === "object" && Array.isArray(value.__rows)) {
+        const map = rowMaps?.[key];
+        if (!map) throw new Error("server");
+        value = value.__rows.map(row => {
+          if (typeof row !== "string") return row;
+          if (!row.startsWith("#") || !map.has(row.slice(1))) throw new Error("server");
+          return JSON.parse(JSON.stringify(map.get(row.slice(1))));
+        });
+      }
       const dot = key.indexOf(".");
       if (dot > 0) { const top = key.slice(0, dot); full[top] = full[top] || {}; full[top][key.slice(dot + 1)] = value; }
       else full[key] = value;
@@ -100,7 +131,12 @@
     const noteHint=["planner_snapshot","planner_sync"].includes(body.action)?widgetNoteTarget:null;
     if(noteHint)body={...body,noteId:noteHint};
     // Снимок по частям: отпечатки того, что уже есть, — в ответ только изменившееся.
-    if (DELTA.has(body.action) && lastFull && lastFull.__hashes) body = { ...body, have: lastFull.__hashes };
+    let rowMaps = null;
+    if (DELTA.has(body.action) && lastFull && lastFull.__hashes) {
+      const own = snapshotRows(lastFull);
+      rowMaps = own.maps;
+      body = { ...body, have: lastFull.__hashes, ...(Object.keys(own.rows).length ? { haveRows: own.rows } : {}) };
+    }
     const payload = JSON.stringify(init ? { initData: init, ...body } : { device, ...body });
     const snapshotWrite=DELTA.has(body.action)&&body.action!=="planner_snapshot";
     if(snapshotWrite)widgetSnapshotWrites++;
@@ -149,8 +185,8 @@
         const current=await call({action:"planner_snapshot"},timeout,noteRefreshes+1,widgetRead);
         return current;
       }
-      if (body.action === "planner_snapshot") { const full = expand(json); remember(full); return full; }
-      if (DELTA.has(body.action) && json.snapshot) { json.snapshot = expand(json.snapshot); remember(json.snapshot); }
+      if (body.action === "planner_snapshot") { const full = expand(json, rowMaps); remember(full); return full; }
+      if (DELTA.has(body.action) && json.snapshot) { json.snapshot = expand(json.snapshot, rowMaps); remember(json.snapshot); }
       return json;
     } catch (error) {
       if(!plannerBinding&&!englishBinding?.plannerRead&&error?.message!=="note-read-cancelled"&&error?.message!=="list_image_owner_changed"&&!speechSignal?.aborted)noteFailure(body.action, error, Date.now() - started);

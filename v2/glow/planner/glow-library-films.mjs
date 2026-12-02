@@ -360,6 +360,7 @@ R.film = () => {
 };
 let animatedFilm = null;
 let seriesSaving = 0;
+const episodeBatches = new Map();
 // Обновление на месте: сведения с сервера и серии меняют только свой блок, без перерисовки экрана.
 function filmScreen(f) {
   return curId() === 'film' && filmById(S.film)?.record.id === f.record.id ? $('.screen[data-s="film"]') : null;
@@ -530,13 +531,22 @@ function bindSeries(screen, filmKey, filmId) {
     const want = !button.classList.contains('on');
     button.classList.toggle('on', want);
     button.animate([{ transform: 'scale(.84)' }, { transform: 'scale(1.06)' }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    // Быстрые нажатия копятся и уходят одной записью: пока запись ждёт очереди, новые
+    // отметки добавляются в ту же пачку (4 серии подряд — одно сохранение, а не четыре).
+    let batch = episodeBatches.get(filmId);
+    if (batch && !batch.taken) { batch.marks.set(season.n + ':' + episode, { n: season.n, episode, want }); return; }
+    batch = { taken: false, marks: new Map([[season.n + ':' + episode, { n: season.n, episode, want }]]) };
+    episodeBatches.set(filmId, batch);
     void save(target => {
-      const found = target.episodes?.find(row => row.n === season.n);
-      if (!found) return;
-      const seen = new Set(found.seen || []);
-      want ? seen.add(episode) : seen.delete(episode);
-      found.seen = [...seen].sort((a, b) => a - b);
-    });
+      batch.taken = true;
+      for (const { n, episode: number, want: on } of batch.marks.values()) {
+        const found = target.episodes?.find(row => row.n === n);
+        if (!found) continue;
+        const seen = new Set(found.seen || []);
+        on ? seen.add(number) : seen.delete(number);
+        found.seen = [...seen].sort((a, b) => a - b);
+      }
+    }).finally(() => { if (episodeBatches.get(filmId) === batch) episodeBatches.delete(filmId); });
   };
 }
 export function editFilm() {

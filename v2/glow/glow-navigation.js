@@ -39,6 +39,15 @@
     .phone.glow-transitioning:not(.calm) .screen.on { filter: url(#mbx); }
     .phone:not(.calm) .glow-motion-card { filter: url(#glow-card-smear); }
     html[data-glow-android] #phone:not(.calm) .glow-motion-card { filter: url(#glow-card-smear) !important; }
+    /* Телефон: бесконечные анимации грани (--ang), блика (--sx) и ореола пересчитывали стили
+       каждого стекла каждый кадр, а зерно поверх экрана (mix-blend) заставляло заново размывать
+       все стёкла — в покое основной поток был занят ~60% времени, и нажатия ждали. Анимации
+       стоят на паузе: у каждого стекла своя фаза (--rd), вид тот же; касание подсвечивает как раньше. */
+    html:is([data-glow-android="true"], [data-glow-release="true"]) #phone :is(.glass, .agc[data-glow-rim], .plate-w)::before,
+    html:is([data-glow-android="true"], [data-glow-release="true"]) #phone :is(.glass, .plate-w)::after,
+    html:is([data-glow-android="true"], [data-glow-release="true"]) :is(.halo, .cat .cg),
+    html:is([data-glow-android="true"], [data-glow-release="true"]) .isl::before,
+    html:is([data-glow-android="true"], [data-glow-release="true"]) .grain { animation-play-state: paused !important; }
   `;
   document.head.append(style);
 
@@ -101,7 +110,9 @@
     if (calm() || !direction) return null;
     const radius = document.getElementById('glow-card-radius');
     const deck = android ? surface.querySelector('#deck') : null;
-    const cards = mbK && radius && (!android || screen)
+    // Без размытия карточек: SVG-фильтр на стекле отключал его backdrop-filter, и после
+    // перехода грани и блики появлялись рывком; к тому же перед переходом мерились все блоки.
+    const cards = !stableMotion && mbK && radius && (!android || screen)
       ? movingCards(surface, android ? 4 : 24, deck) : [];
     const peak = android ? Math.min(9, mbK * 6) : Math.min(16, mbK * 9);
     const blurDuration = android ? 185 : 250;
