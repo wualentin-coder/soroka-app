@@ -4,7 +4,7 @@ import { libraryReady, libraryScreens, rowId, setLibrary } from './glow-library-
 import { openRecordEditor } from './glow-library-form.mjs';
 import { adoptLibraryItems, editLibraryItem, openMaterial, releaseAddressMap } from './glow-library-items.mjs';
 import { adoptListsAndRecipes, editListOrRecipe } from './glow-library-lists.mjs';
-import { adoptMovies, editFilm, editMarathon } from './glow-library-films.mjs';
+import { adoptMovies, deleteFilm, editMarathon } from './glow-library-films.mjs';
 
 const prototypeCard = itemCard;
 const prototypeAfter = after;
@@ -225,12 +225,14 @@ bindTickets = screen => {
 
 R.savedCat = () => libraryReady() ? prototypeSavedCategory() : '';
 ic.savedEdit = LI('<path d="m14 5 5 5M6 14l-2 6 6-2 10-10a1.5 1.5 0 0 0 0-2l-2-2a1.5 1.5 0 0 0-2 0Z"/>');
-const editRoutes = { list: editListOrRecipe, recipe: editListOrRecipe, film: editFilm, mat: editLibraryItem,
+ic.savedTrash = wic().trash;
+const editRoutes = { list: editListOrRecipe, recipe: editListOrRecipe, mat: editLibraryItem,
   prod: editLibraryItem, marathon: editMarathon };
 for (const id of Object.keys(editRoutes)) {
   const original = HEAD[id];
   HEAD[id] = () => [...original().slice(0, 2), 'savedEdit', 'Изменить'];
 }
+HEAD.film = () => ['', '', 'savedTrash', 'Удалить из коллекции'];
 HEAD.savedCat = () => S.cat === 'cards' && S.lcard ? ['', '', 'savedEdit', 'Изменить карту'] : prototypeSavedHead();
 
 const addCategories = ['notes', 'lists', 'movies', 'recipes', 'links', 'products', 'addresses', 'tickets', 'cards'];
@@ -257,6 +259,7 @@ $('#hAct').onclick = () => {
   const id = curId();
   if (id === 'saved') addToLibrary();
   else if (id === 'savedCat' && S.cat === 'cards') editLibraryItem(id);
+  else if (id === 'film' && libraryReady()) deleteFilm($('#hAct'));
   else if (editRoutes[id] && libraryReady()) editRoutes[id](id);
   else if (!libraryScreens.includes(id) || id === 'note') headAction();
 };

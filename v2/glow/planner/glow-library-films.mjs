@@ -1,6 +1,6 @@
 import { getModuleHost } from './runtime-session.js';
 import { libraryLease, newId, openExternal, palette, records, refreshLibraryScreen, rowId, safeURL, saveRecord, titleOf } from './glow-library-store.mjs';
-import { openRecordEditor } from './glow-library-form.mjs';
+import { confirmMore } from './glow-more-ui.mjs';
 import { imageLoading, imageShown, warmImages } from './glow-images.mjs';
 
 /* Обложка прототипа. Уже показанная обложка рисуется сразу целиком (без названия-заглушки и без ленивой загрузки). */
@@ -532,6 +532,8 @@ filmCardStyle.textContent = `
   @media (prefers-reduced-motion:reduce){.fanim{animation:none}}
   .fser2 .ep.on{color:#fff;background:linear-gradient(160deg,color-mix(in srgb,var(--a3) 75%,transparent),color-mix(in srgb,var(--a1) 60%,transparent));box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
   .fser2 .ep.next{color:var(--text);box-shadow:inset 0 0 0 1.5px var(--a4)}
+  .film-delete .empty{padding:8px 2px;color:var(--text);text-align:start;overflow-wrap:anywhere}
+  .film-delete .more-actions .btn{flex:1}
 `;
 document.head.append(filmCardStyle);
 const rawFilm = R.film;
@@ -852,9 +854,46 @@ function bindSeries(screen, filmKey, filmId) {
     }).finally(() => { if (episodeBatches.get(filmId) === batch) episodeBatches.delete(filmId); });
   };
 }
-export function editFilm() {
+const pendingFilmDeletions = new Set();
+
+export function deleteFilm(trigger) {
   const film = filmById(S.film);
-  if (film) openRecordEditor('movies', film.record, { deleted: pop });
+  if (!film || pendingFilmDeletions.has(film.record.id)) return;
+  const id = film.record.id;
+  const lease = libraryLease();
+  const sameCard = () => libraryLease() === lease && curId() === 'film' && S.film === film.id;
+  const title = film.s ? 'Удалить сериал?' : 'Удалить фильм?';
+  confirmMore(title, film.t, 'Удалить', async (_fields, form) => {
+    if (!sameCard() || pendingFilmDeletions.has(id)) return false;
+    pendingFilmDeletions.add(id);
+    try {
+      if (!await saveRecord('movies', id, () => {}, { remove: true })) {
+        throw Error('Не удалось удалить. Попробуй ещё раз.');
+      }
+      if (form.closest('#sySheet.on')) closeSy();
+      if (sameCard()) pop();
+      return false;
+    } finally {
+      pendingFilmDeletions.delete(id);
+    }
+  }, form => {
+    const sheet = form.closest('#sySheet');
+    const cancel = $('[data-more-close]', form);
+    const confirm = $('[type="submit"]', form);
+    form.classList.add('film-delete');
+    $('.empty', form).id = 'film-delete-name';
+    sheet.setAttribute('aria-label', title);
+    sheet.setAttribute('aria-describedby', 'film-delete-name');
+    confirm.classList.replace('main', 'glass');
+    confirm.classList.add('arm');
+    confirm.before(cancel);
+    cancel.focus({ preventScroll: true });
+    syOnClose = () => {
+      sheet.removeAttribute('aria-label');
+      sheet.removeAttribute('aria-describedby');
+      if (sameCard() && filmById(film.id)) trigger.focus({ preventScroll: true });
+    };
+  });
 }
 
 function renderPicks(box, picks, note) {

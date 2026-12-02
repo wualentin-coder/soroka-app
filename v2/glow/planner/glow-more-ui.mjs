@@ -45,8 +45,8 @@ export function moreForm(title, fields, submit, { action = 'Сохранить',
   });
 }
 
-export function confirmMore(title, detail, action, submit) {
-  moreForm(title, detail ? `<p class="empty">${esc2(detail)}</p>` : '', submit, { action });
+export function confirmMore(title, detail, action, submit, bind) {
+  moreForm(title, detail ? `<p class="empty">${esc2(detail)}</p>` : '', submit, { action, bind });
 }
 
 export async function copyMore(value) {
