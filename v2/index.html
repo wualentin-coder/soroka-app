@@ -1257,6 +1257,12 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .fsheet{position:absolute;left:10px;right:10px;top:54px;bottom:calc(10px + var(--kb));z-index:46;border-radius:30px;display:flex;flex-direction:column;
   transform:translateY(calc(100% + 40px));transition:transform .55s var(--ease),bottom .35s cubic-bezier(.2,.8,.2,1)}
 .fsheet.on{transform:none}
+#fsheet{transition:none}
+#fsheet.on{touch-action:manipulation}
+#fgrid .in,.screen[data-s="film"] :is(.in,.fanim){animation:none}
+/* Root tabs already move as a screen. Their rows stay visible throughout that move. */
+html[data-glow-release="true"] .screen:is([data-s="plan"],[data-s="saved"],[data-s="practice"],[data-s="more"]) .in{animation:none}
+.screen[data-s="film"] button,.screen[data-s="savedCat"] [data-film]{touch-action:manipulation}
 /* Android WebView draws this surface without backdrop filters. */
 html[data-glow-android] .fsheet{
   --glass-fill:linear-gradient(155deg,rgba(255,255,255,.09),transparent 40%),
@@ -3297,7 +3303,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js")
 <script src="./glow/assets/lyric-lens.js?v=985cc95c79" defer></script>
 </head>
 <body>
-<script src="./glow/glow-plan-boot.js?v=4e41737571"></script>
+<script src="./glow/glow-plan-boot.js?v=5eae986a9d"></script>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <filter id="glow-card-smear" x="-45%" y="-8%" width="190%" height="116%" color-interpolation-filters="sRGB"><feGaussianBlur id="glow-card-radius" stdDeviation="0 0"/></filter>
@@ -3424,7 +3430,7 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js")
   <div class="scrim" id="fsscrim"></div>
   <div class="glass fsheet" id="fsheet" role="dialog" aria-modal="true" aria-label="Поиск фильмов" aria-hidden="true">
     <div class="fsh"><button class="ib" id="fsBack" aria-label="Закрыть поиск"></button>
-      <label class="search"><span id="fsIco"></span><input id="fsq" type="search" placeholder="Фильм или сериал" autocomplete="off" enterkeyhint="search"></label>
+      <label class="search"><span id="fsIco"></span><input id="fsq" type="search" placeholder="Название или сюжет" aria-label="Название фильма или описание сюжета" autocomplete="off" enterkeyhint="search"></label>
       <div class="seg fsmode" id="fsmode" role="group" aria-label="Режим поиска" style="--n:3;--i:0"><i class="lamp"></i><button type="button" class="on" data-fsm="find" aria-pressed="true" aria-controls="fsres">Найти</button><button type="button" data-fsm="collections" aria-pressed="false" aria-controls="fscollections">Подборки</button><button type="button" data-fsm="reco" aria-pressed="false" aria-controls="fsreco"><span class="fsmi" aria-hidden="true"></span>Подобрать</button></div></div>
     <div class="fsres" id="fsres"></div><div class="fsres fscollections" id="fscollections"></div><div class="fsres fsreco" id="fsreco"></div>
   </div>
@@ -3939,7 +3945,12 @@ function poster(f,cls=''){const shapes={sun:'<i class="ps sun"></i><i class="ps 
     grid:'<i class="ps grid"></i><i class="ps sun s3"></i>',ring:'<i class="ps ring"></i><i class="ps ring r2"></i>'};
   const img=f.img?`<img class="pimg" src="${esc2(f.img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false" onload="this.parentElement.classList.add('has-img')" onerror="this.remove()">`:'';
   return `<span class="poster-art ${cls}" style="--p1:${f.p[0]};--p2:${f.p[1]}">${shapes[f.sh]||''}<span class="pt">${esc2(f.t)}</span><span class="py">${f.y}</span>${img}</span>`}
-function wantDeck(){return FILMS.filter(f=>f.st==='want'&&inKind(f)).sort(byBm)}   // фильмы с закладкой — первыми
+const deckRanks = new Map();
+function wantDeck(){
+  const cards = FILMS.filter(f => f.st === 'want' && inKind(f));
+  for (const card of cards) if (!deckRanks.has(card.id)) deckRanks.set(card.id, Math.random());
+  return cards.sort((a, b) => byBm(a, b) || deckRanks.get(a.id) - deckRanks.get(b.id));
+}
 function deckHTML(){const d=wantDeck();if(!d.length)return `<div class="glass empty dempty">${S.fkind==='all'?'Список «Хочу» пуст':'Здесь в «Хочу» пока пусто'}</div>`;
   return [2,1,0].map(k=>{const f=d[(S.deck+k)%d.length];if(!(d.length>k||k===0))return '';
     // верхняя карточка — с зацепкой (жанр, длительность, пара строк описания) и метками свайпа
@@ -7599,26 +7610,25 @@ function bindFilmCollections(box,{
   };
   search(true);
 }
-function focusFilmSearch(delay){setTimeout(()=>{if(S.fsm==='find'&&$('#fsheet').classList.contains('on'))kbFocus($('#fsq'))},delay)}
+function focusFilmSearch(){if(S.fsm==='find'&&$('#fsheet').classList.contains('on'))kbFocus($('#fsq'))}
 function setFsMode(m,anim=true){const sh=$('#fsheet'),seg=$('#fsmode'),tabs=$$('[data-fsm]',seg);
-  const index=tabs.findIndex(b=>b.dataset.fsm===m),shift=index<Number(seg.style.getPropertyValue('--i'))?-24:24;
+  const index=tabs.findIndex(b=>b.dataset.fsm===m);
   S.fsm=m;sh.classList.toggle('reco',m==='reco');sh.classList.toggle('collections',m==='collections');seg.style.setProperty('--i',index);
   tabs.forEach(b=>{const on=b.dataset.fsm===m;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});
   const box=$('#'+tabs[index].getAttribute('aria-controls'));
   if(m!=='find'){if(isField(document.activeElement))document.activeElement.blur();kbShow(false)}
   if(m==='reco'){box.innerHTML=recoInner();bindReco(box);if(anim)stagger(box)}
   if(m==='collections')bindFilmCollections(box);
-  if(m==='find'&&anim)focusFilmSearch(120);
+  if(m==='find'&&anim)focusFilmSearch();
   if(anim){
-    if(filmMotion()){
-      if(mbK&&fadeFilmContent()){box.animate([{opacity:0,transform:`translateX(${shift}px)`,filter:'blur(6px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:420,easing:'cubic-bezier(.19,1,.22,1)'});blurPulse(10,380)}
-      else moveFilmContent(box,shift);
-    }
     sfx('tick');buzz(5)}}
 function openFS(mode='find'){const sh=$('#fsheet');$('#fsq').value='';$('#fsres').innerHTML=fsResults('');
-  sh.classList.add('on');sh.setAttribute('aria-hidden','false');$('#fsscrim').classList.add('on');setFsMode(mode,false);stagger(sh);if(mode==='find')focusFilmSearch(260)}
+  sh.classList.add('on');sh.setAttribute('aria-hidden','false');$('#fsscrim').classList.add('on');setFsMode(mode,false);if(mode==='find')focusFilmSearch()}
 function closeFS(){const sh=$('#fsheet');document.activeElement?.blur();kbShow(false);sh.classList.remove('on');sh.setAttribute('aria-hidden','true');$('#fsscrim').classList.remove('on');
-  if(S.sub==='savedCat'&&S.cat==='movies'){const el=$('.screen[data-s="savedCat"]'),y=el.scrollTop;el.innerHTML=R.savedCat();after('savedCat',el);stagger(el);el.scrollTop=y}}
+  if(sh.hasAttribute('data-library-changed')){
+    sh.removeAttribute('data-library-changed');
+    if(S.sub==='savedCat'&&S.cat==='movies') $('.screen[data-s="savedCat"]').refreshMovieShelf?.();
+  }}
 (()=>{const sh=$('#fsheet'),res=$('#fsres');$('#fsBack').innerHTML=ic.back;$('#fsIco').innerHTML=ic.search;
   $('.fsmi').innerHTML=pic().star;$$('[data-fsm]').forEach(b=>b.onclick=()=>{if(S.fsm!==b.dataset.fsm)setFsMode(b.dataset.fsm)});
   let t;$('#fsq').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{res.innerHTML=fsResults(e.target.value);res.scrollTop=0},120)};
@@ -7627,9 +7637,9 @@ function closeFS(){const sh=$('#fsheet');document.activeElement?.blur();kbShow(f
   res.addEventListener('click',e=>{const a=e.target.closest('[data-addc]');
     if(a){const c=CATF.find(x=>x.i===a.dataset.addc);if(!c||inColl(c))return;const cf=catFilm(c);
       FILMS.push({id:'c'+c.i,t:c.t,y:c.y,g:c.s?'Сериал':c.a?'Анимация':'Фильм',k:kindOf(c),st:'want',p:cf.p,sh:cf.sh,r:0,img:c.img,kp:c.kp,im:c.im,i:c.i,...(c.s?{series:{eps:[8],seen:[0],cur:0}}:{})});
-      a.classList.add('done');a.innerHTML=ic.check;a.setAttribute('aria-label','Добавлено');sfx('pick');buzz([10,30,10]);
+      sh.setAttribute('data-library-changed','');a.classList.add('done');a.innerHTML=ic.check;a.setAttribute('aria-label','Добавлено');sfx('pick');buzz([10,30,10]);
       a.closest('.fsr').animate([{background:'color-mix(in srgb,var(--a3) 28%,transparent)'},{background:'transparent'}],{duration:900});toast(`«${c.t}» — в «Хочу»`);return}
-    const o=e.target.closest('[data-open]');if(o){const id=o.dataset.open;closeFS();setTimeout(()=>openFilm(id),200)}});
+    const o=e.target.closest('[data-open]');if(o){const id=o.dataset.open;closeFS();openFilm(id)}});
 })();
 
 /* ── фильмы: обзор и колода ── */
@@ -7672,7 +7682,7 @@ function bindFilms(el){preloadDeck();instantImgs(el);{const ks=$('#kseg',el),l=k
     glow.style.setProperty('--p1',p1);glow.style.setProperty('--p2',p2);
     if(fadeFilmContent())glow.animate([{opacity:.2},{opacity:1}],{duration:700,easing:'ease-out'})};
   const redeck=dir=>{preloadDeck();deck.innerHTML=deckHTML();instantImgs(deck);bindDeck();setGlow();
-    if(!filmMotion())return;
+    if(!dir||!filmMotion())return;
     if(!fadeFilmContent()){
       $$('.dcard,.dempty',deck).forEach((card,index)=>moveFilmContent(card,(dir||1)*12,30-index*6));
       return;
@@ -7753,6 +7763,7 @@ function bindFilms(el){preloadDeck();instantImgs(el);{const ks=$('#kseg',el),l=k
   $('[data-watch]',el).onclick=()=>{const d=wantDeck(),f=d[S.deck%d.length];if(!f)return;f.st='watching';toast(`«${f.t}» — в «Смотрю»`);sfx('pick');buzz([12,40,12]);
     const t=$('.dcard[data-k="0"]',deck);t&&t.animate([{transform:'none'},{transform:'translateY(-30px) scale(1.06)',filter:'brightness(1.6)',opacity:0}],{duration:420,fill:'forwards'}).finished.then(()=>{S.deck=S.deck%Math.max(1,wantDeck().length);redeck(0);regrid()})};
   const grid=$('#fgrid',el);const regrid=()=>{grid.classList.toggle('wide',S.fview==='wide');grid.innerHTML=filmGrid();instantImgs(grid);stagger(grid);$$('[data-film]',grid).forEach(b=>b.onclick=()=>openFilm(b.dataset.film));bindFilmMarathons(grid)};
+  el.refreshMovieShelf=()=>{redeck(0);regrid()};
   // закладка: фильм поднимается в начало «Хочу» и колоды
   if(el._bmH)el.removeEventListener('click',el._bmH,true);   // секция переиспользуется — обработчик заменяем, а не копим
   el.addEventListener('click',el._bmH=e=>{const b=e.target.closest('[data-bm]');if(!b)return;e.stopPropagation();e.preventDefault();
@@ -7764,20 +7775,12 @@ function bindFilms(el){preloadDeck();instantImgs(el);{const ks=$('#kseg',el),l=k
   $$('[data-kind]',el).forEach(b=>b.onclick=()=>{if(S.fkind===b.dataset.kind||deckMoving())return;S.fkind=b.dataset.kind;S.deck=0;sfx('tick');buzz(6);
     $$('[data-kind]',el).forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-selected',x===b)});
     placeKLamp(el);
-    if(!fadeFilmContent()){preloadDeck();redeck(1);regrid();moveFilmContent(grid,0,16);return}
-    blurPulse(10,420);
-    $('.ki',b).animate([{transform:'scale(.7) rotate(-12deg)'},{transform:'scale(1.15)',offset:.6},{transform:'none'}],{duration:480,easing:'cubic-bezier(.2,.9,.3,1.2)'});
-    const out=$$('.dcard,.dempty',deck).map(c=>c.animate([{opacity:1},{opacity:0,transform:(c.style.transform||'')+' translateY(24px)',filter:'blur(6px)'}],{duration:170,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'}));
-    Promise.all(out.map(a=>a.finished)).then(()=>{preloadDeck();redeck(1)});
-    grid.animate([{opacity:1},{opacity:0,filter:'blur(4px)'}],{duration:150}).onfinish=()=>regrid()});
+    redeck(0);regrid()});
   $('[data-fview]',el).onclick=e=>{S.fview=S.fview==='wide'?'grid':'wide';const b=e.currentTarget;b.innerHTML=S.fview==='wide'?icGrid:icWide;
-    b.setAttribute('aria-label',S.fview==='wide'?'Сеткой':'Широкие карточки');
-    if(!fadeFilmContent()){regrid();moveFilmContent(grid,0,16);return}blurPulse(10,420);
-    grid.animate([{opacity:1},{opacity:0,transform:'scale(.98)',filter:'blur(4px)'}],{duration:150}).onfinish=()=>regrid()};
+    b.setAttribute('aria-label',S.fview==='wide'?'Сеткой':'Широкие карточки');regrid()};
   $$('[data-film]',grid).forEach(b=>b.onclick=()=>openFilm(b.dataset.film));
   $$('[data-fst]',el).forEach(b=>b.onclick=()=>{if(S.fst===b.dataset.fst)return;S.fst=b.dataset.fst;$('#fseg',el).style.setProperty('--i',FST.findIndex(s=>s[0]===S.fst));$$('[data-fst]',el).forEach(x=>x.classList.toggle('on',x===b));
-    if(!fadeFilmContent()){regrid();moveFilmContent(grid,18);return}
-    blurPulse(10,420);grid.animate([{opacity:1},{opacity:0,transform:'translateX(-14px)'}],{duration:130}).onfinish=()=>{regrid();stagger(grid)}});
+    regrid()});
   $('[data-addfilm]',el).onclick=()=>openFS();
   bindFilmMarathons(el);
   if(S.marArrival){
@@ -8168,7 +8171,7 @@ $('#gr').oninput=e=>{phone.style.setProperty('--grain',e.target.value/100);$('#g
 /* старт */
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
-<script src="./glow/glow-navigation.js?v=56617417f4"></script>
+<script src="./glow/glow-navigation.js?v=4d665fef32"></script>
 <script src="./glow/glow-appearance.js?v=3666335d6e"></script>
 </body>
 </html>

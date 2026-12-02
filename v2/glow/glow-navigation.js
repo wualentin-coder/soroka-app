@@ -220,12 +220,14 @@
     focusScreen(id);
     if (stableMotion) {
       contentSlide?.cancel();
+      const filmPage = id === 'film' || fromId === 'film' ||
+        (id === 'savedCat' && S.cat === 'movies') || (fromId === 'savedCat' && from?.querySelector('#deck'));
       const to = paint(id);
       to.scrollTop = 0;
       setHead(id, 0);
       for (const screen of screens()) if (screen !== to) screen.classList.remove('on');
       to.classList.add('on');
-      if (from !== to) slideContent(to, direction, { screen: true });
+      if (!filmPage && from !== to) slideContent(to, direction, { screen: true });
       return;
     }
     if (practiceRoute(fromId) || practiceRoute(id)) {

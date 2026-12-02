@@ -42,6 +42,9 @@ function catalogueItem(row) {
 }
 
 export function adoptMovies(snapshot) {
+  const browsing = S.sub === 'savedCat' && S.cat === 'movies';
+  const previousDeck = browsing ? wantDeck() : [];
+  const previousTop = previousDeck[S.deck % previousDeck.length]?.id;
   FILMS.splice(0, FILMS.length, ...(snapshot?.saved.movies || []).filter(row => !row.skipped).map(record => {
     const row = record;
     const c = catalogueItem(row);
@@ -53,6 +56,12 @@ export function adoptMovies(snapshot) {
       sh: 'ring', bm: !!row.pinned, r: Math.min(10, Math.max(0, Number(row.rating) || 0)), rev: row.review || '',
       desc: row.plot || row.hook || row.description, d: row.minutes > 0 ? Number(row.minutes) + ' мин' : '', series, record };
   }));
+  if (!snapshot) { deckRanks.clear(); S.deck = 0; }
+  else if (previousTop) {
+    const deck = wantDeck();
+    const position = deck.findIndex(film => film.id === previousTop);
+    S.deck = position >= 0 ? position : S.deck % Math.max(1, deck.length);
+  }
   CATF.splice(0, CATF.length, ...FILMS.filter(film => film.i));
   // Сначала «Хочу» (колода), затем «Смотрю» и остальное — чтобы обложки были в кэше до первого показа.
   const order = { want: 0, watching: 1, done: 2 };
@@ -67,6 +76,8 @@ export function adoptMovies(snapshot) {
     marathonsPending = marathonDraft = editingMarathon = null;
     storyOrders.clear();
     candidateIds.clear();
+    findCache.clear();
+    addedHere.clear();
     seasonSelection.clear();
     lookupOwner = null;
     if ($('#fsheet').classList.contains('on')) closeFS();
@@ -83,8 +94,13 @@ async function movieCall(operation, data = {}) {
 }
 
 function match(candidate) {
-  return records('movies').find(row => (candidate.i && imdbId(row.imdbUrl) === candidate.i) ||
+  const existing = Number(candidate.record?.existing);
+  return records('movies').find(row => (existing > 0 && row.id === 'movie:' + existing) || (candidate.i && imdbId(row.imdbUrl) === candidate.i) ||
     (norm(row.title || '') === norm(candidate.t) && (!row.year || !candidate.y || row.year === candidate.y)));
+}
+function visibleMatch(candidate) {
+  const row = match(candidate);
+  return row && !row.skipped ? row : null;
 }
 async function saveCandidate(candidate, stage, control) {
   const row = candidate.record;
@@ -120,11 +136,11 @@ const addedHere = new Set();
 const candidateKey = c => c.i || norm(c.t) + c.y;
 const findState = { term: '', status: 'idle', candidates: [], note: '', slow: false };
 let slowTimer;
-const fsMotion = () => !reduce && !sysReduce;
+const fsMotion = () => !reduce && !sysReduce && document.documentElement.dataset.glowRelease !== 'true';
 openFS = mode => {
   searchVersion++;
-  rawFind(mode);
   closePreview(false);
+  rawFind(mode);
   Object.assign(findState, { term: '', status: 'idle', candidates: [], note: '', slow: false });
   setSearching(false);
   $('#fsres').candidates = null;
@@ -139,7 +155,7 @@ function setSearching(on) {
 }
 const skeleton = () => `<div class="fsk" aria-hidden="true">${'<div class="fskr"><i></i><span><b></b><b></b><b></b></span></div>'.repeat(3)}</div>`;
 function catalogRow(c, index) {
-  const added = !!match(c);
+  const added = !!visibleMatch(c);
   return fsRow({ ...catFilm(c), i: String(index), s: c.s }, false)
     .replace('<div class="fsr" ', `<div class="fsr fscat" data-pick="${index}" role="button" tabindex="0" aria-label="Подробнее: ${esc2(c.t)}" `)
     .replace(/<button class="fadd"/, added ? '<button class="fadd done" disabled' : '<button class="fadd"')
@@ -149,7 +165,18 @@ function renderFind({ animate = false } = {}) {
   const box = $('#fsres');
   const { term, status: state, candidates, note, slow } = findState;
   const key = norm(term);
+  const savedMatches = new Set(candidates.filter(c => !addedHere.has(candidateKey(c))).map(c => visibleMatch(c)?.id).filter(Boolean));
+  const terms = key.split(/[^\p{L}\p{N}]+/u).filter(word => word.length > 2);
   const mine = key ? FILMS.filter(film => norm(film.t).includes(key) || norm(film.record?.originalTitle || '').includes(key)).slice(0, 6) : [];
+  const shown = new Set(mine.map(f => f.record.id));
+  for (const film of FILMS) {
+    if (!key || shown.has(film.record.id)) continue;
+    const plot = norm([film.record.plot, film.record.hook, film.record.description].filter(Boolean).join(' '));
+    if (savedMatches.has(film.record.id) || (mine.length < 6 && terms.length && terms.every(word => plot.includes(word)))) {
+      mine.push(film);
+      shown.add(film.record.id);
+    }
+  }
   let html = mine.length ? `<div class="fsl">В коллекции</div>${mine.map(f => fsRow(f, true)).join('')}` : '';
   if (term.length >= 2) {
     const label = `<div class="fsl fslc">Каталог${state === 'searching' ? `<span class="fsdots" aria-hidden="true"><i></i><i></i><i></i></span>` : ''}</div>`;
@@ -157,8 +184,8 @@ function renderFind({ animate = false } = {}) {
     else if (state === 'error') html += label + '<div class="fsempty" role="status">Каталог не ответил<button type="button" class="btn glass" data-fsretry>Повторить</button></div>';
     else if (state === 'done') {
       // Уже сохранённое раньше видно в «В коллекции»; добавленное сейчас остаётся с галочкой.
-      const rows = candidates.map((c, index) => !match(c) || addedHere.has(candidateKey(c)) ? catalogRow(c, index) : '').join('');
-      html += label + (rows || `<div class="fsempty" role="status">${esc2(candidates.length ? 'Всё найденное уже в коллекции' : note || 'Ничего не нашлось')}</div>`);
+      const rows = candidates.map((c, index) => !visibleMatch(c) || addedHere.has(candidateKey(c)) ? catalogRow(c, index) : '').join('');
+      if (rows || !mine.length) html += label + (rows || `<div class="fsempty" role="status">${esc2(candidates.length ? 'Всё найденное уже в коллекции' : note || 'Ничего не нашлось')}</div>`);
     }
   }
   box.innerHTML = html;
@@ -216,7 +243,7 @@ async function addCandidate(candidate, stage, control) {
   if (fsMotion()) control.animate([{ transform: 'scale(.8)' }, { transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 360, easing: 'cubic-bezier(.2,.8,.2,1)' });
   sfx('pick'); buzz(8);
   const id = await saveCandidate(candidate, stage, { set disabled(value) {} });
-  if (!id) { undo(); toast('Не удалось добавить'); }
+  if (!id) { addedHere.delete(candidateKey(candidate)); undo(); toast('Не удалось добавить'); }
   return id;
 }
 $('#fsres').addEventListener('pointerdown', event => { if (event.target.closest('.fadd')) event.preventDefault(); }, true);
@@ -238,6 +265,8 @@ $('#fsres').addEventListener('click', event => {
   }
 }, true);
 $('#fsres').addEventListener('keydown', event => {
+  const saved = event.target.closest?.('[data-open]');
+  if (saved && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); saved.click(); return; }
   const pick = event.target.closest?.('[data-pick]');
   if (pick && (event.key === 'Enter' || event.key === ' ') && event.target === pick) { event.preventDefault(); pick.click(); }
 });
@@ -245,7 +274,7 @@ $('#fsres').addEventListener('keydown', event => {
 // Предпросмотр карточки в окне поиска.
 function previewHTML(c) {
   const row = c.record || {};
-  const saved = match(c);
+  const saved = visibleMatch(c);
   const facts = [c.y, (row.genres?.length ? row.genres : movieGenres(row)).slice(0, 2).join(', '), c.s ? 'сериал' : row.minutes ? row.minutes + ' мин' : '',
     (row.countries || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ');
   const cast = (row.cast || []).slice(0, 6);
@@ -313,7 +342,7 @@ function bindPreview(view) {
   view.addEventListener('click', async event => {
     if (event.target.closest('[data-pvback]')) { closePreview(); return; }
     const open = event.target.closest('[data-pvopen]');
-    if (open) { closeFS(); setTimeout(() => { S.film = open.dataset.pvopen; go('film'); }, 200); return; }
+    if (open) { closeFS(); openFilm(open.dataset.pvopen); return; }
     const add = event.target.closest('[data-pvadd]');
     const candidate = previewCandidate;
     if (!add || !candidate) return;
@@ -326,7 +355,7 @@ function bindPreview(view) {
     sfx('pick'); buzz([10, 30, 10]);
     const id = await saveCandidate(candidate, stage, { set disabled(value) {} });
     if (previewCandidate !== candidate || !actions.isConnected) return;
-    if (!id) { toast('Не удалось добавить'); actions.innerHTML = previewButtons; return; }
+    if (!id) { addedHere.delete(candidateKey(candidate)); toast('Не удалось добавить'); actions.innerHTML = previewButtons; return; }
     const saved = records('movies').find(row => row.id === id);
     if (saved) actions.innerHTML = previewSaved(saved);
   });
@@ -341,11 +370,16 @@ bindFilms = screen => {
   const saveWatching = async (film, card) => {
     if (!film || card?.dataset.saving || $deck.matches('.flying, .shuf')) return;
     if (card) card.dataset.saving = '1';
+    const control = $('[data-watch]', screen);
+    control.disabled = true;
+    control.textContent = 'Сохраняю…';
     const end = { translate: '65px 0' };
     if (fadeFilmContent()) end.opacity = .25;
     const flight = card && !reduce && !sysReduce ? card.animate([{}, end], { duration: 240 }) : null;
     const ok = await saveRecord('movies', film.record.id, target => { target.status = status.watching; });
     flight?.cancel();
+    control.disabled = false;
+    control.textContent = 'Смотреть';
     if (card) delete card.dataset.saving;
     if (ok) { sfx('pick'); toast('Перенесено в «Смотрю»'); }
     else card?.style.removeProperty('transform');
@@ -384,7 +418,19 @@ bindFilms = screen => {
     event.preventDefault();
     const film = filmById(button.dataset.bm);
     if (button.closest('.dcard') && $deck.matches('.flying, .shuf')) return;
-    if (film) void saveRecord('movies', film.record.id, target => { target.pinned = !film.bm; });
+    if (!film || button.getAttribute('aria-busy') === 'true') return;
+    const before = film.bm, pinned = !before;
+    const buttons = $$('[data-bm]', screen).filter(node => node.dataset.bm === film.id);
+    const mark = value => buttons.forEach(node => {
+      node.classList.toggle('on', value);
+      node.setAttribute('aria-pressed', String(value));
+      node.setAttribute('aria-label', value ? 'Убрать из закладок' : 'В закладки');
+    });
+    buttons.forEach(node => node.setAttribute('aria-busy', 'true'));
+    mark(pinned);
+    void saveRecord('movies', film.record.id, target => { target.pinned = pinned; }).then(ok => {
+      if (!ok) mark(before);
+    }).finally(() => buttons.forEach(node => node.removeAttribute('aria-busy')));
   }, true);
   if (!marathonsLoaded && !marathonsPending) void loadMarathons();
   $('[data-newmar]', screen).addEventListener('click', () => { marathonDraft = null; editingMarathon = null; });
@@ -662,14 +708,29 @@ bindFilm = screen => {
   prototypeFilm(screen);
   const filmId = f.record.id;
   const same = () => curId() === 'film' && S.film === f.id;
-  const update = async (fn, repaint = true) => {
+  const panel = $('#fst', screen);
+  const showStatus = stage => {
+    f.st = stage;
+    panel.style.setProperty('--i', FST.findIndex(([key]) => key === stage));
+    for (const button of panel.querySelectorAll('[data-st]')) {
+      const selected = button.dataset.st === stage;
+      button.classList.toggle('on', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    }
+  };
+  let revision = 0;
+  const update = async (fn, changesControls = true) => {
+    const attempt = changesControls ? ++revision : revision;
     const result = await saveRecord('movies', filmId, fn);
-    if (repaint && same()) {
-      const input = $('#frev', screen);
-      const draft = input?.value;
-      const reviewBefore = filmById(f.id)?.record.review || '';
-      refreshLibraryScreen('film');
-      if (input && draft !== reviewBefore) $('#frev', screen).value = draft;
+    if (changesControls && attempt === revision && same() && panel.isConnected) {
+      const row = filmById(f.id)?.record;
+      if (row) {
+        showStatus(phase[row.status] || 'want');
+        f.r = Number(row.rating) || 0;
+        $('#frate', screen).setAttribute('aria-valuenow', f.r);
+        $('#rnum', screen).textContent = f.r || '—';
+        $$('#stars i', screen).forEach((star, i) => star.classList.toggle('on', i < f.r));
+      }
     }
     return result;
   };
@@ -677,10 +738,16 @@ bindFilm = screen => {
   const url = safeURL(f.record.where) || safeURL(f.record.kinopoiskUrl) || safeURL(f.record.imdbUrl);
   play.disabled = !url;
   play.onclick = () => {
-    if (openExternal(url) && f.st === 'want') void update(target => { target.status = status.watching; });
+    if (openExternal(url) && f.st === 'want') { showStatus('watching'); void update(target => { target.status = status.watching; }); }
   };
   $$('[data-st]', screen).forEach(button => {
-    button.onclick = () => void update(target => { target.status = status[button.dataset.st]; });
+    button.setAttribute('aria-pressed', String(f.st === button.dataset.st));
+    button.onclick = () => {
+      const stage = button.dataset.st;
+      if (stage === f.st) return;
+      showStatus(stage);
+      void update(target => { target.status = status[stage]; });
+    };
   });
   const stars = $('#stars', screen);
   const rate = $('#frate', screen);
@@ -696,7 +763,7 @@ bindFilm = screen => {
     event.preventDefault();
     keyDown(event);
     const score = f.r;
-    void update(target => { target.rating = score; }, false);
+    void update(target => { target.rating = score; });
   };
   const review = $('#frev', screen);
   review.oninput = null;
