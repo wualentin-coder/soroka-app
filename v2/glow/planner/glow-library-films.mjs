@@ -445,13 +445,23 @@ function bindDeckBackdrop(screen, deck) {
   const sync = () => {
     if (!wrap.isConnected) { observer.disconnect(); return; }
     const top = $('.dcard[data-k="0"]', deck);
-    const url = top ? filmById(top.dataset.film)?.img || '' : '';
+    const film = top ? filmById(top.dataset.film) : null;
+    const card = film ? filmCard(film) : null;
+    if (film && !card) {
+      loadFilmCard(film);
+      const waitCard = (tries = 0) => setTimeout(() => {
+        if (!wrap.isConnected) return;
+        if (filmCard(film)?.state === 'loading' && tries < 40) waitCard(tries + 1); else sync();
+      }, 400);
+      waitCard();
+    }
+    const url = safeURL(card?.data?.still || '') || film?.img || '';
     if (url === current) return;
     current = url;
     const old = $$(':scope > .dbg', wrap);
     if (url) {
       const layer = document.createElement('i');
-      layer.className = 'dbg';
+      layer.className = 'dbg' + (url === film?.img ? ' poster' : '');
       layer.setAttribute('aria-hidden', 'true');
       layer.innerHTML = `<img src="${esc2(url)}" alt="" referrerpolicy="no-referrer" draggable="false">`;
       const img = layer.firstChild;
@@ -575,17 +585,18 @@ filmCardStyle.textContent = `
   .fhero .fstill{position:absolute;left:0;right:0;top:0;height:calc(100% + 130px);overflow:hidden;pointer-events:none;
     -webkit-mask-image:linear-gradient(transparent,#000 9%,#000 42%,rgba(0,0,0,.55) 68%,rgba(0,0,0,.15) 86%,transparent);
     mask-image:linear-gradient(transparent,#000 9%,#000 42%,rgba(0,0,0,.55) 68%,rgba(0,0,0,.15) 86%,transparent)}
-  .fhero .fstill img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 35%;
-    filter:brightness(.6) saturate(1.1);opacity:0;transition:opacity .8s ease-out}
+  .fhero .fstill img{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);object-fit:cover;object-position:center 35%;
+    filter:blur(14px) brightness(.62) saturate(1.2);opacity:0;transition:opacity .8s ease-out}
   .fhero .fstill::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(6,5,9,.35),rgba(6,5,9,.1) 35%,rgba(6,5,9,.55))}
   .fhero .fstill.ready img,.fhero .fstill.shown img{opacity:1}
-  .fhero .fstill.poster img{inset:-24px;width:calc(100% + 48px);height:calc(100% + 48px);object-position:center 22%;filter:blur(10px) brightness(.55) saturate(1.15)}
+  .fhero .fstill.poster img{object-position:center 22%;filter:blur(20px) brightness(.55) saturate(1.2)}
   .fhero .fstill.shown img{transition:none}
   .fhero .fstill ~ .fback{opacity:.25}
   .deckw .dbg{position:absolute;left:-16px;right:-16px;top:-70px;bottom:-70px;z-index:0;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .8s ease;
     -webkit-mask-image:linear-gradient(transparent,#000 22%,#000 62%,transparent);mask-image:linear-gradient(transparent,#000 22%,#000 62%,transparent)}
   .deckw .dbg.on{opacity:1}
-  .deckw .dbg img{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);object-fit:cover;filter:blur(20px) brightness(.5) saturate(1.25)}
+  .deckw .dbg img{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(16px) brightness(.55) saturate(1.25)}
+  .deckw .dbg.poster img{filter:blur(26px) brightness(.5) saturate(1.25)}
   .deckw .deck{z-index:1}
   .deckw .dbg ~ .dglow{opacity:.35}
   .fanim{animation:fanim-up .5s var(--fd,120ms) cubic-bezier(.2,.8,.2,1) both}
