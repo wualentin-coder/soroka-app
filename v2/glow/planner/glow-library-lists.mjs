@@ -111,7 +111,7 @@ async function changeList(L, change, fresh, reveal, delay = 0, patch) {
     if (!patch) { flip(); return; }
     const screen = $('.screen[data-s="list"]');
     if (patch(screen) === false) flip();
-    else { lUpdate(screen); paintCounts(screen); }
+    else if (L.type !== 'grocery') { lUpdate(screen); paintCounts(screen); }
   };
   if (delay) setTimeout(apply, delay); else apply();
   const saved = await pending;
@@ -291,6 +291,7 @@ const rawListBar = lbarSetup;
 lbarSetup = () => {
   const L = listById(S.list);
   if (!L) return;
+  phone.classList.toggle('grocery-list', L.type === 'grocery');
   rawListBar();
   packSection = '';
   if (L.packing) $('#lin').placeholder = 'Добавить вещь';
@@ -712,6 +713,7 @@ $('#ladd').onclick = () => {
   });
 
   function release() {
+    window.SorokaAndroid?.groceryKeyboard?.(false);
     cancelAnimationFrame(frame);
     clearTimeout(closeTimer);
     frame = height = 0;
@@ -737,6 +739,7 @@ $('#ladd').onclick = () => {
   function begin() {
     clearTimeout(closeTimer);
     if (height || viewport.scale !== 1 || !phone.classList.contains('listing')) return;
+    window.SorokaAndroid?.groceryKeyboard?.(phone.classList.contains('grocery-list'));
     height = phone.getBoundingClientRect().height;
     width = innerWidth;
     phone.style.setProperty('--list-frame-height', height + 'px');

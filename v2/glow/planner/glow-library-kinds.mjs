@@ -93,6 +93,13 @@ style.textContent = `
   #phone.list-ime.listing #lbar{bottom:calc(16px + var(--list-ime-inset));transform:none;transition:none}
   #phone.list-ime.listing .screen[data-s="list"]{padding-bottom:calc(120px + max(0px,100dvh - var(--list-visible-bottom,100dvh)))}
   #lbody:has(.gbuy){position:relative;overflow-anchor:none}
+  /* A shelf can be taller than the display. Keep its material static as individual tiles move. */
+  .grocery-panel{position:relative;background:linear-gradient(155deg,rgba(37,38,50,.72),rgba(17,20,30,.64));
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),inset 0 1px 0 rgba(255,255,255,.10)}
+  #phone.grocery-list.listing #lbar{backdrop-filter:none;-webkit-backdrop-filter:none;
+    background:linear-gradient(160deg,rgba(43,38,44,.97),rgba(22,20,25,.98))}
+  .grocery-panel .gt{transition:color .16s,opacity .16s}
+  .grocery-panel .grocery-icon{filter:none}
   #lbody>.g-transfer{position:absolute;z-index:4;pointer-events:none;margin:0;will-change:transform}
   #lbody .gt{-webkit-tap-highlight-color:transparent}
   @media(pointer:coarse){#lin{font-size:16px}}
@@ -211,19 +218,16 @@ export function tidyBuy(body) {
   $('.gempty', card).hidden = !!$('[data-gi]', card);
 }
 
-export function groceryBody(L, anim = true) {
-  const a = anim ? ' in' : '';
+export function groceryBody(L) {
   const active = L.items.filter(x => !x.done);
   const recent = recentOrder(L.items).slice(0, 24);
-  let j = 0;
-  const delay = () => `style="animation-delay:${80 + j++ * 50}ms"`;
   const shelves = GSECTIONS.map(([cat]) => [cat, active.filter(x => x.cat === cat)]).filter(([, rows]) => rows.length);
-  return `<div class="glass lgrp${a}" data-g="buy" ${delay()}><div class="lgh"><b>Купить</b><em data-cnt>${active.length || ''}</em></div>
+  return `<div class="grocery-panel lgrp" data-g="buy"><div class="lgh"><b>Купить</b><em data-cnt>${active.length || ''}</em></div>
       <div class="gbuy">${shelves.map(([cat, rows]) => shelfHTML(cat, rows.map(tileHTML).join(''))).join('')}</div>
       <p class="gempty" ${active.length ? 'hidden' : ''}>Пока пусто — нажми на продукт в каталоге</p></div>
-    <div class="glass lgrp dg${a}" data-g="recent" ${recent.length ? '' : 'hidden'} ${delay()}><div class="lgh"><b>Недавние</b><button class="lclear" data-clear>Убрать</button></div>
+    <div class="grocery-panel lgrp dg" data-g="recent" ${recent.length ? '' : 'hidden'}><div class="lgh"><b>Недавние</b><button class="lclear" data-clear>Убрать</button></div>
       <div class="ggrid" data-grid="recent">${recent.map(tileHTML).join('')}</div></div>
-    <div class="glass lgrp gcatalog${a}" ${delay()}><div class="lgh"><b>Каталог</b></div>
+    <div class="grocery-panel lgrp gcatalog"><div class="lgh"><b>Каталог</b></div>
       <div class="chips gchips" role="tablist" aria-label="Разделы каталога">${GSECTIONS.filter(([cat]) => cat !== 'misc').map(([cat, name]) =>
         `<button class="chip${cat === catalogSection ? ' on' : ''}" type="button" role="tab" aria-selected="${cat === catalogSection}" data-gsec="${cat}">${name}</button>`).join('')}</div>
       <div class="ggrid" data-grid="catalog">${catalogTiles(L)}</div></div>`;
