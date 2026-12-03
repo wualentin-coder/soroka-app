@@ -518,7 +518,7 @@ async function write(change, key = null, groceryId = null) {
   }) : null;
   const run = writeQueue.then(async () => {
     if (ready) await ready;
-    return writeNow(change, key);
+    return writeNow(change, key, groceryId);
   });
   writeQueue = run.catch(() => false);
   try { return await run; } finally {
@@ -526,7 +526,7 @@ async function write(change, key = null, groceryId = null) {
     if (--queuedWrites === 0) busy = false;
   }
 }
-async function writeNow(change, key) {
+async function writeNow(change, key, groceryId) {
   if (!runtime || !state) return false;
   const retryOnly = key === 'recover-pending' || key === 'recover' && runtime.hasPendingFinance;
   const matched = key !== null && key === pendingWriteKey;
@@ -537,7 +537,7 @@ async function writeNow(change, key) {
   if (retryOnly && !runtime.hasPending) return false;
   try {
     const retrySame = retryOnly || matched && runtime.hasPendingFinance;
-    const ok = await (runtime.hasPending ? runtime.retry(retrySame ? undefined : change) : runtime.commit(change));
+    const ok = await (runtime.hasPending ? runtime.retry(retrySame ? undefined : change) : runtime.commit(change, groceryId));
     pendingWriteKey = runtime.hasPending ? retryOnly ? pendingWriteKey : key : null;
     if (!ok) toast(runtime.hasPending ? 'Связь прервалась. Повтори сохранение' : 'Сервер не подтвердил сохранение');
     return ok;

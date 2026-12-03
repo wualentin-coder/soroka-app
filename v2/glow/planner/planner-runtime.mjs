@@ -100,9 +100,22 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
   }
   // Запись, начатая во время чтения снимка, дожидается его (раньше сразу отклонялась).
   const settleRead=async()=>{while(flight?.kind==='read')await flight.done;};
-  async function commit(change){
-    if(flight?.kind==='read')await settleRead();
-    if(!state||usingOfflineSnapshot||flight||pending||!owner||!host.isCurrent(owner)||!canWrite())return false;
+  // A grocery edit can only change one existing saved list. Its outbox and retry
+  // still receive the same wire operation and full desired state as other edits.
+  function editGrocery(change, id) {
+    const lists = state.saved?.lists;
+    const at = lists?.findIndex(row => row.id === (ids[id] || id)) ?? -1;
+    if (at < 0) return fullEdit(change);
+    const previous = lists[at];
+    const slice = rows => ({ saved: { lists: rows }, savedSections: state.savedSections });
+    const draft = slice([copy(previous)]);
+    change(draft);
+    const changes = plannerDiff(slice([previous]), draft);
+    const updated = lists.slice();
+    updated[at] = draft.saved.lists[0];
+    return { changes, next: { ...state, saved: { ...state.saved, lists: updated } } };
+  }
+  function fullEdit(change) {
     const next=copy(state);change(next);
     // A partial server ACK may already have allocated a client ID while another
     // record failed. A retained new-record form must update that accepted record.
@@ -111,7 +124,12 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
       const canonical=list.findIndex((row,at)=>at!==index&&String(row.id)===String(mapped));
       if(canonical>=0){list[canonical]={...list[canonical],...record,id:mapped};list.splice(index,1);}else record.id=mapped;
     }
-    const changes=plannerDiff(state,next);
+    return { next, changes: plannerDiff(state, next) };
+  }
+  async function commit(change, groceryId = null){
+    if(flight?.kind==='read')await settleRead();
+    if(!state||usingOfflineSnapshot||flight||pending||!owner||!host.isCurrent(owner)||!canWrite())return false;
+    const { changes, next } = groceryId ? editGrocery(change, groceryId) : fullEdit(change);
     if(!changes.length)return true;
     if(changes.length>plannerSyncLimit||changes.filter(change=>change.op==='delete').length>12){emit('rejected');return false;}
     const batch={owner,epoch:generation,changes:copy(changes),next};
