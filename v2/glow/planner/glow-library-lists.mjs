@@ -138,7 +138,12 @@ function flipAround(body, mutate, movingTile, catalogAnchor) {
       screen.scrollTop += catalogAnchor.getBoundingClientRect().top - anchorTop;
     }
   }
-  if (reduce || matchMedia('(prefers-reduced-motion: reduce)').matches) { applyLayout(); return; }
+  // Adding a new item from a fixed shelf already fades in its destination tile.
+  // Moving the other panels here would animate the same scroll correction twice.
+  if ((catalogAnchor && !movingTile) || reduce || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    applyLayout();
+    return;
+  }
   const nodes = $$('[data-it],[data-gi],.lgrp', body);
   const flying = nodes.filter(node => node === movingTile || transfers.has(node));
   const first = new Map(nodes.map(node => [node, (transfers.get(node)?.ghost || node).getBoundingClientRect()]));
