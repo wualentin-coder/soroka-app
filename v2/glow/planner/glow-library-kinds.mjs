@@ -96,9 +96,9 @@ style.textContent = `
   /* A shelf can be taller than the display. Keep its material static as individual tiles move. */
   .grocery-panel{position:relative;background:linear-gradient(155deg,rgba(37,38,50,.72),rgba(17,20,30,.64));
     box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),inset 0 1px 0 rgba(255,255,255,.10)}
-  #phone.grocery-list.listing #lbar{backdrop-filter:none;-webkit-backdrop-filter:none;
+  #phone.listing #lbar{backdrop-filter:none;-webkit-backdrop-filter:none;
     background:linear-gradient(160deg,rgba(43,38,44,.97),rgba(22,20,25,.98))}
-  #phone.grocery-list.listing.list-ime #lbar{transform:translate3d(0,var(--grocery-ime-shift,0px),0)}
+  #phone.listing.list-ime #lbar{transform:translate3d(0,var(--grocery-ime-shift,0px),0)}
   /* Keep the three shelves rasterized while Android composites a moving tile. */
   #phone.grocery-list.listing .grocery-panel{contain:layout paint;will-change:transform}
   .grocery-panel .gt.on,#lbody>.g-transfer.on{box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 2px 5px color-mix(in srgb,var(--a3) 20%,transparent)}

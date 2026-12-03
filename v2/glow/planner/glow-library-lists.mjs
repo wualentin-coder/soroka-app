@@ -145,7 +145,8 @@ function flipAround(body, mutate, movingTile, catalogAnchor) {
     return;
   }
   const nodes = $$('[data-it],[data-gi],.lgrp', body);
-  const flying = nodes.filter(node => node === movingTile || transfers.has(node));
+  const moving = new Set(Array.isArray(movingTile) ? movingTile : [movingTile]);
+  const flying = nodes.filter(node => moving.has(node) || transfers.has(node));
   const first = new Map(nodes.map(node => [node, (transfers.get(node)?.ghost || node).getBoundingClientRect()]));
   for (const node of flying) transfers.get(node)?.finish();
   for (const node of nodes) layoutMotion.get(node)?.cancel();
@@ -519,7 +520,30 @@ function placeTile(body, L, tile, x) {
   tidyBuy(body);
   $('[data-g="recent"]', body).hidden = !$('[data-gi]', $('[data-grid="recent"]', body));
 }
-function repaintTile(screen, id, move, catalogAnchor) {
+// Keep the remaining hit targets still while a shopper taps across the shelf.
+const buyBursts = new WeakMap();
+function scheduleBuyTransfer(body, tile, listId) {
+  let burst = buyBursts.get(body);
+  if (!burst) {
+    burst = { tiles: new Set(), timer: 0 };
+    buyBursts.set(body, burst);
+  }
+  burst.tiles.add(tile);
+  clearTimeout(burst.timer);
+  burst.timer = setTimeout(() => {
+    buyBursts.delete(body);
+    if (!body.isConnected || curId() !== 'list' || S.list !== listId) return;
+    const list = listById(listId);
+    if (!list) return;
+    const moves = [...burst.tiles].filter(node => body.contains(node) && node.parentElement.dataset.grid === 'buy').map(node =>
+      [node, list.items.find(item => item.id === node.dataset.gi)]).filter(([, item]) => item?.done);
+    if (!moves.length) return;
+    flipAround(body, () => {
+      for (const [node, item] of moves) placeTile(body, list, node, item);
+    }, moves.map(([node]) => node));
+  }, 190);
+}
+function repaintTile(screen, id, move, catalogAnchor, fromBuy = false) {
   const L = listById(S.list);
   const x = L?.items.find(item => item.id === id);
   const body = $('#lbody', screen);
@@ -533,14 +557,20 @@ function repaintTile(screen, id, move, catalogAnchor) {
     if (move) placeTile(body, L, tile, x);
     syncCatalog(body, L);
   };
-  if (move) flipAround(body, apply, tile, catalogAnchor); else apply();
+  if (fromBuy && (buyBursts.has(body) || $$('[data-grid="buy"] [data-gi]', body).length > 1)) {
+    tile.className = fresh.className;
+    tile.setAttribute('aria-label', fresh.getAttribute('aria-label'));
+    syncCatalog(body, L);
+    scheduleBuyTransfer(body, tile, L.id);
+  } else if (move) flipAround(body, apply, tile, catalogAnchor);
+  else apply();
 }
-function toggleGrocery(id, catalogAnchor) {
+function toggleGrocery(id, catalogAnchor, fromBuy = false) {
   const L = listById(S.list);
   const x = L?.items.find(item => item.id === id);
   if (!x) return Promise.resolve(false);
-  const done = !x.done;
-  return changeItem(L, x, target => { target.done = done; if (done) target.doneAt = Date.now(); }, false, 0, screen => repaintTile(screen, id, true, catalogAnchor));
+  const done = !x.done, doneAt = Date.now();
+  return changeItem(L, x, target => { target.done = done; if (done) target.doneAt = doneAt; }, false, 0, screen => repaintTile(screen, id, true, catalogAnchor, fromBuy));
 }
 async function groceryAdd(value, catalogAnchor) {
   const L = listById(S.list);
@@ -633,7 +663,10 @@ function bindGrocery(screen, body) {
   body.onclick = event => {
     if (held) { held = false; return; }
     const item = event.target.closest('[data-gi]');
-    if (item) { void toggleGrocery(item.dataset.gi); return; }
+    if (item) {
+      void toggleGrocery(item.dataset.gi, null, item.parentElement.dataset.grid === 'buy');
+      return;
+    }
     const tile = event.target.closest('[data-gc]');
     if (tile) {
       const L = listById(S.list);
@@ -670,29 +703,31 @@ lAdd = async value => {
     flipAround($('#lbody', screen), () => placeRow(screen, fresh, row, x));
     bindRow(screen, row);
     appear(row);
-    setTimeout(() => revealAboveKb(row, 130), 60);
+    requestAnimationFrame(() => {
+      if (!row.isConnected || curId() !== 'list' || S.list !== L.id) return;
+      const remaining = row.getBoundingClientRect().bottom - $('#lbar').getBoundingClientRect().top + 8;
+      if (remaining > 0) screen.scrollBy({ top: remaining, behavior: reduce ? 'instant' : 'smooth' });
+    });
   });
 };
 
+let draftRevision = 0;
+$('#lin').addEventListener('input', () => { draftRevision++; });
 async function addFromInput(value, cat, unit) {
-  const input = $('#lin');
-  const before = input.value;
-  if (listById(S.list)?.type === 'grocery') {
-    const list = S.list, lease = libraryLease();
-    input.value = '';
-    lsug('');
-    const saved = await lAdd(value, cat, unit);
-    if (!saved && curId() === 'list' && S.list === list && libraryLease() === lease && !input.value) {
-      input.value = before;
-      lsug(before);
-    }
-    return;
+  if (!String(value || '').trim()) return;
+  const input = $('#lin'), before = input.value;
+  const list = S.list, lease = libraryLease(), revision = ++draftRevision;
+  input.value = '';
+  lsug('');
+  const saved = await lAdd(value, cat, unit);
+  if (!saved && curId() === 'list' && S.list === list && libraryLease() === lease &&
+      revision === draftRevision && !input.value) {
+    input.value = before;
+    lsug(before);
   }
-  if (await lAdd(value, cat, unit) && curId() === 'list' && input.value === before) input.value = '';
-  if (curId() === 'list') lsug(input.value);
 }
 $('#lin').onkeydown = event => {
-  if (event.key !== 'Enter') return;
+  if (event.key !== 'Enter' || event.isComposing) return;
   event.preventDefault();
   void addFromInput(event.currentTarget.value);
 };
@@ -744,7 +779,7 @@ $('#ladd').onclick = () => {
   function begin() {
     clearTimeout(closeTimer);
     if (height || viewport.scale !== 1 || !phone.classList.contains('listing')) return;
-    window.SorokaAndroid?.groceryKeyboard?.(phone.classList.contains('grocery-list'));
+    window.SorokaAndroid?.groceryKeyboard?.(true);
     height = phone.getBoundingClientRect().height;
     width = innerWidth;
     phone.style.setProperty('--list-frame-height', height + 'px');
