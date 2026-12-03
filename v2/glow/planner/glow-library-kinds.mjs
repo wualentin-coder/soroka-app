@@ -109,11 +109,29 @@ style.textContent = `
   .grocery-panel .gt.on,#lbody>.g-transfer.on{box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 2px 5px color-mix(in srgb,var(--a3) 20%,transparent)}
   #lbody>.g-transfer .grocery-icon{filter:none}
   #phone .glass.grocery-quantity{position:absolute;z-index:1000;pointer-events:none;user-select:none;
-    display:grid;justify-items:center;gap:2px;padding:9px 15px;border-radius:19px;width:max-content;max-width:min(180px,86%);min-width:110px;
+    display:grid;justify-items:stretch;gap:4px;padding:9px 10px 8px;border-radius:21px;width:164px;max-width:86%;box-sizing:border-box;
     background-color:color-mix(in srgb,var(--plate,#181821) 78%,transparent);color:var(--fg);text-align:center}
-  .grocery-quantity span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--muted)}
-  .grocery-quantity strong{font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
-  .grocery-quantity small{font-size:11px;color:var(--a4);font-variant-numeric:tabular-nums}
+  .grocery-quantity .gq-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:650;color:var(--muted)}
+  .gq-wheel{height:79px;position:relative;overflow:hidden;font-variant-numeric:tabular-nums}
+  .gq-wheel::before{content:'';position:absolute;inset:50% 0 auto;height:30px;transform:translateY(-50%);border-radius:9px;
+    background:rgba(255,255,255,.09);box-shadow:inset 0 1px rgba(255,255,255,.14),inset 0 -1px rgba(255,255,255,.09)}
+  .gq-wheel>*{position:absolute;top:calc(50% - 15px);left:0;width:100%;height:30px;
+    font-family:inherit;font-size:21px;line-height:30px;font-weight:650;font-style:normal;white-space:nowrap}
+  .gq-gears{position:relative;isolation:isolate;display:flex;align-items:center;height:29px;padding:2px;border-radius:10px;
+    background:rgba(0,0,0,.25);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+  .gq-gears::before{content:'';position:absolute;z-index:-1;left:2px;top:2px;bottom:2px;width:calc(50% - 2px);border-radius:8px;
+    background:linear-gradient(155deg,rgba(255,255,255,.22),rgba(255,255,255,.10));box-shadow:inset 0 1px rgba(255,255,255,.32);
+    transition:transform .14s ease-out}
+  .gq-gears b{flex:1;font-size:15px;line-height:1;color:var(--muted);font-variant-numeric:tabular-nums}
+  [data-side=right]>.gq-gears{flex-direction:row-reverse}
+  [data-side=left][data-mode=coarse]>.gq-gears::before,[data-side=right][data-mode=fine]>.gq-gears::before{transform:translateX(100%)}
+  [data-mode=fine]>.gq-gears b:first-child{color:var(--fg)}
+  [data-mode=coarse]>.gq-gears b:last-child{color:#18131a}
+  [data-mode=coarse]>.gq-gears::before{background:linear-gradient(120deg,var(--a4),var(--a3));box-shadow:0 0 9px color-mix(in srgb,var(--a3) 35%,transparent)}
+  [data-mode=coarse]>.gq-wheel::before{background:color-mix(in srgb,var(--a4) 14%,transparent)}
+  .grocery-quantity small{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .gq-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .gq-calm .gq-gears::before{transition:none}
   #lbody .gt small[hidden]{display:none}
   #lbody .gt{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
   .grocery-panel .gt{transition:color .16s,opacity .16s}

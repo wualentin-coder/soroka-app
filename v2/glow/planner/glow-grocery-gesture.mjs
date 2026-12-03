@@ -22,10 +22,34 @@ export function bindQuantityGesture(body, describe, commit, details) {
       else if (!c.moved && c.tile.dataset.gi) details(c.tile.dataset.gi);
     }
   }
-  function draw(c) {
-    c.hud.querySelector('strong').textContent = quantityLabel(c.value, c.item.base);
-    c.hud.querySelector('small').textContent = 'Шаг ' + quantityLabel(c.item.step * (c.coarse ? 10 : 1), c.item.base)
-      + (c.coarse ? ' · ×10' : c.sign > 0 ? ' · → ×10' : ' · ← ×10');
+  function resetWheel(c, y) {
+    c.anchorY = y;
+    c.anchorValue = c.value;
+    c.stride = c.item.step * (c.coarse ? 10 : 1);
+    c.lower = Math.floor((1 - c.value) / c.stride);
+    c.upper = Math.ceil((9999999 - c.value) / c.stride);
+    c.hud.dataset.mode = c.coarse ? 'coarse' : 'fine';
+    c.stepLabel.textContent = 'Шаг ' + quantityLabel(c.stride, c.item.base);
+    drawWheel(c, 0);
+  }
+  function drawWheel(c, position) {
+    const selected = Math.round(position);
+    const valueAt = index => Math.min(9999999, Math.max(1, c.anchorValue + index * c.stride));
+    c.value = valueAt(selected);
+    const phase = c.calm ? selected : position;
+    for (let i = 0; i < c.rows.length; i++) {
+      const index = selected + i - 2;
+      const row = c.rows[i];
+      const text = index < c.lower || index > c.upper ? '' : quantityLabel(valueAt(index), c.item.base);
+      if (row.textContent !== text) row.textContent = text;
+      // Sample five faces of one cylinder. The fractional turn follows the finger between detents.
+      const angle = Math.max(-90, Math.min(90, (index - phase) * 37));
+      const radians = angle * Math.PI / 180;
+      row.style.transform = 'translateY(' + (Math.sin(radians) * 43) + 'px) rotateX(' + (-angle) + 'deg) scale(' + (.80 + .20 * Math.cos(radians)) + ')';
+      row.style.opacity = Math.pow(Math.max(0, Math.cos(radians)), 3);
+    }
+    const spoken = quantityLabel(c.value, c.item.base) + ', ' + c.stepLabel.textContent;
+    if (c.status.textContent !== spoken) c.status.textContent = spoken;
   }
   function start(tile, x, y, pointer) {
     finish();
@@ -33,7 +57,7 @@ export function bindQuantityGesture(body, describe, commit, details) {
     if (!tile) return;
     const frame = tile.closest('#phone') || document.documentElement;
     const bounds = frame.getBoundingClientRect();
-    const c = contact = { tile, x, y, lastY: y, sign: x < bounds.left + bounds.width / 2 ? 1 : -1,
+    const c = contact = { tile, x, y, sign: x < bounds.left + bounds.width / 2 ? 1 : -1,
       coarse: false, moved: false, pointer, watch: new AbortController() };
     const cancel = () => finish();
     const watch = { signal: c.watch.signal };
@@ -54,11 +78,18 @@ export function bindQuantityGesture(body, describe, commit, details) {
       if (pointer != null && tile.isConnected) tile.setPointerCapture(pointer);
       const hud = c.hud = document.createElement('div');
       hud.className = 'glass grocery-quantity';
-      hud.setAttribute('role', 'status');
-      hud.innerHTML = '<span></span><strong></strong><small></small>';
+      hud.innerHTML = '<div class="gq-name"></div><div class="gq-wheel" aria-hidden="true"><i></i><i></i><strong></strong><i></i><i></i></div>'
+        + '<div class="gq-gears" aria-hidden="true"><b>×1</b><b>×10</b></div><small></small><div class="gq-status" role="status"></div>';
       hud.firstChild.textContent = item.name;
+      hud.dataset.side = c.sign > 0 ? 'left' : 'right';
+      c.rows = hud.querySelector('.gq-wheel').children;
+      c.stepLabel = hud.querySelector('small');
+      c.status = hud.querySelector('.gq-status');
+      c.calm = reduce || matchMedia('(prefers-reduced-motion: reduce)').matches;
+      hud.classList.toggle('gq-calm', c.calm);
       frame.append(hud);
-      draw(c);
+      resetWheel(c, y);
+      buzz(9);
       const rect = hud.getBoundingClientRect();
       // Absolute positioning is in the phone frame, which also hosts the native overlays.
       hud.style.left = Math.max(6, Math.min(bounds.width - rect.width - 6, x - bounds.left - rect.width / 2 + 26 * c.sign)) + 'px';
@@ -80,16 +111,21 @@ export function bindQuantityGesture(body, describe, commit, details) {
     if (coarse !== c.coarse) {
       c.coarse = coarse;
       c.moved = true;
-      c.lastY = y;
-      draw(c);
+      resetWheel(c, y);
+      buzz([12, 26, 16]);
+      c.nextTick = performance.now() + 65;
       return;
     }
-    const steps = Math.trunc((c.lastY - y) / 16);
-    if (!steps) return;
-    c.moved = true;
-    c.lastY -= steps * 16;
-    c.value = Math.max(1, Math.min(9999999, c.value + steps * c.item.step * (coarse ? 10 : 1)));
-    draw(c);
+    const raw = (c.anchorY - y) / 16;
+    const position = Math.max(c.lower, Math.min(c.upper, raw));
+    if (position !== raw) c.anchorY = y + position * 16;
+    const previous = c.value;
+    drawWheel(c, position);
+    if (Math.abs(raw) >= .5) c.moved = true;
+    if (previous !== c.value && performance.now() >= (c.nextTick || 0)) {
+      buzz(6);
+      c.nextTick = performance.now() + 38;
+    }
   }
   body.addEventListener('touchstart', e => {
     if (e.touches.length !== 1) return finish();
