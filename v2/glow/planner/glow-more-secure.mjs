@@ -34,6 +34,27 @@ const sensitiveForm = (title, fields, submit, options = {}) => {
     syOnClose = null;
   };
 };
+const unlockStyle = document.createElement('style');
+unlockStyle.textContent = `
+  .gsl-card { gap:10px; }
+  .gsl-card [hidden] { display:none !important; }
+  .gsl-card .gsl-field { width:100%; max-width:340px; height:52px; margin-top:4px; padding:0 4px 0 14px; }
+  .gsl-card .gsl-field input { font-size:16px; letter-spacing:.02em; }
+  .gsl-eye { flex:none; width:44px; height:44px; display:grid; place-items:center; border:0; border-radius:14px;
+    background:none; color:var(--faint); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .gsl-eye svg { width:20px; height:20px; }
+  .gsl-eye:focus-visible { outline:2px solid var(--a4); outline-offset:-2px; }
+  .gsl-card :is(.gsl-go,.gsl-bio) { width:100%; max-width:340px; justify-content:center; gap:8px; }
+  .gsl-card .gsl-bio svg { width:18px; height:18px; }
+  .gsl-card .gsl-error { max-width:340px; text-align:center; }
+  .gsl-busy .lockic { animation:gsl-pulse 1.2s ease-in-out infinite; }
+  .gsl-busy .gsl-go { opacity:.6; }
+  .gsl-shake { animation:gsl-shake .36s; }
+  @keyframes gsl-shake { 20% { transform:translateX(-7px); } 40% { transform:translateX(6px); } 60% { transform:translateX(-4px); } 80% { transform:translateX(2px); } }
+  @keyframes gsl-pulse { 50% { transform:scale(1.07); } }
+  @media (prefers-reduced-motion:reduce) { .gsl-shake, .gsl-busy .lockic { animation:none; } }
+`;
+document.head.append(unlockStyle);
 const copyField = (label, value, index) => `<button class="dfr" data-secret-copy="${index}"><small>${esc2(label)}</small>
   <b>${esc2(value)}</b><span>${wic().copy}</span></button>`;
 
@@ -56,37 +77,139 @@ export function connectMoreSecure() {
   }, () => timeout);
   const previousSwap = swap;
   swap = (from, to, direction) => {
-    if (securePages.includes(from) && !securePages.includes(to)) store.lock();
+    if (securePages.includes(from) && !securePages.includes(to)) { store.lock(); autoBiometric.clear(); }
     return previousSwap(from, to, direction);
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) store.lock(); });
   window.addEventListener('flow:suspend', () => store.lock());
   window.addEventListener('pagehide', () => store.lock());
 
-  function setupForm(page, setup, biometric) {
-    sensitiveForm(setup ? 'Создать мастер-пароль' : 'Мастер-пароль', secretInput('Мастер-пароль', 'master', setup ? 'new-password' : 'current-password')
-      + (setup ? secretInput('Повтори пароль', 'repeatMaster', 'new-password') : ''), async data => {
-      const master = String(data.get('master'));
-      if (setup && master !== data.get('repeatMaster')) throw Error('vault_master_mismatch');
-      await store.open(master, setup);
-      S.unlocked = true;
-      if (curId() === page) repaintMore(page);
-      return true;
-    }, { action: setup ? 'Создать' : 'Открыть',
-      ...(biometric?.enrolled ? {
-        extra: '<button class="btn glass" type="button" data-open-biometric>Биометрия</button>',
-        bind(form) { $('[data-open-biometric]', form).onclick = async () => {
-          form.inert = true;
-          try {
-            await store.biometric('read');
-            S.unlocked = store.isUnlocked;
-            if (form.isConnected) closeSy();
-            repaintMore(page);
-          } catch (error) { toast(message(error)); }
-          finally { form.inert = false; }
-        }; },
-      } : {}),
-    });
+  /*
+   * 04.12: вход — сразу на странице, без кнопки «Открыть» и всплывающего листа.
+   * Если на телефоне включена биометрия, она запускается сама один раз за заход
+   * на страницу; отмена оставляет поле мастер-пароля и кнопку повтора.
+   */
+  let knownSetup = null, knownBiometric = null, biometricBusy = false;
+  const autoBiometric = new Set();
+  const forgetVisit = () => autoBiometric.clear();
+  // Ушли из приложения (не во время самого запроса биометрии) — при возврате она снова запустится сама.
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !biometricBusy) forgetVisit(); });
+  const passwordField = (name, placeholder, auto, hidden = false) => `<label class="glass syq gsl-field"${hidden ? ' hidden' : ''}>
+    <span class="gsl-key" aria-hidden="true">${wic().lock}</span>
+    <input name="${name}" type="password" autocomplete="${auto}" placeholder="${placeholder}" aria-label="${placeholder}"
+      autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"${hidden ? ' disabled' : ''} required>
+    <button type="button" class="gsl-eye" data-secure-eye aria-label="Показать пароль" aria-pressed="false">${wic().viewed}</button></label>`;
+  const unlockHTML = page => {
+    const setup = knownSetup === false;
+    const bio = !setup && knownBiometric?.enrolled && knownBiometric?.available;
+    return `<div class="lockw gsl"><form class="glass lockp gsl-card" data-secure-unlock novalidate aria-label="Открыть: ${names[page]}">
+      <i class="lockg"></i><span class="lockic" data-secure-icon>${wic()[bio ? 'face' : 'lock']}</span>
+      <small data-secure-hint>${setup ? 'Придумай мастер-пароль — он открывает документы и пароли. Восстановить его нельзя.' : 'Зашифровано на устройстве'}</small>
+      ${passwordField('master', setup ? 'Новый мастер-пароль' : 'Мастер-пароль', setup ? 'new-password' : 'current-password')}
+      ${passwordField('repeatMaster', 'Повтори пароль', 'new-password', !setup)}
+      <p class="more-error gsl-error" role="alert" hidden></p>
+      <button class="btn main gsl-go" type="submit">${setup ? 'Создать' : 'Открыть'}</button>
+      <button class="btn glass gsl-bio" type="button" data-secure-bio${bio ? '' : ' hidden'}>${wic().face}Биометрия</button>
+    </form></div>`;
+  };
+  function bindUnlock(page, screen) {
+    const form = $('[data-secure-unlock]', screen);
+    if (!form) return;
+    const master = $('[name="master"]', form), error = $('.gsl-error', form), hint = $('[data-secure-hint]', form);
+    const live = () => form.isConnected && curId() === page && !store.isUnlocked;
+    const fail = text => {
+      error.textContent = text;
+      error.hidden = false;
+      form.classList.remove('gsl-shake');
+      void form.offsetWidth;
+      form.classList.add('gsl-shake');
+    };
+    const opened = () => {
+      S.unlocked = store.isUnlocked;
+      sfx('pick');
+      repaintMore(page);
+    };
+    const focusPassword = () => { if (live() && !biometricBusy && !document.hidden) master.focus({ preventScroll: true }); };
+    form.onclick = event => {
+      const eye = event.target.closest('[data-secure-eye]');
+      if (!eye) return;
+      const input = $('input', eye.closest('label'));
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      eye.setAttribute('aria-pressed', String(show));
+      eye.setAttribute('aria-label', show ? 'Скрыть пароль' : 'Показать пароль');
+      eye.innerHTML = show ? wic().eyeoff : wic().viewed;
+    };
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (form.inert || biometricBusy) return;
+      const data = new FormData(form);
+      const value = String(data.get('master') || '');
+      const setup = knownSetup === false;
+      if (!value) { fail('Введи мастер-пароль.'); master.focus(); return; }
+      if (setup && value.length < 8) { fail(message(Error('vault_master_short'))); return; }
+      if (setup && value !== data.get('repeatMaster')) { fail(message(Error('vault_master_mismatch'))); return; }
+      form.inert = true;
+      error.hidden = true;
+      form.classList.add('gsl-busy');
+      try {
+        await store.open(value, setup);
+        if (setup) knownSetup = true;
+        opened();
+      } catch (failure) {
+        if (!form.isConnected) return;
+        fail(message(failure));
+        master.select();
+      } finally {
+        form.inert = false;
+        form.classList.remove('gsl-busy');
+      }
+    };
+    const runBiometric = async () => {
+      if (biometricBusy || !live()) return;
+      biometricBusy = true;
+      error.hidden = true;
+      hint.textContent = 'Подтверди вход биометрией';
+      form.classList.add('gsl-busy');
+      try {
+        await store.biometric('read');
+        if (store.isUnlocked) opened();
+      } catch (failure) {
+        if (!form.isConnected) return;
+        hint.textContent = 'Зашифровано на устройстве';
+        if (failure?.message !== 'biometric_cancel') fail('Биометрия не сработала. Введи мастер-пароль.');
+      } finally {
+        biometricBusy = false;
+        form.classList.remove('gsl-busy');
+        focusPassword();
+      }
+    };
+    $('[data-secure-bio]', form).onclick = () => void runBiometric();
+    const lease = generation;
+    void (async () => {
+      try {
+        const state = await store.state();
+        knownSetup = state.setup;
+        knownBiometric = state.setup && window.SorokaNative?.vaultBiometricState
+          ? await store.biometric('state').catch(() => null) : null;
+      } catch (failure) {
+        if (live() && lease === generation) fail(message(failure));
+        return;
+      }
+      if (!live() || lease !== generation) return;
+      const setup = knownSetup === false, bio = !setup && knownBiometric?.enrolled && knownBiometric?.available;
+      if (setup !== !$('[name="repeatMaster"]', form).disabled || bio === $('[data-secure-bio]', form).hidden) {
+        const typed = master.value;
+        repaintMore(page);
+        const fresh = $('[data-secure-unlock] [name="master"]', moreScreen(page));
+        if (fresh && typed) fresh.value = typed;
+        return;
+      }
+      if (bio && !autoBiometric.has(page) && !document.hidden) {
+        autoBiometric.add(page);
+        void runBiometric();
+      } else focusPassword();
+    })();
   }
 
   async function refresh(page, screen) {
@@ -132,25 +255,12 @@ export function connectMoreSecure() {
   const actions = `<div class="more-secure-actions"><button class="btn glass" data-secret-edit>Изменить</button>
     <button class="btn glass" data-secret-delete>Удалить</button></div>`;
   const lockButton = '<div class="more-secure-actions"><button class="btn glass" data-secure-lock>Закрыть хранилище</button></div>';
-  R.docs = () => store.isUnlocked ? `<div class="dcl" data-secure-list>${rowsHTML('docs')}</div>${lockButton}` : lockHTML(names.docs);
+  R.docs = () => store.isUnlocked ? `<div class="dcl" data-secure-list>${rowsHTML('docs')}</div>${lockButton}` : unlockHTML('docs');
   R.vault = () => store.isUnlocked ? `<div class="srow"><label class="glass search lsrch"><span>${ic.search}</span><input id="vq" placeholder="Найти пароль" autocomplete="off"></label></div>
     <div class="glass vsum"><span class="vsi">${wic().lock}</span><span><b>Пароли</b><small>${records.vault?.length ?? '…'} записей</small></span></div>
-    <div class="glass vl" data-secure-list>${rowsHTML('vault')}</div>${lockButton}` : lockHTML(names.vault);
+    <div class="glass vl" data-secure-list>${rowsHTML('vault')}</div>${lockButton}` : unlockHTML('vault');
   const bindSecure = (page, screen) => {
-    if (!store.isUnlocked) {
-      const button = $('[data-unlock]', screen);
-      button.innerHTML = wic().lock + 'Открыть';
-      button.onclick = async () => {
-        button.disabled = true;
-        try {
-          const state = await store.state();
-          const biometric = state.setup && window.SorokaNative?.vaultBiometricState ? await store.biometric('state').catch(() => null) : null;
-          if (curId() === page && button.isConnected && !document.hidden) setupForm(page, !state.setup, biometric);
-        } catch (error) { if (curId() === page) toast(message(error)); }
-        finally { button.disabled = false; }
-      };
-      return;
-    }
+    if (!store.isUnlocked) { bindUnlock(page, screen); return; }
     const list = $('[data-secure-list]', screen);
     const query = $('#vq', screen);
     if (query) query.oninput = () => { expanded = null; list.innerHTML = rowsHTML(page, query.value); };

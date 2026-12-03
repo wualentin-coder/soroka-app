@@ -128,10 +128,28 @@ export function connectMoreSettings({ snapshot, write, refresh, hasPending, retr
     links: () => moreList(statusRow('globe', 'Расширение Chrome', 'Слова и видео для «Английского»', button('browser', 'Подключения'))
       + statusRow('desktop', 'Агент ПК', pc.status(), button('pc', 'Открыть')) + calendar()),
     ai: () => {
+      // 04.12: вернули расход моделей — сутки, неделя, запас и «на что ушло» по назначению вызова.
       const quota = current().openRouter;
-      const left = quota?.left != null && Number.isFinite(Number(quota.left)) ? Number(quota.left) : null;
+      const amount = value => value != null && Number.isFinite(Number(value)) ? Number(value) : null;
+      const left = amount(quota?.left);
+      const usd = value => {
+        const n = amount(value);
+        return n ? new Intl.NumberFormat('ru', { style: 'currency', currency: 'USD', maximumFractionDigits: n < 0.1 ? 4 : 2 }).format(n) : '—';
+      };
+      const calls = n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'вызов'
+        : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'вызова' : 'вызовов');
+      const items = Array.isArray(quota?.items) ? quota.items.filter(item => item && typeof item.name === 'string') : [];
+      const enough = quota?.weeksLeft == null ? 'Расхода за неделю не было'
+        : 'Хватит примерно на ' + String(quota.weeksLeft).replace('.', ',') + ' нед.';
+      const usage = left == null ? '' : moreList(stLine('Сегодня', `<b class="glow-ai-cost">${label(usd(quota.today))}</b>`)
+        + stLine('За неделю', `<b class="glow-ai-cost">${label(usd(quota.week))}</b>`))
+        + '<div class="sylab">На что ушло за неделю</div>'
+        + (items.length ? moreList(items.map(item => statusRow('bot', item.name,
+          calls(Number(item.calls) || 0) + ' · сегодня ' + usd(item.today), `<b class="glow-ai-cost">${label(usd(item.week))}</b>`)).join(''))
+          : moreEmpty('Расход по пунктам появится с первыми вызовами моделей'));
       return (left == null ? moreEmpty('Баланс OpenRouter недоступен')
-        : `<div class="glass stai"><small>Баланс OpenRouter</small><b>${label(new Intl.NumberFormat('ru', {style:'currency',currency:'USD'}).format(left))}</b></div>`)
+        : `<div class="glass stai"><small>Баланс OpenRouter</small><b>${label(new Intl.NumberFormat('ru', {style:'currency',currency:'USD'}).format(left))}</b><small>${label(enough)}</small></div>`)
+        + usage
         + moreList(statusRow('fn', 'Ввод без ИИ', current().manualOnly ? 'Ассистент открывает обычные формы' : 'Ассистент разбирает текст',
           switchControl('Ввод без ИИ', 'manualOnly', current().manualOnly, 'data-more-setting')));
     },
@@ -442,6 +460,8 @@ export function connectMoreSettings({ snapshot, write, refresh, hasPending, retr
       .screen[data-s="setp"] [data-sseg="startPage"] .lamp { display:none; }
       .screen[data-s="setp"] [data-sseg="startPage"] button.on { background:linear-gradient(170deg,#ffffff24,#ffffff0b 70%,color-mix(in srgb,var(--a3) 30%,transparent)); box-shadow:inset 0 1px 0 #ffffff26; }
     }
+    .glow-ai-cost { flex:none; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; color:var(--a4); }
+    .screen[data-s="setp"] .stai b + small { margin-top:4px; }
     .glow-hide-near .screen[data-s="plan"] :is(.near,.tix) { display:none; }
     [data-glow-density="compact"] ${densityScreen} :is(.rw,.trow,.arw) { padding-block:8px; }
     [data-glow-density="spacious"] ${densityScreen} :is(.rw,.trow,.arw) { padding-block:15px; }
