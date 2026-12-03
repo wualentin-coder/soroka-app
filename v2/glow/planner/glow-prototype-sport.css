@@ -414,3 +414,19 @@ button.spval { padding: 0; border: 0; background: none; color: var(--muted); fon
 .sport-day-parts button[aria-pressed="true"] { border-color: var(--a3); background: color-mix(in srgb, var(--a3) 16%, transparent); }
 .sport-day-parts button[data-done] b { color: var(--muted); }
 .sport-day-parts button:focus-visible { outline: 2px solid var(--a3); outline-offset: 2px; }
+/* Program: one card per mobility day, opens to its parts (04.12). */
+.sport-plan-mobility { border-top: 1px solid color-mix(in srgb, var(--text) 5%, transparent); }
+.sport-plan-mobility:first-child { border-top: 0; }
+.sport-plan-mobility + .sport-plan-row, .sport-plan-row + .sport-plan-mobility { border-top: 1px solid color-mix(in srgb, var(--text) 5%, transparent); }
+.sport-plan-mobility > summary { display: grid; grid-template-columns: 40px minmax(0,1fr) auto; list-style: none; cursor: pointer; }
+.sport-plan-mobility > summary::-webkit-details-marker { display: none; }
+.sport-plan-mobility > summary:focus-visible { outline: 2px solid var(--a3); outline-offset: -2px; }
+.sport-plan-mobility > summary .chev { transition: transform .4s var(--ease, ease); }
+.sport-plan-mobility[open] > summary .chev { transform: rotate(90deg); }
+.sport-plan-mobility-parts { margin: 0 0 6px 28px; border-left: 1px solid color-mix(in srgb, var(--a3) 35%, transparent); }
+.sport-plan-mobility-parts .sport-plan-row > .rw .ic { opacity: .55; }
+/* History: pick the exercise for the strength chart. */
+.sport-hist-pick { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.sport-hist-pick::-webkit-scrollbar { display: none; }
+.sport-hist-pick .chip { flex: none; height: 30px; padding: 0 11px; font-size: 12px; }
+.sport-hist-pick .chip[aria-pressed="true"] { color: var(--text); background: color-mix(in srgb, var(--a3) 22%, transparent); box-shadow: inset 0 0 0 1px var(--a3); }
