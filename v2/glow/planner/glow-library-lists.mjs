@@ -640,39 +640,64 @@ $('#ladd').onclick = () => {
   if (input.value.trim()) void addFromInput(input.value);
   else kbFocus(input);
 };
-/* Android (adjustResize) сжимает окно только когда клавиатура уже выехала — строка стояла внизу и прыгала вверх.
-   Поднимаем её сразу на запомненную высоту клавиатуры, а в момент сжатия окна снимаем сдвиг без анимации:
-   на экране строка остаётся там же. */
+/* Keep the list and its background at their pre-keyboard size. Both adjustResize
+   and visual-only keyboards report the visible bottom through visualViewport. */
 (() => {
-  const vv = window.visualViewport;
-  if (!vv || !matchMedia('(pointer: coarse)').matches) return;
-  const bar = $('#lbar'), input = $('#lin');
-  let full = innerHeight, guess = 0, pending = 0;
-  try { guess = Number(localStorage.getItem('flow.kbHeight')) || 0; } catch {}
-  const settle = () => {
-    clearTimeout(pending); pending = 0;
-    if (!bar.style.transform) return;
-    bar.style.transition = 'none';
-    bar.style.transform = '';
-    void bar.offsetHeight;
-    bar.style.transition = '';
-  };
-  vv.addEventListener('resize', () => {
-    if (innerHeight > full) full = innerHeight;
-    const shrink = full - innerHeight;
-    if (shrink > 150) {
-      if (Math.abs(shrink - guess) > 2) { guess = shrink; try { localStorage.setItem('flow.kbHeight', String(shrink)); } catch {} }
-      settle();
-    } else if (shrink < 40) full = Math.max(full, innerHeight);
+  const viewport = window.visualViewport;
+  if (!viewport || !document.documentElement.hasAttribute('data-glow-release') ||
+      !matchMedia('(pointer: coarse)').matches) return;
+
+  const input = $('#lin');
+  let height = 0, width = 0, frame = 0, closeTimer = 0;
+  const navigation = new MutationObserver(() => {
+    if (!phone.classList.contains('listing')) release();
   });
-  input.addEventListener('focus', () => {
-    if (!guess || full - innerHeight > 150 || curId() !== 'list') return;
-    bar.style.transition = 'transform .3s cubic-bezier(.2,.8,.2,1)';
-    bar.style.transform = `translateY(${-guess}px)`;
-    // Клавиатура не открылась (внешняя, плавающая) — вернуть строку на место.
-    pending = setTimeout(() => { bar.style.transition = ''; bar.style.transform = ''; pending = 0; }, 900);
+
+  function release() {
+    cancelAnimationFrame(frame);
+    clearTimeout(closeTimer);
+    frame = height = 0;
+    navigation.disconnect();
+    phone.classList.remove('list-ime');
+    phone.style.removeProperty('--list-frame-height');
+    phone.style.removeProperty('--list-ime-inset');
+  }
+
+  function update() {
+    frame = 0;
+    if (!height) return;
+    if (innerWidth !== width || viewport.scale !== 1) return release();
+    const inset = Math.max(0, Math.round(height - viewport.height - viewport.offsetTop));
+    if (!inset && document.activeElement !== input) return release();
+    phone.style.setProperty('--list-ime-inset', inset + 'px');
+  }
+
+  function schedule() {
+    if (height && !frame) frame = requestAnimationFrame(update);
+  }
+
+  function begin() {
+    clearTimeout(closeTimer);
+    if (height || viewport.scale !== 1 || !phone.classList.contains('listing')) return;
+    height = phone.getBoundingClientRect().height;
+    width = innerWidth;
+    phone.style.setProperty('--list-frame-height', height + 'px');
+    phone.classList.add('list-ime');
+    navigation.observe(phone, { attributes: true, attributeFilter: ['class'] });
+    update();
+  }
+
+  input.addEventListener('focus', begin);
+  input.addEventListener('click', begin);
+  input.addEventListener('blur', event => {
+    if (!height) return;
+    if (event.relatedTarget || viewport.height + viewport.offsetTop >= height - 1) return release();
+    // Android can send blur before its last resize, or omit that resize on navigation.
+    closeTimer = setTimeout(release, 450);
   });
-  input.addEventListener('blur', () => { if (pending) { clearTimeout(pending); pending = 0; bar.style.transition = ''; bar.style.transform = ''; } });
+  viewport.addEventListener('resize', schedule);
+  viewport.addEventListener('scroll', schedule);
+  window.addEventListener('resize', schedule);
 })();
 
 $('#lsug').addEventListener('click', event => {

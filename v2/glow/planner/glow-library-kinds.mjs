@@ -84,6 +84,12 @@ style.textContent = `
   .lrow.pkrow .lt:has(+.lnote){padding-bottom:0}
   /* строка ввода: плотное стекло, чтобы список под ней не просвечивал */
   #lbar{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02)),rgba(16,12,20,.9);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%)}
+  html[data-glow-release] #phone.list-ime{position:fixed;inset:0 0 auto;height:var(--list-frame-height)}
+  #phone.list-ime.listing #lbar{bottom:16px;transform:translate3d(0,calc(0px - var(--list-ime-inset,0px)),0);
+    transition:transform .16s cubic-bezier(.2,.8,.2,1)}
+  #phone.list-ime.listing .screen[data-s="list"]{padding-bottom:calc(120px + var(--list-ime-inset,0px))}
+  @media(pointer:coarse){#lin{font-size:16px}}
+  @media(prefers-reduced-motion:reduce){#phone.list-ime.listing #lbar{transition:none}}
   #lsug .ltile{width:72px;height:76px;gap:5px;font-size:11.5px;line-height:1.15;text-align:center;padding:4px}
   #lsug .ltile span:last-of-type{max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   #lsug .ltile.new{color:var(--a4)}
