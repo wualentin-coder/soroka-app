@@ -135,6 +135,8 @@ export function createGlowSport2({ source, state, today, redraw, presentation = 
     },
     activePlan: () => plans[0] || null,
     sessions: () => sessions,
+    // Saved results of plan sessions (sets with weight and reps) for the History screen.
+    details: () => [...results.values()],
     error: () => error,
     reset() { runner?.dispose(); runner = lease = open = loading = null; plans = []; sessions = []; results = new Map(); error = ''; },
   };
