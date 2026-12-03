@@ -4,7 +4,9 @@ import { cookSteps } from './recipe-format.mjs';
 import { paintLibraryCounter } from './glow-library-counter.mjs';
 import { imageLoading, imageShown } from './glow-images.mjs';
 import { confirmMore } from './glow-more-ui.mjs';
-import { buyGrid, pictureOf, tidyBuy } from './glow-library-kinds.mjs';
+import { bindQuantityGesture } from './glow-grocery-gesture.mjs';
+import { quantity, quantityLabel } from './glow-grocery-quantity.mjs';
+import { buyGrid, groceryUnitOf, itemQuantityText, pictureOf, tidyBuy } from './glow-library-kinds.mjs';
 import { generatePacking, groceryBody, groceryCatOf, groupKey, groupOrder, groupShell, isGroceryTitle, openNewList, openPackingMemory,
   openTripSheet, packingTail, paintCounts, rowHTML, rowsBody, showCatalog, tileHTML } from './glow-library-kinds.mjs';
 
@@ -318,10 +320,13 @@ lsug = query => {
 listBody = (L, anim = true) => L.type === 'grocery' ? groceryBody(L, anim) : rowsBody(L, anim) + packingTail(L);
 const htmlNode = html => { const box = document.createElement('template'); box.innerHTML = html.trim(); return box.content.firstElementChild; };
 
+const groceryBindings = new WeakMap();
 bindRows = screen => {
   const L = listById(S.list);
   if (!L) return;
   const body = $('#lbody', screen);
+  groceryBindings.get(body)?.();
+  groceryBindings.delete(body);
   body.onclick = body.onpointerdown = body.onpointermove = body.onpointerup = body.onpointercancel = body.oncontextmenu = null;
   if (L.type === 'grocery') { bindGrocery(screen, body); return; }
   $$('[data-it]', body).forEach(row => bindRow(screen, row));
@@ -499,11 +504,16 @@ function bindRow(screen, row) {
 
 /* ── «Продукты»: плитки как в магазине. Нажатие — куплено/снова нужно, долгое нажатие — уточнение ── */
 function syncCatalog(body, L) {
-  const active = new Set(L.items.filter(x => !x.done).map(x => norm(x.t)));
+  const active = new Map(L.items.filter(x => !x.done).map(x => [norm(x.t), x]));
   const count = $('[data-g="buy"] [data-cnt]', body);
   if (count && count.textContent !== String(active.size || '')) count.textContent = active.size || '';
   for (const tile of $$('[data-gc]', body)) {
-    const on = active.has(norm(tile.dataset.gc));
+    const item = active.get(norm(tile.dataset.gc));
+    const on = !!item;
+    const small = tile.querySelector('small');
+    const label = item ? itemQuantityText(item) : '';
+    if (small.textContent !== label) small.textContent = label;
+    if (small.hidden === on) small.hidden = !on;
     if (tile.classList.contains('on') === on) continue;
     tile.classList.toggle('on', on);
     tile.setAttribute('aria-pressed', on);
@@ -572,7 +582,7 @@ function toggleGrocery(id, catalogAnchor, fromBuy = false) {
   const done = !x.done, doneAt = Date.now();
   return changeItem(L, x, target => { target.done = done; if (done) target.doneAt = doneAt; }, false, 0, screen => repaintTile(screen, id, true, catalogAnchor, fromBuy));
 }
-async function groceryAdd(value, catalogAnchor) {
+async function groceryAdd(value, catalogAnchor, spec = '') {
   const L = listById(S.list);
   const name = capital(String(value || '').trim().replace(/\s+/g, ' '));
   if (!L || !name) return false;
@@ -584,7 +594,7 @@ async function groceryAdd(value, catalogAnchor) {
   }
   if (known) return toggleGrocery(known.id, catalogAnchor);
   const id = crypto.randomUUID();
-  return changeList(L, items => { if (!items.some(item => item.id === id)) items.push({ id, text: name, done: false }); }, null, null, 0, screen => {
+  return changeList(L, items => { if (!items.some(item => item.id === id)) items.push({ id, text: spec ? `${name} — ${spec}` : name, done: false }); }, null, null, 0, screen => {
     const fresh = listById(S.list);
     const x = fresh?.items.find(item => item.id === rowId(id));
     const body = $('#lbody', screen);
@@ -642,26 +652,38 @@ function openSpec(id) {
   });
 }
 function bindGrocery(screen, body) {
-  let timer = 0, held = false, start = null;
-  body.onpointerdown = event => {
-    const tile = event.target.closest('[data-gi]');
-    held = false;
-    clearTimeout(timer);
-    if (!tile) return;
-    start = [event.clientX, event.clientY];
-    timer = setTimeout(() => { held = true; navigator.vibrate?.(8); openSpec(tile.dataset.gi); }, 480);
-  };
-  body.onpointermove = event => { if (start && Math.hypot(event.clientX - start[0], event.clientY - start[1]) > 8) { clearTimeout(timer); start = null; } };
-  body.onpointerup = body.onpointercancel = () => { clearTimeout(timer); start = null; };
-  body.oncontextmenu = event => {
-    const tile = event.target.closest('[data-gi]');
-    if (!tile) return;
-    event.preventDefault();
-    clearTimeout(timer);
-    if (!held) { held = true; openSpec(tile.dataset.gi); }
-  };
+  function describe(tile) {
+    const L = listById(S.list);
+    if (!L || L.type !== 'grocery') return null;
+    const catalog = tile.dataset.gc;
+    const lookup = list => catalog
+      ? list.items.find(row => !row.done && norm(row.t) === norm(catalog)) || list.items.find(row => norm(row.t) === norm(catalog))
+      : list.items.find(row => row.id === tile.dataset.gi);
+    const item = lookup(L);
+    if (!item && !catalog) return null;
+    const name = item?.t || catalog;
+    const lease = libraryLease();
+    const valid = () => {
+      if (!tile.isConnected || curId() !== 'list' || S.list !== L.id || libraryLease() !== lease) return false;
+      const current = listById(L.id);
+      if (!current) return false;
+      const latest = lookup(current);
+      return latest?.id === item?.id && latest?.item.text === item?.item.text && latest?.done === item?.done;
+    };
+    return { ...quantity(item?.spec || '', groceryUnitOf(name)), name, tile, item, catalog, valid };
+  }
+  function commit(c, value) {
+    const label = quantityLabel(value, c.base);
+    const spec = c.note ? label + ', ' + c.note : label;
+    if (!c.item) { void groceryAdd(c.name, c.tile, spec); return; }
+    const restore = !!c.catalog && c.item.done;
+    void changeItem(listById(S.list), c.item, target => {
+      target.text = c.name + ' — ' + spec;
+      if (restore) target.done = false;
+    }, false, 0, current => repaintTile(current, c.item.id, restore, c.catalog ? c.tile : null));
+  }
+  groceryBindings.set(body, bindQuantityGesture(body, describe, commit, openSpec));
   body.onclick = event => {
-    if (held) { held = false; return; }
     const item = event.target.closest('[data-gi]');
     if (item) {
       void toggleGrocery(item.dataset.gi, null, item.parentElement.dataset.grid === 'buy');

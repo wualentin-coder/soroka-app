@@ -1,6 +1,7 @@
 /* Виды списков: обычный, «Продукты» (каталог плитками) и «Сборы» (поездка + ИИ).
    Вид списка сервер не хранит — продукты узнаются по названию («Продукты», «Продукты · Дача»),
    сборы — по заметке с полем packing. */
+import { catalogUnit, quantity, quantityLabel } from './glow-grocery-quantity.mjs';
 import { groceryArt } from './glow-grocery-art.mjs';
 import PackingCore from './packing-core.mjs';
 import { getModuleHost } from './runtime-session.js';
@@ -28,12 +29,11 @@ Object.assign(LG, {
 export const GSECTIONS = [['veg', 'Овощи и фрукты'], ['bread', 'Хлеб и выпечка'], ['milk', 'Молочное и яйца'], ['meat', 'Мясо и рыба'],
   ['dry', 'Крупы и макароны'], ['spice', 'Соусы и специи'], ['frozen', 'Готовое и заморозка'], ['sweet', 'Сладкое и снеки'],
   ['drink', 'Напитки'], ['home', 'Для дома'], ['care', 'Уход и аптека'], ['pet', 'Питомцам'], ['misc', 'Другое']];
-const catalogUnits = { Молоко: 'л', Кефир: 'л', Ряженка: 'л', Вода: 'л', Сок: 'л', Сыр: 'г', Фарш: 'г', Картофель: 'кг', Яблоки: 'кг', Бананы: 'кг', Курица: 'кг', Вишня: 'кг', Гранаты: 'кг' };
 const productIcons = new Map();
 CATALOG.splice(0, CATALOG.length, ...Object.entries(groceryArt).flatMap(([cat, products]) =>
   products.map(([name, silhouette, detail]) => {
     productIcons.set(name, `<svg class="grocery-icon" aria-hidden="true" viewBox="0 0 26 26" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(1 1)"><path class="gi-outline" d="${silhouette}"/><path class="gi-detail" d="${detail}"/></g></svg>`);
-    return [name, cat, catalogUnits[name] || 'шт'];
+    return [name, cat, catalogUnit(name, cat)];
   })));
 GCAT.splice(0, GCAT.length, ...GSECTIONS);
 const stem = value => norm(value).replace(/[^a-zа-я0-9 ]/g, '').trim();
@@ -50,6 +50,11 @@ function catalogEntry(name) {
   }
   return null;
 }
+export const groceryUnitOf = name => catalogEntry(name)?.[2] || 'шт';
+const defaultQuantity = name => {
+  const { value, base } = quantity('', groceryUnitOf(name));
+  return quantityLabel(value, base);
+};
 export const groceryCatOf = name => catalogEntry(name)?.[1] || 'misc';
 export function pictureOf(name, cat) {
   return productIcons.get(name) || productIcons.get(catalogEntry(name)?.[0])
@@ -103,6 +108,14 @@ style.textContent = `
   #phone.grocery-list.listing .grocery-panel{contain:layout paint;will-change:transform}
   .grocery-panel .gt.on,#lbody>.g-transfer.on{box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 2px 5px color-mix(in srgb,var(--a3) 20%,transparent)}
   #lbody>.g-transfer .grocery-icon{filter:none}
+  #phone .glass.grocery-quantity{position:absolute;z-index:1000;pointer-events:none;user-select:none;
+    display:grid;justify-items:center;gap:2px;padding:9px 15px;border-radius:19px;width:max-content;max-width:min(180px,86%);min-width:110px;
+    background-color:color-mix(in srgb,var(--plate,#181821) 78%,transparent);color:var(--fg);text-align:center}
+  .grocery-quantity span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--muted)}
+  .grocery-quantity strong{font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+  .grocery-quantity small{font-size:11px;color:var(--a4);font-variant-numeric:tabular-nums}
+  #lbody .gt small[hidden]{display:none}
+  #lbody .gt{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
   .grocery-panel .gt{transition:color .16s,opacity .16s}
   .grocery-panel .grocery-icon{filter:none}
   #lbody>.g-transfer{position:absolute;z-index:4;pointer-events:none;margin:0;will-change:transform}
@@ -191,13 +204,15 @@ document.head.append(style);
 
 /* ── «Продукты»: плитки ── */
 const chevron = LI('<path d="m6 9 6 6 6-6"/>');
-export const tileHTML = x => `<button class="gt ${x.done ? 'off' : 'on'}" data-gi="${x.id}" aria-label="${x.done ? 'Снова купить' : 'Куплено'}: ${esc2(x.t)}${x.spec ? ', ' + esc2(x.spec) : ''}">${pictureOf(x.t, x.cat)}<b>${esc2(x.t)}</b><small>${esc2(x.spec || '')}</small></button>`;
-const catTile = (name, cat, on) => `<button class="gt${on ? ' on' : ''}" data-gc="${esc2(name)}" aria-pressed="${on}">${pictureOf(name, cat)}<b>${esc2(name)}</b></button>`;
+export const itemQuantityText = x => x.spec || defaultQuantity(x.t);
+const quantityHelp = 'Удерживайте и ведите вверх или вниз. К центру — шаг ×10. На клавиатуре — стрелки, с Shift — ×10.';
+export const tileHTML = x => `<button class="gt ${x.done ? 'off' : 'on'}" data-gi="${x.id}" aria-description="${quantityHelp}" aria-label="${x.done ? 'Снова купить' : 'Куплено'}: ${esc2(x.t)}${x.spec ? ', ' + esc2(x.spec) : ''}">${pictureOf(x.t, x.cat)}<b>${esc2(x.t)}</b><small>${esc2(itemQuantityText(x))}</small></button>`;
+const catTile = (name, cat, item) => `<button class="gt${item ? ' on' : ''}" data-gc="${esc2(name)}" aria-label="${esc2(name)}" aria-description="${quantityHelp}" aria-pressed="${!!item}">${pictureOf(name, cat)}<b>${esc2(name)}</b><small${item ? '' : ' hidden'}>${item ? esc2(itemQuantityText(item)) : ''}</small></button>`;
 let catalogSection = 'veg';
 export const recentOrder = items => items.filter(x => x.done).sort((a, b) => (b.item.doneAt || 0) - (a.item.doneAt || 0));
 export const catalogTiles = (L, cat = catalogSection) => {
-  const has = new Set(L.items.filter(x => !x.done).map(x => norm(x.t)));
-  return CATALOG.filter(([, c]) => c === cat).map(([n]) => catTile(n, cat, has.has(norm(n)))).join('');
+  const has = new Map(L.items.filter(x => !x.done).map(x => [norm(x.t), x]));
+  return CATALOG.filter(([, c]) => c === cat).map(([n]) => catTile(n, cat, has.get(norm(n)))).join('');
 };
 
 // Отделы идут в порядке обхода магазина: овощи у входа, бытовое и аптека в конце.
