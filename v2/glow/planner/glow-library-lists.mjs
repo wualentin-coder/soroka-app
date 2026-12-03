@@ -695,6 +695,9 @@ $('#ladd').onclick = () => {
       !matchMedia('(pointer: coarse)').matches) return;
 
   const input = $('#lin');
+  // AppActivity uses adjustResize. Android animates the WebView surface and can
+  // briefly report the same IME in visualViewport before layout catches up.
+  const nativeResize = /\bSorokaAndroid\//.test(navigator.userAgent);
   let height = 0, width = 0, frame = 0, closeTimer = 0;
   const navigation = new MutationObserver(() => {
     if (!phone.classList.contains('listing')) release();
@@ -707,7 +710,7 @@ $('#ladd').onclick = () => {
     navigation.disconnect();
     phone.classList.remove('list-ime');
     phone.style.removeProperty('--list-frame-height');
-    phone.style.removeProperty('--list-ime-inset');
+    phone.style.removeProperty('--list-visible-bottom');
   }
 
   function update() {
@@ -716,7 +719,7 @@ $('#ladd').onclick = () => {
     if (innerWidth !== width || viewport.scale !== 1) return release();
     const inset = Math.max(0, Math.round(height - viewport.height - viewport.offsetTop));
     if (!inset && document.activeElement !== input) return release();
-    phone.style.setProperty('--list-ime-inset', Math.max(0, Math.round(innerHeight - viewport.height - viewport.offsetTop)) + 'px');
+    if (!nativeResize) phone.style.setProperty('--list-visible-bottom', Math.round(viewport.height + viewport.offsetTop) + 'px');
   }
 
   function schedule() {

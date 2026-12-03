@@ -89,8 +89,9 @@ style.textContent = `
   #lbar{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02)),rgba(16,12,20,.9);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%)}
   html[data-glow-release] #phone.list-ime{overflow:clip}
   html[data-glow-release] #phone.list-ime #env{height:var(--list-frame-height);bottom:auto}
-  #phone.list-ime.listing #lbar{bottom:calc(16px + var(--list-ime-inset,0px));transform:none;transition:none}
-  #phone.list-ime.listing .screen[data-s="list"]{padding-bottom:calc(120px + var(--list-ime-inset,0px))}
+  #phone.list-ime.listing{--list-ime-inset:max(0px,calc(100% - var(--list-visible-bottom,100%)))}
+  #phone.list-ime.listing #lbar{bottom:calc(16px + var(--list-ime-inset));transform:none;transition:none}
+  #phone.list-ime.listing .screen[data-s="list"]{padding-bottom:calc(120px + max(0px,100dvh - var(--list-visible-bottom,100dvh)))}
   #lbody:has(.gbuy){position:relative;overflow-anchor:none}
   #lbody>.g-transfer{position:absolute;z-index:4;pointer-events:none;margin:0;will-change:transform}
   #lbody .gt{-webkit-tap-highlight-color:transparent}
