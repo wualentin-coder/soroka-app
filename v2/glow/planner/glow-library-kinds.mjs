@@ -63,7 +63,7 @@ function catalogEntry(name) {
     .sort((a, b) => b[0].length - a[0].length)[0] || null;
 }
 export const groceryCatOf = name => catalogEntry(name)?.[1] || 'misc';
-const pictureOf = (name, cat) => { const entry = catalogEntry(name); const emoji = entry && emojiOf.get(entry[0]);
+export const pictureOf = (name, cat) => { const entry = catalogEntry(name); const emoji = entry && emojiOf.get(entry[0]);
   return emoji ? `<span class="ge" aria-hidden="true">${emoji}</span>` : `<span class="tg">${LG[cat] || LG.misc}</span>`; };
 
 /* ── разделы сборов ── */
@@ -79,15 +79,28 @@ style.textContent = `
   .gchips{margin:0 -8px;padding:2px 10px 10px}
   .gchips .chip{height:34px;padding:0 13px;font-size:13px}
   .lfocus[hidden]{display:none}
-  .lnote{display:block;margin:-6px 0 11px;font-size:12.5px;font-weight:500;line-height:1.35;color:var(--faint);white-space:normal}
+  .lnote{display:block;margin:0 0 14px;padding-top:5px;font-size:12.5px;font-weight:500;line-height:1.4;color:var(--faint);white-space:normal}
   .lrow.pkrow{align-items:start}
   .lrow.pkrow .chk{margin-top:9px}
   .lrow.pkrow .qchip{margin-top:9px}
   .lrow.pkrow .ltw{min-width:0;display:block}
-  .lrow.pkrow .lt{white-space:normal;overflow:visible;text-overflow:clip;padding-bottom:10px}
+  .lrow.pkrow .lt{white-space:normal;overflow:visible;text-overflow:clip;padding-bottom:10px;line-height:1.3}
+  .lrow.pkrow .lt:has(+.lnote){padding-bottom:0}
+  /* строка ввода: плотное стекло, чтобы список под ней не просвечивал */
+  #lbar{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02)),rgba(16,12,20,.9);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%)}
+  #lsug .ltile{width:72px;height:76px;gap:5px;font-size:11.5px;line-height:1.15;text-align:center;padding:4px}
+  #lsug .ltile .ge{font-size:25px;line-height:1}
+  #lsug .ltile span:last-of-type{max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  #lsug .ltile.new{color:var(--a4)}
+  #lsug .ltile.new svg{width:22px;height:22px}
+  /* «Купить» по отделам магазина */
+  .gbuy{display:grid;gap:4px}
+  .gsl{display:flex;align-items:center;gap:7px;padding:6px 6px 6px;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
+  .gsl svg{width:15px;height:15px;color:var(--a4)}
+  .gsl em{margin-left:auto;font-style:normal;font-variant-numeric:tabular-nums}
+  .gempty[hidden]{display:none}
   .ggrid:empty{display:none}
   .gempty{margin:0;padding:4px 10px 12px;font-size:13px;color:var(--faint)}
-  .ggrid:not(:empty)+.gempty{display:none}
   .lgrp[hidden]{display:none}
   .gt{position:relative;min-width:0;height:84px;padding:6px 3px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
     font:600 11.5px/1.15 Manrope,sans-serif;color:rgba(255,255,255,.86);text-align:center;background:rgba(255,255,255,.05);
@@ -126,19 +139,28 @@ style.textContent = `
   .pkempty{display:grid;gap:12px;justify-items:center;text-align:center;padding:22px 18px;border-radius:26px;color:var(--muted);font-size:14px}
   .pkredo{justify-self:center;display:inline-flex;align-items:center;gap:6px;padding:10px 14px;font-weight:700;color:var(--a4)}
   .pkredo svg{width:16px;height:16px}
-  .lkind{display:grid;gap:8px}
-  .lkind button{display:grid;grid-template-columns:44px 1fr;align-items:center;gap:4px 12px;padding:12px 14px;border-radius:22px;text-align:left}
-  .lkind .lic{grid-row:span 2;width:44px;height:44px;border-radius:15px;display:grid;place-items:center;color:var(--a4);background:rgba(255,255,255,.06)}
-  .lkind .lic svg{width:22px;height:22px}
-  .lkind b{font-size:15.5px}
-  .lkind small{font-size:12.5px;color:var(--muted)}
-  .lkind button.on{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a3) 65%,transparent),0 0 18px color-mix(in srgb,var(--a3) 22%,transparent)}
-  .pklab{padding:6px 4px 0;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
+  .lkind{width:100%;margin-bottom:12px}
+  .lkind button{display:flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 6px}
+  .lkind button svg{width:16px;height:16px;flex:none}
+  .lkind button.on svg{color:var(--a4)}
   .pkch{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
-  .pkrow2{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
-  .pkerr{margin:0;min-height:0;font-size:13px;color:#ffb4a8}
+  .pkform{gap:0}
+  .pkform>.syq+.list,.pkform>.list+.sylab{margin-top:8px}
+  .pkform .sylab{margin:16px 4px 8px}
+  .pkform .seg{width:100%}
+  .pkform .seg button{padding:0 4px;font-size:13px}
+  .pkform .pkspecial{margin-top:16px}
+  .pkform .pkspecial textarea{resize:none;min-height:42px;padding:0}
+  .pklist{padding:2px 4px}
+  .pklist .syrow.in{min-height:50px;padding:6px 10px}
+  .pklist .syrow.in+.syrow.in{box-shadow:0 -1px 0 rgba(255,255,255,.05)}
+  .pklist .sstep b{min-width:84px;font-size:13.5px}
+  .pkdate input{flex:none;width:auto;min-width:0;max-width:60%;height:38px;padding:0 10px;border:0;border-radius:12px;color:var(--text);
+    background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);font:700 14px Manrope,sans-serif;text-align:right;color-scheme:dark}
+  .pkform .mact{position:static;margin:16px 0 0;padding:0;background:none}
+  .pkerr{margin:10px 4px 0;font-size:13px;color:#ffb4a8}
   .pkerr:empty{display:none}
-  .pknote{margin:0;padding:0 6px;font-size:12px;color:var(--faint)}
+  .pknote{margin:10px 6px 0;font-size:12px;line-height:1.4;color:var(--faint)}
   .pkmem{display:grid;gap:6px}
   .pkmem .row{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:18px}
   .pkmem .row span{flex:1;min-width:0}
@@ -159,14 +181,39 @@ export const catalogTiles = (L, cat = catalogSection) => {
   return CATALOG.filter(([, c]) => c === cat).map(([n]) => catTile(n, cat, has.has(norm(n)))).join('');
 };
 
+// Отделы идут в порядке обхода магазина: овощи у входа, бытовое и аптека в конце.
+export const shelfHTML = (cat, tiles = '') => `<div class="gshelf" data-shelf="${cat}"><div class="gsl">${LG[cat] || LG.misc}<span>${esc2(GSECTIONS.find(([id]) => id === cat)?.[1] || 'Другое')}</span></div>
+  <div class="ggrid" data-grid="buy" data-cat="${cat}">${tiles}</div></div>`;
+export function buyGrid(body, cat) {
+  const box = $('[data-g="buy"] .gbuy', body);
+  let shelf = $(`[data-shelf="${cat}"]`, box);
+  if (!shelf) {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = shelfHTML(cat).trim();
+    shelf = tpl.content.firstElementChild;
+    const order = GSECTIONS.map(([id]) => id);
+    const next = $$('[data-shelf]', box).find(node => order.indexOf(node.dataset.shelf) > order.indexOf(cat));
+    if (next) next.before(shelf); else box.append(shelf);
+  }
+  return $('.ggrid', shelf);
+}
+export function tidyBuy(body) {
+  const card = $('[data-g="buy"]', body);
+  if (!card) return;
+  for (const shelf of $$('[data-shelf]', card)) if (!$('[data-gi]', shelf)) shelf.remove();
+  $('.gempty', card).hidden = !!$('[data-gi]', card);
+}
+
 export function groceryBody(L, anim = true) {
   const a = anim ? ' in' : '';
   const active = L.items.filter(x => !x.done);
   const recent = recentOrder(L.items).slice(0, 24);
   let j = 0;
   const delay = () => `style="animation-delay:${80 + j++ * 50}ms"`;
+  const shelves = GSECTIONS.map(([cat]) => [cat, active.filter(x => x.cat === cat)]).filter(([, rows]) => rows.length);
   return `<div class="glass lgrp${a}" data-g="buy" ${delay()}><div class="lgh"><b>Купить</b><em data-cnt>${active.length || ''}</em></div>
-      <div class="ggrid" data-grid="buy">${active.map(tileHTML).join('')}</div><p class="gempty">Пока пусто — нажми на продукт в каталоге</p></div>
+      <div class="gbuy">${shelves.map(([cat, rows]) => shelfHTML(cat, rows.map(tileHTML).join(''))).join('')}</div>
+      <p class="gempty" ${active.length ? 'hidden' : ''}>Пока пусто — нажми на продукт в каталоге</p></div>
     <div class="glass lgrp dg${a}" data-g="recent" ${recent.length ? '' : 'hidden'} ${delay()}><div class="lgh"><b>Недавние</b><button class="lclear" data-clear>Убрать</button></div>
       <div class="ggrid" data-grid="recent">${recent.map(tileHTML).join('')}</div></div>
     <div class="glass lgrp gcatalog${a}" ${delay()}><div class="lgh"><b>Каталог</b></div>
@@ -327,42 +374,69 @@ export async function generatePacking(noteId) {
   }
 }
 
+const minus = LI('<path d="M6 12h12"/>');
+const dayWord = n => `${n} ${plural(n, 'день', 'дня', 'дней')}`;
+const stepText = { days: dayWord, laundryEvery: n => n ? `раз в ${dayWord(n)}` : 'не нужна' };
+const stepRange = { days: [1, 60], laundryEvery: [0, 14] };
 function tripForm(c, generated, existing) {
-  const choice = (field, pairs, picked) => `<div class="chips pkch" data-field="${field}">${pairs.map(([v, l]) => {
-    const on = Array.isArray(picked) ? picked.includes(v) : picked === v;
-    return `<button type="button" class="chip${on ? ' on' : ''}" data-v="${v}" aria-pressed="${on}">${l}</button>`; }).join('')}</div>`;
+  const seg = (field, pairs, value) => { const i = Math.max(0, pairs.findIndex(([v]) => v === value));
+    return `<div class="seg" data-field="${field}" role="radiogroup" style="--n:${pairs.length};--i:${i}"><i class="lamp"></i>${pairs.map(([v, l]) =>
+      `<button type="button" class="${v === value ? 'on' : ''}" data-v="${v}" role="radio" aria-checked="${v === value}">${l}</button>`).join('')}</div>`; };
+  const step = (name, value) => `<span class="sstep" data-step="${name}"><button type="button" data-d="-1" aria-label="Меньше">${minus}</button><b>${stepText[name](value)}</b><button type="button" data-d="1" aria-label="Больше">${ic.plus}</button></span>`;
   return `<form class="glow-record pkform" novalidate>
-    <label class="glass syq"><small>Куда едем</small><input name="destination" maxlength="180" placeholder="Город, страна или маршрут" value="${esc2(c.destination)}" autocomplete="off" enterkeyhint="next"></label>
-    <div class="pkrow2"><label class="glass syq"><small>Когда</small><input name="startOn" type="date" value="${esc2(c.startOn)}"></label>
-      <label class="glass syq"><small>Дней</small><input name="days" type="number" inputmode="numeric" min="1" max="365" value="${c.days}"></label></div>
-    <div class="pklab">Как добираемся</div>${choice('transport', transports, c.transport)}
-    <div class="pklab">Багаж</div>${choice('baggage', baggages, c.baggage)}
-    <div class="pklab">Что планируем</div>${choice('activities', activityNames, c.activities)}
-    <label class="glass syq"><small>Стирка раз в столько дней · 0 — без стирки</small><input name="laundryEvery" type="number" inputmode="numeric" min="0" max="14" value="${c.laundryEvery}"></label>
-    <label class="glass syq"><small>Что ещё учесть</small><textarea name="special" rows="2" maxlength="500" placeholder="Особые занятия, погода, личные вещи">${esc2(c.special)}</textarea></label>
+    <label class="glass syq"><small>Куда</small><input name="destination" maxlength="180" placeholder="Город, страна или маршрут" value="${esc2(c.destination)}" autocomplete="off" enterkeyhint="done"></label>
+    <div class="glass list pklist">
+      <label class="syrow in pkdate"><span>Выезд</span><input name="startOn" type="date" value="${esc2(c.startOn)}" aria-label="Дата выезда"></label>
+      <div class="syrow in"><span>Сколько</span>${step('days', c.days)}</div>
+      <div class="syrow in"><span>Стирка</span>${step('laundryEvery', c.laundryEvery)}</div></div>
+    <div class="sylab">Дорога</div>${seg('transport', transports, c.transport)}
+    <div class="sylab">Багаж</div>${seg('baggage', baggages, c.baggage)}
+    <div class="sylab">Планы</div><div class="chips pkch" data-field="activities">${activityNames.map(([v, l]) => { const on = c.activities.includes(v);
+      return `<button type="button" class="chip${on ? ' on' : ''}" data-v="${v}" aria-pressed="${on}">${l}</button>`; }).join('')}</div>
+    <label class="glass syq pkspecial"><small>Что ещё учесть</small><textarea name="special" rows="1" maxlength="500" placeholder="Погода, занятия, особые вещи">${esc2(c.special)}</textarea></label>
     <p class="pkerr" role="alert"></p>
-    <div class="mact"><button class="btn main" type="submit">${generated ? 'Обновить список' : 'Составить список'}</button>${existing ? '<button class="btn glass" type="button" data-trip-save>Сохранить</button>' : ''}</div>
-    <p class="pknote">ИИ кладёт только нужное — без повторов и запасов «на всякий случай». Свои пункты и отметки сохраняются.</p></form>`;
+    <div class="mact"><button class="btn main" type="submit">${generated ? 'Обновить список' : 'Составить список'}</button>${existing ? '<button class="btn glass" type="button" data-trip-save>Сохранить</button>' : ''}</div></form>`;
 }
 function bindTripForm(form, initial, submit) {
-  const picked = { transport: initial.transport, baggage: initial.baggage, activities: [...initial.activities] };
+  const picked = { transport: initial.transport, baggage: initial.baggage, activities: [...initial.activities], days: initial.days, laundryEvery: initial.laundryEvery };
   for (const group of $$('[data-field]', form)) group.onclick = event => {
     const button = event.target.closest('[data-v]');
     if (!button) return;
     const field = group.dataset.field, value = button.dataset.v;
     if (field === 'activities') picked.activities = picked.activities.includes(value) ? picked.activities.filter(v => v !== value) : [...picked.activities, value];
+    else if (picked[field] === value) return;
     else picked[field] = value;
-    for (const b of $$('[data-v]', group)) {
+    const buttons = $$('[data-v]', group);
+    buttons.forEach((b, i) => {
       const on = field === 'activities' ? picked.activities.includes(b.dataset.v) : picked[field] === b.dataset.v;
       b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', on);
-    }
+      b.setAttribute(field === 'activities' ? 'aria-pressed' : 'aria-checked', on);
+      if (on && field !== 'activities') group.style.setProperty('--i', i);
+    });
+    navigator.vibrate?.(6);
   };
+  for (const box of $$('[data-step]', form)) box.onclick = event => {
+    const button = event.target.closest('[data-d]');
+    if (!button) return;
+    const name = box.dataset.step, [min, max] = stepRange[name];
+    const next = Math.min(max, Math.max(min, picked[name] + Number(button.dataset.d)));
+    if (next === picked[name]) return;
+    picked[name] = next;
+    const value = $('b', box);
+    value.textContent = stepText[name](next);
+    reduce || value.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.19,1,.22,1)' });
+    navigator.vibrate?.(5);
+  };
+  const special = form.elements.special;
+  const grow = () => { special.style.height = 'auto'; special.style.height = Math.min(120, special.scrollHeight) + 'px'; };
+  special.addEventListener('input', grow);
+  requestAnimationFrame(grow);
+  form.elements.destination.onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } };
   const read = () => {
     const data = new FormData(form);
-    return PackingCore.normalizeTrip({ ...picked, endOn: '', destination: String(data.get('destination') || ''),
-      startOn: String(data.get('startOn') || ''), days: String(data.get('days') || ''), laundryEvery: String(data.get('laundryEvery') || ''),
-      special: String(data.get('special') || '') }, true);
+    return PackingCore.normalizeTrip({ transport: picked.transport, baggage: picked.baggage, activities: picked.activities, endOn: '',
+      destination: String(data.get('destination') || ''), startOn: String(data.get('startOn') || ''), days: String(picked.days),
+      laundryEvery: String(picked.laundryEvery), special: String(data.get('special') || '') }, true);
   };
   const run = generate => {
     const error = $('.pkerr', form);
@@ -427,16 +501,15 @@ export function openPackingMemory() {
 }
 
 /* ── «+»: выбор вида списка ── */
-const kinds = [['plain', 'Обычный', 'Дела и пункты с подпунктами'], ['grocery', 'Продукты', 'Каталог плитками, недавние покупки'],
-  ['travel', 'Сборы', 'Поездка: ИИ соберёт вещи под направление и сроки']];
+const kinds = [['plain', 'Обычный'], ['grocery', 'Продукты'], ['travel', 'Сборы']];
 export function openNewList() {
   let kind = 'plain';
   const lease = libraryLease();
-  const nameForm = () => `<form class="glow-record" data-newname><label class="glass syq"><small>Название</small>
+  const nameForm = () => `<form class="glow-record pkform" data-newname><label class="glass syq"><small>Название</small>
       <input name="title" maxlength="120" autocomplete="off" enterkeyhint="done" placeholder="${kind === 'grocery' ? 'Продукты' : 'Например, ремонт в студии'}"></label>
       <div class="mact"><button class="btn main" type="submit">Создать</button></div></form>`;
-  openSy(`<div class="syh">Новый список</div><div class="lkind" role="radiogroup" aria-label="Вид списка">${kinds.map(([id, name, hint]) =>
-    `<button type="button" class="glass${id === kind ? ' on' : ''}" data-kind="${id}" role="radio" aria-checked="${id === kind}"><span class="lic">${LG[id]}</span><b>${name}</b><small>${hint}</small></button>`).join('')}</div>
+  openSy(`<div class="syh">Новый список</div><div class="seg lkind" role="radiogroup" aria-label="Вид списка" style="--n:3;--i:0"><i class="lamp"></i>${kinds.map(([id, name]) =>
+    `<button type="button" class="${id === kind ? 'on' : ''}" data-kind="${id}" role="radio" aria-checked="${id === kind}">${LG[id]}${name}</button>`).join('')}</div>
     <div data-kindbody>${nameForm()}</div>`, sheet => {
     const body = $('[data-kindbody]', sheet);
     const bindName = () => {
@@ -459,7 +532,9 @@ export function openNewList() {
     const blank = { destination: '', startOn: today(), endOn: '', days: 7, transport: 'plane', baggage: 'cabin', laundryEvery: 5, activities: ['city'], special: '' };
     const choose = next => {
       kind = next;
-      for (const b of $$('[data-kind]', sheet)) { b.classList.toggle('on', b.dataset.kind === kind); b.setAttribute('aria-checked', b.dataset.kind === kind); }
+      $$('[data-kind]', sheet).forEach((b, i) => { const on = b.dataset.kind === kind; b.classList.toggle('on', on); b.setAttribute('aria-checked', on);
+        if (on) $('.lkind', sheet).style.setProperty('--i', i); });
+      navigator.vibrate?.(6);
       if (kind === 'travel') {
         body.innerHTML = tripForm(blank, false, false);
         bindTripForm($('form', body), blank, async config => {

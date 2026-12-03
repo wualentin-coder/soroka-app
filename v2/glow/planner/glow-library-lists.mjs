@@ -4,6 +4,7 @@ import { cookSteps } from './recipe-format.mjs';
 import { paintLibraryCounter } from './glow-library-counter.mjs';
 import { imageLoading, imageShown } from './glow-images.mjs';
 import { confirmMore } from './glow-more-ui.mjs';
+import { buyGrid, pictureOf, tidyBuy } from './glow-library-kinds.mjs';
 import { generatePacking, groceryBody, groceryCatOf, groupKey, groupOrder, groupShell, isGroceryTitle, openNewList, openPackingMemory,
   openTripSheet, packingTail, paintCounts, rowHTML, rowsBody, showCatalog, tileHTML } from './glow-library-kinds.mjs';
 
@@ -251,6 +252,17 @@ lbarSetup = () => {
   if (L.packing) $('#lin').placeholder = 'Добавить вещь';
   else if (L.type === 'grocery') $('#lin').placeholder = 'Найти или добавить продукт';
 };
+// Подсказки над полем — только пока печатаешь: пустому полю хватает каталога на странице.
+lsug = query => {
+  const L = listById(S.list), box = $('#lsug');
+  const q = norm(String(query || '').trim());
+  const matches = L?.type === 'grocery' && q ? CATALOG.filter(([name]) => norm(name).includes(q))
+    .sort((a, b) => norm(a[0]).indexOf(q) - norm(b[0]).indexOf(q)).slice(0, 12) : [];
+  const has = new Set((L?.items || []).filter(x => !x.done).map(x => norm(x.t)));
+  const html = matches.map(([name, cat, unit]) => `<button class="ltile${has.has(norm(name)) ? ' has' : ''}" data-add="${esc2(name)}" data-c="${cat}" data-u="${unit}">${pictureOf(name, cat)}<span>${esc2(name)}</span></button>`).join('');
+  if (box.innerHTML !== html) box.innerHTML = html;
+  box.classList.toggle('on', !!matches.length && document.activeElement === $('#lin'));
+};
 
 listBody = (L, anim = true) => L.type === 'grocery' ? groceryBody(L, anim) : rowsBody(L, anim) + packingTail(L);
 const htmlNode = html => { const box = document.createElement('template'); box.innerHTML = html.trim(); return box.content.firstElementChild; };
@@ -448,13 +460,14 @@ function syncCatalog(body, L) {
   }
 }
 function placeTile(body, L, tile, x) {
-  const grid = $(`[data-grid="${x.done ? 'recent' : 'buy'}"]`, body);
+  const grid = x.done ? $('[data-grid="recent"]', body) : buyGrid(body, x.cat || 'misc');
   if (x.done) grid.prepend(tile);
   else {
     const index = L.items.findIndex(item => item.id === x.id);
     const next = $$('[data-gi]', grid).find(node => node !== tile && L.items.findIndex(item => item.id === node.dataset.gi) > index);
     if (next) next.before(tile); else grid.append(tile);
   }
+  tidyBuy(body);
   $('[data-g="recent"]', body).hidden = !$('[data-gi]', $('[data-grid="recent"]', body));
 }
 function repaintTile(screen, id, move) {
@@ -527,7 +540,9 @@ function openSpec(id) {
       closeSy();
       const fresh = listById(S.list);
       const item = fresh?.items.find(row => row.id === id);
-      if (item) void changeItem(fresh, item, target => { target.text = spec ? `${name} — ${spec}` : name; }, false, 0, screen => repaintTile(screen, id, false));
+      // Переименование может перенести продукт в другой отдел — плитка переезжает с FLIP.
+      if (item) void changeItem(fresh, item, target => { target.text = spec ? `${name} — ${spec}` : name; }, false, 0,
+        screen => repaintTile(screen, id, groceryCatOf(name) !== item.cat));
     };
     $('[data-gdel]', form).onclick = () => {
       closeSy();
@@ -538,6 +553,7 @@ function openSpec(id) {
         const body = $('#lbody', screen);
         flipAround(body, () => {
           $$('[data-gi]', body).find(node => node.dataset.gi === id)?.remove();
+          tidyBuy(body);
           $('[data-g="recent"]', body).hidden = !$('[data-gi]', $('[data-grid="recent"]', body));
           syncCatalog(body, listById(S.list));
         });
