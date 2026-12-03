@@ -99,6 +99,10 @@ style.textContent = `
   #phone.grocery-list.listing #lbar{backdrop-filter:none;-webkit-backdrop-filter:none;
     background:linear-gradient(160deg,rgba(43,38,44,.97),rgba(22,20,25,.98))}
   #phone.grocery-list.listing.list-ime #lbar{transform:translate3d(0,var(--grocery-ime-shift,0px),0)}
+  /* Keep the three shelves rasterized while Android composites a moving tile. */
+  #phone.grocery-list.listing .grocery-panel{contain:layout paint;will-change:transform}
+  .grocery-panel .gt.on,#lbody>.g-transfer.on{box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 2px 5px color-mix(in srgb,var(--a3) 20%,transparent)}
+  #lbody>.g-transfer .grocery-icon{filter:none}
   .grocery-panel .gt{transition:color .16s,opacity .16s}
   .grocery-panel .grocery-icon{filter:none}
   #lbody>.g-transfer{position:absolute;z-index:4;pointer-events:none;margin:0;will-change:transform}
