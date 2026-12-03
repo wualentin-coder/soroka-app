@@ -521,7 +521,7 @@ function openSpec(id) {
   const x = L?.items.find(item => item.id === id);
   if (!x) return;
   const quick = ['1 шт', '2 шт', '6 шт', '300 г', '500 г', '1 кг', '1 л', '2 л', '1 уп'];
-  openSy(`<div class="syh">${esc2(x.t)}<small>Продукты</small></div><form class="glow-record">
+  openSy(`<div class="syh lsheet">${esc2(x.t)}<small>Продукты</small></div><form class="glow-record">
     <label class="glass syq"><small>Название</small><input name="t" maxlength="120" value="${esc2(x.t)}" autocomplete="off"></label>
     <label class="glass syq"><small>Уточнение: сколько или какой</small><input name="spec" maxlength="80" value="${esc2(x.spec || '')}" placeholder="2 л, обезжиренное" autocomplete="off" enterkeyhint="done"></label>
     <div class="chips pkch">${quick.map(q => `<button type="button" class="chip" data-quick="${q}">${q}</button>`).join('')}</div>
@@ -640,6 +640,41 @@ $('#ladd').onclick = () => {
   if (input.value.trim()) void addFromInput(input.value);
   else kbFocus(input);
 };
+/* Android (adjustResize) сжимает окно только когда клавиатура уже выехала — строка стояла внизу и прыгала вверх.
+   Поднимаем её сразу на запомненную высоту клавиатуры, а в момент сжатия окна снимаем сдвиг без анимации:
+   на экране строка остаётся там же. */
+(() => {
+  const vv = window.visualViewport;
+  if (!vv || !matchMedia('(pointer: coarse)').matches) return;
+  const bar = $('#lbar'), input = $('#lin');
+  let full = innerHeight, guess = 0, pending = 0;
+  try { guess = Number(localStorage.getItem('flow.kbHeight')) || 0; } catch {}
+  const settle = () => {
+    clearTimeout(pending); pending = 0;
+    if (!bar.style.transform) return;
+    bar.style.transition = 'none';
+    bar.style.transform = '';
+    void bar.offsetHeight;
+    bar.style.transition = '';
+  };
+  vv.addEventListener('resize', () => {
+    if (innerHeight > full) full = innerHeight;
+    const shrink = full - innerHeight;
+    if (shrink > 150) {
+      if (Math.abs(shrink - guess) > 2) { guess = shrink; try { localStorage.setItem('flow.kbHeight', String(shrink)); } catch {} }
+      settle();
+    } else if (shrink < 40) full = Math.max(full, innerHeight);
+  });
+  input.addEventListener('focus', () => {
+    if (!guess || full - innerHeight > 150 || curId() !== 'list') return;
+    bar.style.transition = 'transform .3s cubic-bezier(.2,.8,.2,1)';
+    bar.style.transform = `translateY(${-guess}px)`;
+    // Клавиатура не открылась (внешняя, плавающая) — вернуть строку на место.
+    pending = setTimeout(() => { bar.style.transition = ''; bar.style.transform = ''; pending = 0; }, 900);
+  });
+  input.addEventListener('blur', () => { if (pending) { clearTimeout(pending); pending = 0; bar.style.transition = ''; bar.style.transform = ''; } });
+})();
+
 $('#lsug').addEventListener('click', event => {
   const tile = event.target.closest('[data-add]');
   if (!tile) return;

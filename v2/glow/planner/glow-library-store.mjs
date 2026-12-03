@@ -54,6 +54,22 @@ export async function saveRecord(kind, id, change, { create = false, remove = fa
   return ok && found && lease === revision ? resolveId(id) : false;
 }
 
+// Несколько новых записей одним сохранением (например, все фильмы марафона). Уже существующие id пропускаются.
+export async function createRecords(kind, rows) {
+  if (!current || !write || !rows.length) return false;
+  const lease = revision;
+  const ok = await write(next => {
+    const list = getCollection(next, kind);
+    for (const { id, fill } of rows) {
+      if (list.some(row => row.id === id || row.id === resolveId(id))) continue;
+      const row = { id };
+      fill(row);
+      list.unshift(row);
+    }
+  });
+  return ok && lease === revision;
+}
+
 export function refreshLibraryScreen(id) {
   if (!current || curId() !== id) return;
   const screen = $('.screen[data-s="' + id + '"]');

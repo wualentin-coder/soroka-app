@@ -80,9 +80,16 @@ style.textContent = `
   .gchips .chip{height:34px;padding:0 13px;font-size:13px}
   .lfocus[hidden]{display:none}
   .lnote{display:block;margin:0 0 14px;padding-top:5px;font-size:12.5px;font-weight:500;line-height:1.4;color:var(--faint);white-space:normal}
-  .lrow.pkrow{align-items:start}
-  .lrow.pkrow .chk{margin-top:9px}
-  .lrow.pkrow .qchip{margin-top:9px}
+  .lrow.pkrow{align-items:center}
+  .lrow.pkrow .ltw{padding:2px 0}
+  /* спрятанный поиск фильмов не выглядывает над выезжающей клавиатурой */
+  #fsheet:not(.on){visibility:hidden}
+  /* окна списков — стекло с размытием, а не чёрная плашка */
+  #phone .glass.addsheet:has(.lsheet){background-color:color-mix(in srgb,var(--plate,#0c0c10) 50%,transparent);
+    background-image:linear-gradient(160deg,rgba(255,255,255,.11),rgba(255,255,255,.025) 42%,transparent 70%);
+    -webkit-backdrop-filter:blur(30px) saturate(1.6)!important;backdrop-filter:blur(30px) saturate(1.6)!important}
+  #syscrim:has(+ #sySheet .lsheet){background:rgba(0,0,0,.16)}
+  .addsheet:has(.lsheet) .glass:not(.btn){background:rgba(255,255,255,.06)}
   .lrow.pkrow .ltw{min-width:0;display:block}
   .lrow.pkrow .lt{white-space:normal;overflow:visible;text-overflow:clip;padding-bottom:10px;line-height:1.3}
   .lrow.pkrow .lt:has(+.lnote){padding-bottom:0}
@@ -455,7 +462,7 @@ export function openTripSheet(L) {
   const doc = packDoc(L);
   if (!doc) return;
   const noteId = L.record.id;
-  openSy(`<div class="syh">Поездка<small>Сборы</small></div>${tripForm(doc.config, !!doc.generatedFor, true)}`, sheet => {
+  openSy(`<div class="syh lsheet">Поездка<small>Сборы</small></div>${tripForm(doc.config, !!doc.generatedFor, true)}`, sheet => {
     bindTripForm($('form', sheet), doc.config, async (config, generate) => {
       const ok = await savePacking(noteId, packing => {
         const changed = PackingCore.packingConfigKey(config) !== PackingCore.packingConfigKey(packing.config);
@@ -473,7 +480,7 @@ export function openTripSheet(L) {
 }
 
 export function openPackingMemory() {
-  openSy('<div class="syh">Личные вещи<small>Сборы</small></div><div class="pkmem"><div class="glass empty">Загружаю…</div></div>', async sheet => {
+  openSy('<div class="syh lsheet">Личные вещи<small>Сборы</small></div><div class="pkmem"><div class="glass empty">Загружаю…</div></div>', async sheet => {
     const box = $('.pkmem', sheet);
     let host;
     const paint = rows => {
@@ -508,7 +515,7 @@ export function openNewList() {
   const nameForm = () => `<form class="glow-record pkform" data-newname><label class="glass syq"><small>Название</small>
       <input name="title" maxlength="120" autocomplete="off" enterkeyhint="done" placeholder="${kind === 'grocery' ? 'Продукты' : 'Например, ремонт в студии'}"></label>
       <div class="mact"><button class="btn main" type="submit">Создать</button></div></form>`;
-  openSy(`<div class="syh">Новый список</div><div class="seg lkind" role="radiogroup" aria-label="Вид списка" style="--n:3;--i:0"><i class="lamp"></i>${kinds.map(([id, name]) =>
+  openSy(`<div class="syh lsheet">Новый список</div><div class="seg lkind" role="radiogroup" aria-label="Вид списка" style="--n:3;--i:0"><i class="lamp"></i>${kinds.map(([id, name]) =>
     `<button type="button" class="${id === kind ? 'on' : ''}" data-kind="${id}" role="radio" aria-checked="${id === kind}">${LG[id]}${name}</button>`).join('')}</div>
     <div data-kindbody>${nameForm()}</div>`, sheet => {
     const body = $('[data-kindbody]', sheet);

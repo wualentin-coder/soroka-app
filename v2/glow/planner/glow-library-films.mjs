@@ -1,5 +1,5 @@
 import { getModuleHost } from './runtime-session.js';
-import { libraryLease, newId, openExternal, palette, records, refreshLibraryScreen, rowId, safeURL, saveRecord, titleOf } from './glow-library-store.mjs';
+import { createRecords, libraryLease, newId, openExternal, palette, records, refreshLibraryScreen, rowId, safeURL, saveRecord, titleOf } from './glow-library-store.mjs';
 import { confirmMore } from './glow-more-ui.mjs';
 import { imageLoading, imageShown, warmImages } from './glow-images.mjs';
 
@@ -102,6 +102,18 @@ function visibleMatch(candidate) {
   const row = match(candidate);
   return row && !row.skipped ? row : null;
 }
+function movieFields(candidate) {
+  const row = candidate.record;
+  const [genre = '', ...tags] = movieGenres(row);
+  return {
+    title: candidate.t, year: candidate.y || undefined, kind: candidate.s ? 'series' : 'movie', originalTitle: row.originalTitle || '',
+    genre, tags, description: row.why || '', imdbUrl: row.imdbUrl || '', kinopoiskUrl: row.kpUrl || '',
+    kinopoiskRating: candidate.kp, imdbRating: candidate.im, coverPath: safeURL(row.poster || row.coverPath),
+    ...(row.director ? { director: row.director } : {}), ...(row.countries?.length ? { countries: row.countries } : {}),
+    ...(row.minutes > 0 ? { minutes: row.minutes } : {}), ...(row.plot ? { plot: row.plot } : {}),
+    ...(row.cast?.length ? { cast: row.cast } : {}), ...(row.infoReady ? { infoReady: true } : {}),
+  };
+}
 async function saveCandidate(candidate, stage, control) {
   const row = candidate.record;
   const existing = match(candidate);
@@ -109,15 +121,7 @@ async function saveCandidate(candidate, stage, control) {
   if (!candidateIds.has(key)) candidateIds.set(key, newId());
   control.disabled = true;
   const id = await saveRecord('movies', existing?.id || candidateIds.get(key), target => {
-    const [genre = '', ...tags] = movieGenres(row);
-    if (!existing) Object.assign(target, {
-      title: candidate.t, year: candidate.y || undefined, kind: candidate.s ? 'series' : 'movie', originalTitle: row.originalTitle || '',
-      genre, tags, description: row.why || '', imdbUrl: row.imdbUrl || '', kinopoiskUrl: row.kpUrl || '',
-      kinopoiskRating: candidate.kp, imdbRating: candidate.im, coverPath: safeURL(row.poster || row.coverPath),
-      ...(row.director ? { director: row.director } : {}), ...(row.countries?.length ? { countries: row.countries } : {}),
-      ...(row.minutes > 0 ? { minutes: row.minutes } : {}), ...(row.plot ? { plot: row.plot } : {}),
-      ...(row.cast?.length ? { cast: row.cast } : {}), ...(row.infoReady ? { infoReady: true } : {}),
-    });
+    if (!existing) Object.assign(target, movieFields(candidate));
     target.status = status[stage];
     target.skipped = stage === 'dropped';
   }, { create: !existing });
@@ -651,6 +655,9 @@ filmCardStyle.textContent = `
   .fser2{margin-top:12px}
   #rnum:empty{display:none}
   .frate-row[hidden],.frev[hidden]{display:none}
+/* огонёк «Занятия» рисуется в меньшей рамке, чем соседние знаки — выравниваем видимый размер, толщина линии та же */
+#dock .tab[data-t="practice"] svg path{transform:scale(1.2);transform-origin:12px 11px;vector-effect:non-scaling-stroke}
+.mrate{margin-top:0}
   /* Окно добавления: свет по строке поиска, заготовки строк, предпросмотр */
   #fsheet .fsh .search{position:relative;overflow:hidden}
   .fslight{position:absolute;inset:0;z-index:3;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .22s ease-out;
@@ -1592,6 +1599,8 @@ saveMarathon = async () => {
       source: mode === 'manual' ? null : collection?.source || null, description: collection?.description || raw?.description,
       include_series: raw?.include_series, progress: raw?.progress });
     const m = replaceMarathon(answer.list);
+    importedMarathons.add(m.id);
+    void addMarathonFilms(m.items, part => m.seen.has(part.i) ? 'done' : 'want');
     if (editingMarathon && curId() === 'marnew') placeMarathonAfterMark(m, marathonComplete(editingMarathon));
     marathonDraft = editingMarathon = null;
     if (curId() === 'marnew') { S.mar = m.id; go('marathon'); }
@@ -1603,11 +1612,72 @@ saveMarathon = async () => {
   }
 };
 
+const partCandidate = part => ({ ...part, i: part.i, record: {
+  ...part.record, imdbUrl: 'https://www.imdb.com/title/' + part.i + '/',
+  kpUrl: /^\d+$/.test(part.part?.kpId || '') ? 'https://www.kinopoisk.ru/' + (part.s ? 'series/' : 'film/') + part.part.kpId + '/' : '',
+} });
+// Фильмы марафона живут и в коллекции: недостающие добавляются одним сохранением, отмеченные — сразу «Посмотрел».
+const importedMarathons = new Set();
+async function addMarathonFilms(items, stageOf = () => 'want') {
+  const seen = new Set();
+  const rows = [];
+  for (const part of items) {
+    const candidate = partCandidate(part);
+    if (!part.i || seen.has(part.i) || match(candidate)) continue;
+    seen.add(part.i);
+    rows.push({ id: newId(), fill: target => Object.assign(target, movieFields(candidate), { status: status[stageOf(part)], skipped: false }) });
+  }
+  return rows.length ? createRecords('movies', rows) : true;
+}
+function rateFilm(row) {
+  const lease = libraryLease();
+  const id = row.id;
+  let score = 0;
+  openSy(`<div class="syh lsheet">${esc2(titleOf(row))}<small>Посмотрел · как тебе?</small></div>
+    <div class="glass frate-row mrate" role="slider" aria-label="Оценка" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0" tabindex="0">
+      <span class="stars">${starsHTML(0)}</span><b class="lit">—</b></div>
+    <div class="mact"><button class="btn main" type="button" data-rate-save disabled>Оценить</button><button class="btn glass" type="button" data-rate-later>Позже</button></div>`, sheet => {
+    const box = $('.mrate', sheet), stars = $('.stars', box), save = $('[data-rate-save]', sheet);
+    const paint = value => {
+      if (value === score) return;
+      score = value;
+      $$('i', stars).forEach((star, i) => star.classList.toggle('on', i < score));
+      $('.lit', box).textContent = score || '—';
+      box.setAttribute('aria-valuenow', score);
+      save.disabled = !score;
+      navigator.vibrate?.(4);
+    };
+    const at = event => { const r = stars.getBoundingClientRect(); return Math.max(1, Math.min(10, Math.ceil((event.clientX - r.left) / r.width * 10))); };
+    let dragging = false;
+    stars.onpointerdown = event => { dragging = true; stars.setPointerCapture?.(event.pointerId); paint(at(event)); };
+    stars.onpointermove = event => { if (dragging) paint(at(event)); };
+    stars.onpointerup = stars.onpointercancel = () => { dragging = false; };
+    box.onkeydown = event => {
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); paint(Math.max(1, Math.min(10, score + (event.key === 'ArrowRight' ? 1 : -1)))); }
+    };
+    $('[data-rate-later]', sheet).onclick = closeSy;
+    save.onclick = async () => {
+      if (!score) return;
+      save.disabled = true;
+      const value = score;
+      closeSy();
+      if (lease !== libraryLease()) return;
+      if (!await saveRecord('movies', id, target => { target.rating = value; })) toast('Не удалось сохранить оценку');
+      else { sfx('pick'); buzz(8); }
+    };
+  });
+}
+async function markFilmWatched(part) {
+  const candidate = partCandidate(part);
+  let row = match(candidate);
+  if (!row) { await addMarathonFilms([part], () => 'done'); row = match(candidate); }
+  else if (!row.skipped && phase[row.status] !== 'done') await saveRecord('movies', row.id, target => { target.status = status.done; });
+  row = row && match(candidate);
+  if (row && !row.skipped && !(Number(row.rating) > 0) && curId() === 'marathon') rateFilm(row);
+}
+
 function showMarathonPart(part) {
-  const candidate = { ...part, i: part.i, record: {
-    ...part.record, imdbUrl: 'https://www.imdb.com/title/' + part.i + '/',
-    kpUrl: /^\d+$/.test(part.part?.kpId || '') ? 'https://www.kinopoisk.ru/' + (part.s ? 'series/' : 'film/') + part.part.kpId + '/' : '',
-  } };
+  const candidate = partCandidate(part);
   const movie = match(candidate);
   if (movie && !movie.skipped) { openFilm(rowId(movie.id)); return; }
   const lease = libraryLease();
@@ -1664,6 +1734,8 @@ bindMarathon = screen => {
   };
   if (mode === 'story' && note && !storyOrders.has(storyKey(m.items))) void changeOrder(mode, false);
   markUnplaced(screen, m.items, mode, 'data-mi');
+  // Марафоны, созданные раньше, догружают свои фильмы в коллекцию при первом открытии.
+  if (!importedMarathons.has(m.id)) { importedMarathons.add(m.id); void addMarathonFilms(m.items, part => m.seen.has(part.i) ? 'done' : 'want'); }
   for (const row of $$('[data-mi]', list)) {
     const heading = $('.mb', row);
     heading.setAttribute('role', 'button');
@@ -1681,12 +1753,15 @@ bindMarathon = screen => {
       return;
     }
     busy = true;
+    const watched = !m.seen.has(id);
     try {
       const raw = m.record;
       const answer = await universe('save', { id: raw.id, version: raw.version, title: raw.title, parts: raw.parts, source: raw.source,
         description: raw.description, order_mode: raw.order_mode, include_series: raw.include_series,
-        progress: { ...raw.progress, [id]: !m.seen.has(id) } });
+        progress: { ...raw.progress, [id]: watched } });
       const updated = replaceMarathon(answer.list);
+      const part = m.items.find(item => item.i === id);
+      if (watched && part) void markFilmWatched(part);
       if (curId() === 'marathon' && S.mar === m.id) {
         placeMarathonAfterMark(updated, marathonComplete(m));
         refreshLibraryScreen('marathon');
