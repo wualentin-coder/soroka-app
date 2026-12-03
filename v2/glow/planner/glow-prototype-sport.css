@@ -400,3 +400,17 @@ button.spval { padding: 0; border: 0; background: none; color: var(--muted); fon
 .spdays.readonly button { pointer-events: none; }
 .spm-values.scrubbing > span { opacity: 0; }
 .spm-empty { margin: 18px 0 6px; color: var(--muted); font-size: 13px; text-align: center; }
+/* Mobility day parts (04.12): pick any part, any time of day. */
+.sport-day-parts { display: grid; gap: 10px; padding: 12px; border-radius: 22px; }
+.sport-day-parts > p { display: grid; gap: 2px; margin: 0; padding: 0 4px; }
+.sport-day-parts > p b { font-size: 16px; }
+.sport-day-parts > p small, .sport-day-parts button small { color: var(--muted); font-size: 12px; }
+.sport-day-parts > div { display: grid; gap: 8px; }
+.sport-day-parts button {
+  display: grid; gap: 2px; min-height: 52px; padding: 8px 12px; border: 1px solid var(--line, color-mix(in srgb, var(--text) 18%, transparent));
+  border-radius: 16px; background: transparent; color: var(--text); text-align: left; font: inherit; cursor: pointer;
+}
+.sport-day-parts button b { font-size: 15px; font-weight: 600; }
+.sport-day-parts button[aria-pressed="true"] { border-color: var(--a3); background: color-mix(in srgb, var(--a3) 16%, transparent); }
+.sport-day-parts button[data-done] b { color: var(--muted); }
+.sport-day-parts button:focus-visible { outline: 2px solid var(--a3); outline-offset: 2px; }
