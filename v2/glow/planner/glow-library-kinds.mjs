@@ -98,6 +98,7 @@ style.textContent = `
     box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),inset 0 1px 0 rgba(255,255,255,.10)}
   #phone.grocery-list.listing #lbar{backdrop-filter:none;-webkit-backdrop-filter:none;
     background:linear-gradient(160deg,rgba(43,38,44,.97),rgba(22,20,25,.98))}
+  #phone.grocery-list.listing.list-ime #lbar{transform:translate3d(0,var(--grocery-ime-shift,0px),0)}
   .grocery-panel .gt{transition:color .16s,opacity .16s}
   .grocery-panel .grocery-icon{filter:none}
   #lbody>.g-transfer{position:absolute;z-index:4;pointer-events:none;margin:0;will-change:transform}
