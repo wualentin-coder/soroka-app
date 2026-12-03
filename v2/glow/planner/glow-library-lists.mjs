@@ -129,14 +129,22 @@ function changeItem(L, item, fn, reveal = true, delay = 0, patch) {
 /* ── точечные правки экрана: узлы остаются на месте, переезжают с FLIP ── */
 const layoutMotion = new WeakMap();
 const transfers = new WeakMap();
-function flipAround(body, mutate, movingTile) {
-  if (reduce || matchMedia('(prefers-reduced-motion: reduce)').matches) { mutate(); return; }
+function flipAround(body, mutate, movingTile, catalogAnchor) {
+  const anchorTop = catalogAnchor?.getBoundingClientRect().top;
+  function applyLayout() {
+    mutate();
+    if (catalogAnchor?.isConnected) {
+      const screen = body.closest('.screen');
+      screen.scrollTop += catalogAnchor.getBoundingClientRect().top - anchorTop;
+    }
+  }
+  if (reduce || matchMedia('(prefers-reduced-motion: reduce)').matches) { applyLayout(); return; }
   const nodes = $$('[data-it],[data-gi],.lgrp', body);
   const flying = nodes.filter(node => node === movingTile || transfers.has(node));
   const first = new Map(nodes.map(node => [node, (transfers.get(node)?.ghost || node).getBoundingClientRect()]));
   for (const node of flying) transfers.get(node)?.finish();
   for (const node of nodes) layoutMotion.get(node)?.cancel();
-  mutate();
+  applyLayout();
   // Read the settled layout before starting any parent transforms.
   const last = new Map(nodes.filter(node => node.isConnected).map(node => [node, node.getBoundingClientRect()]));
   for (const [node, after] of last) {
@@ -505,7 +513,7 @@ function placeTile(body, L, tile, x) {
   tidyBuy(body);
   $('[data-g="recent"]', body).hidden = !$('[data-gi]', $('[data-grid="recent"]', body));
 }
-function repaintTile(screen, id, move) {
+function repaintTile(screen, id, move, catalogAnchor) {
   const L = listById(S.list);
   const x = L?.items.find(item => item.id === id);
   const body = $('#lbody', screen);
@@ -519,16 +527,16 @@ function repaintTile(screen, id, move) {
     if (move) placeTile(body, L, tile, x);
     syncCatalog(body, L);
   };
-  if (move) flipAround(body, apply, tile); else apply();
+  if (move) flipAround(body, apply, tile, catalogAnchor); else apply();
 }
-function toggleGrocery(id) {
+function toggleGrocery(id, catalogAnchor) {
   const L = listById(S.list);
   const x = L?.items.find(item => item.id === id);
   if (!x) return Promise.resolve(false);
   const done = !x.done;
-  return changeItem(L, x, target => { target.done = done; if (done) target.doneAt = Date.now(); }, false, 0, screen => repaintTile(screen, id, true));
+  return changeItem(L, x, target => { target.done = done; if (done) target.doneAt = Date.now(); }, false, 0, screen => repaintTile(screen, id, true, catalogAnchor));
 }
-async function groceryAdd(value) {
+async function groceryAdd(value, catalogAnchor) {
   const L = listById(S.list);
   const name = capital(String(value || '').trim().replace(/\s+/g, ' '));
   if (!L || !name) return false;
@@ -538,7 +546,7 @@ async function groceryAdd(value) {
     if (tile) { pulse(tile); revealAboveKb(tile, 130); }
     return true;
   }
-  if (known) return toggleGrocery(known.id);
+  if (known) return toggleGrocery(known.id, catalogAnchor);
   const id = crypto.randomUUID();
   return changeList(L, items => { if (!items.some(item => item.id === id)) items.push({ id, text: name, done: false }); }, null, null, 0, screen => {
     const fresh = listById(S.list);
@@ -546,10 +554,10 @@ async function groceryAdd(value) {
     const body = $('#lbody', screen);
     if (!x) return false;
     const tile = htmlNode(tileHTML(x));
-    flipAround(body, () => { placeTile(body, fresh, tile, x); syncCatalog(body, fresh); });
+    flipAround(body, () => { placeTile(body, fresh, tile, x); syncCatalog(body, fresh); }, null, catalogAnchor);
     if (!reduce) tile.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 180 });
     // A catalog tap keeps the shelf under the finger.
-    if (document.activeElement === $('#lin')) revealAboveKb(tile, 30);
+    if (!catalogAnchor && document.activeElement === $('#lin')) revealAboveKb(tile, 30);
   });
 }
 function openSpec(id) {
@@ -624,7 +632,7 @@ function bindGrocery(screen, body) {
     if (tile) {
       const L = listById(S.list);
       const active = L?.items.find(x => !x.done && norm(x.t) === norm(tile.dataset.gc));
-      void (active ? toggleGrocery(active.id) : groceryAdd(tile.dataset.gc));
+      void (active ? toggleGrocery(active.id, tile) : groceryAdd(tile.dataset.gc, tile));
       return;
     }
     if (event.target.closest('[data-clear]')) clearDone(screen);

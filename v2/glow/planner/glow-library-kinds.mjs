@@ -234,7 +234,12 @@ export function showCatalog(body, L, cat) {
   const grid = $('[data-grid="catalog"]', body);
   grid.innerHTML = catalogTiles(L, cat);
 
-  $(`[data-gsec="${cat}"]`, body)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduce ? 'auto' : 'smooth' });
+  const chip = $(`[data-gsec="${cat}"]`, body);
+  if (chip) {
+    const strip = chip.parentElement;
+    const offset = chip.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+    strip.scrollBy({ left: offset - (strip.clientWidth - chip.offsetWidth) / 2, behavior: reduce ? 'auto' : 'smooth' });
+  }
 }
 
 /* ── обычный список и сборы: группы строк ── */
