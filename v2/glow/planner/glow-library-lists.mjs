@@ -25,24 +25,26 @@ function measure(value) {
   return match ? [match[1], Number(match[2].replace(',', '.')), match[3] || ''] : [text, null, ''];
 }
 
+export function listModel(record) {
+  const packing = !!record.packing;
+  const type = packing ? 'travel' : isGroceryTitle(record.title) ? 'grocery' : 'plain';
+  const all = itemsOf(record, packing);
+  const groups = new Map(packing ? all.filter(item => item.kind === 'group').map(item => [item.id, item.text]) : []);
+  return { id: rowId(record.id), t: titleOf(record), type, packing, record, items: all.filter(item => !packing || item.kind !== 'group').map(item => {
+    if (packing) return { id: rowId(item.id), t: item.text, q: item.quantity || 1, u: '', unit: '', cat: item.section, done: item.done,
+      group: groups.get(item.parentId) || '', item };
+    const [t, amount, u] = measure(item.text);
+    const spec = type === 'grocery' ? String(item.text || '').trim().match(specs) : null;
+    const name = spec ? spec[1] : t;
+    return { id: rowId(item.id), t: name, spec: spec?.[2] || '', q: amount, u: esc2(u), unit: u, cat: type === 'grocery' ? groceryCat(name) : 'all', done: item.done,
+      sub: item.subtasks?.map(sub => [sub.text, sub.done]), item };
+  }) };
+}
+
 export function adoptListsAndRecipes(snapshot) {
   const lists = snapshot?.saved.lists || [];
   const notes = snapshot?.notes.filter(row => row.packing) || [];
-  LISTS.splice(0, LISTS.length, ...[...lists, ...notes].map(record => {
-    const packing = !!record.packing;
-    const type = packing ? 'travel' : isGroceryTitle(record.title) ? 'grocery' : 'plain';
-    const all = itemsOf(record, packing);
-    const groups = new Map(packing ? all.filter(item => item.kind === 'group').map(item => [item.id, item.text]) : []);
-    return { id: rowId(record.id), t: titleOf(record), type, packing, record, items: all.filter(item => !packing || item.kind !== 'group').map(item => {
-      if (packing) return { id: rowId(item.id), t: item.text, q: item.quantity || 1, u: '', unit: '', cat: item.section, done: item.done,
-        group: groups.get(item.parentId) || '', item };
-      const [t, amount, u] = measure(item.text);
-      const spec = type === 'grocery' ? String(item.text || '').trim().match(specs) : null;
-      const name = spec ? spec[1] : t;
-      return { id: rowId(item.id), t: name, spec: spec?.[2] || '', q: amount, u: esc2(u), unit: u, cat: type === 'grocery' ? groceryCat(name) : 'all', done: item.done,
-        sub: item.subtasks?.map(sub => [sub.text, sub.done]), item };
-    }) };
-  }));
+  LISTS.splice(0, LISTS.length, ...[...lists, ...notes].map(listModel));
   RECIPES.splice(0, RECIPES.length, ...(snapshot?.saved.recipes || []).map(record => ({
     id: rowId(record.id), t: titleOf(record), p: palette, img: safeURL(record.image), m: mealTypes[String(record.meal || '').toLowerCase()] || '',
     min: Number(record.minutes) || 0, dif: ({ easy: 1, medium: 2, hard: 3, легко: 1, средне: 2, сложно: 3 })[record.difficulty] || 0,
@@ -96,7 +98,7 @@ async function changeList(L, change, fresh, reveal, delay = 0, patch) {
   const pending = saveRecord(L.packing ? 'notes' : 'lists', listId(L), target => {
     const items = itemsOf(target, L.packing);
     change(items, target);
-  });
+  }, { groceryItems: L.type === 'grocery' });
   const here =() => curId() === 'list' && S.list === id && listById(id);
   const flip = () => {
     if (!here()) return;
@@ -125,26 +127,60 @@ function changeItem(L, item, fn, reveal = true, delay = 0, patch) {
 }
 
 /* ── точечные правки экрана: узлы остаются на месте, переезжают с FLIP ── */
-function flipAround(body, mutate) {
+const layoutMotion = new WeakMap();
+const transfers = new WeakMap();
+function flipAround(body, mutate, movingTile) {
+  if (reduce || matchMedia('(prefers-reduced-motion: reduce)').matches) { mutate(); return; }
   const nodes = $$('[data-it],[data-gi],.lgrp', body);
-  const first = new Map(nodes.map(node => [node, node.getBoundingClientRect()]));
+  const flying = nodes.filter(node => node === movingTile || transfers.has(node));
+  const first = new Map(nodes.map(node => [node, (transfers.get(node)?.ghost || node).getBoundingClientRect()]));
+  for (const node of flying) transfers.get(node)?.finish();
+  for (const node of nodes) layoutMotion.get(node)?.cancel();
   mutate();
-  if (reduce) return;
-  const parentOf = node => node.classList.contains('lgrp') ? null : node.closest('.lgrp');
-  const last = new Map();
-  const rect = node => { if (!last.has(node)) last.set(node, node.getBoundingClientRect()); return last.get(node); };
-  for (const [node, before] of first) {
-    if (!node.isConnected) continue;
-    const after = rect(node);
+  // Read the settled layout before starting any parent transforms.
+  const last = new Map(nodes.filter(node => node.isConnected).map(node => [node, node.getBoundingClientRect()]));
+  for (const [node, after] of last) {
+    const before = first.get(node);
+    if (!before.width || !after.width || flying.includes(node)) continue;
     let dx = before.left - after.left, dy = before.top - after.top;
-    const parent = parentOf(node);
-    if (parent && first.has(parent)) {
-      const pb = first.get(parent), pa = rect(parent);
-      dx -= pb.left - pa.left; dy -= pb.top - pa.top;
+    const parent = node.parentElement.closest('.lgrp');
+    if (first.get(parent)?.width && last.has(parent)) {
+      dx -= first.get(parent).left - last.get(parent).left;
+      dy -= first.get(parent).top - last.get(parent).top;
     }
-    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) node.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }],
-      { duration: 520, easing: 'cubic-bezier(.19,1,.22,1)' });
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+    layoutMotion.set(node, node.animate([{ transform: `translate3d(${dx}px,${dy}px,0)` }, { transform: 'none' }],
+      { duration: 320, easing: 'cubic-bezier(.24,.7,.24,1)' }));
   }
+  for (const tile of flying) animateTransfer(body, tile, first.get(tile), last.get(tile));
+}
+function animateTransfer(body, movingTile, start, end) {
+  if (!end?.width || !start?.width || Math.hypot(end.left - start.left, end.top - start.top) < 1) return;
+  // The destination card clips its contents. Carry one visual copy above both cards.
+  const origin = body.getBoundingClientRect();
+  const ghost = movingTile.cloneNode(true);
+  ghost.removeAttribute('data-gi');
+  ghost.removeAttribute('aria-label');
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.inert = true;
+  ghost.classList.add('g-transfer');
+  Object.assign(ghost.style, { left: end.left - origin.left + 'px', top: end.top - origin.top + 'px',
+    width: end.width + 'px', height: end.height + 'px', visibility: 'visible' });
+  body.append(ghost);
+  movingTile.style.visibility = 'hidden';
+  const animation = ghost.animate([
+    { transform: `translate3d(${start.left - end.left}px,${start.top - end.top}px,0)` },
+    { transform: 'none' }
+  ], { duration: 360, easing: 'cubic-bezier(.32,.05,.23,1)' });
+  function finish() {
+    if (transfers.get(movingTile)?.ghost !== ghost) return;
+    transfers.delete(movingTile);
+    movingTile.style.removeProperty('visibility');
+    ghost.remove();
+    animation.cancel();
+  }
+  transfers.set(movingTile, { ghost, finish });
+  animation.onfinish = animation.oncancel = finish;
 }
 const appear = node => reduce || node.animate([{ opacity: 0, transform: 'translateY(-8px)', filter: 'blur(5px)', background: 'color-mix(in srgb,var(--a3) 30%,transparent)' },
   { opacity: 1, transform: 'none', filter: 'blur(0)', background: 'transparent' }], { duration: 700, easing: 'cubic-bezier(.19,1,.22,1)' });
@@ -456,7 +492,6 @@ function syncCatalog(body, L) {
     if (tile.classList.contains('on') === on) continue;
     tile.classList.toggle('on', on);
     tile.setAttribute('aria-pressed', on);
-    if (on) pulse(tile);
   }
 }
 function placeTile(body, L, tile, x) {
@@ -480,11 +515,11 @@ function repaintTile(screen, id, move) {
   const apply = () => {
     tile.className = fresh.className;
     tile.setAttribute('aria-label', fresh.getAttribute('aria-label'));
-    tile.innerHTML = fresh.innerHTML;
+    if (tile.textContent !== fresh.textContent) tile.replaceChildren(...fresh.childNodes);
     if (move) placeTile(body, L, tile, x);
     syncCatalog(body, L);
   };
-  if (move) flipAround(body, apply); else apply();
+  if (move) flipAround(body, apply, tile); else apply();
 }
 function toggleGrocery(id) {
   const L = listById(S.list);
@@ -512,8 +547,9 @@ async function groceryAdd(value) {
     if (!x) return false;
     const tile = htmlNode(tileHTML(x));
     flipAround(body, () => { placeTile(body, fresh, tile, x); syncCatalog(body, fresh); });
-    appear(tile);
-    setTimeout(() => revealAboveKb(tile, 130), 60);
+    if (!reduce) tile.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 180 });
+    // A catalog tap keeps the shelf under the finger.
+    if (document.activeElement === $('#lin')) revealAboveKb(tile, 30);
   });
 }
 function openSpec(id) {
@@ -627,6 +663,17 @@ lAdd = async value => {
 async function addFromInput(value, cat, unit) {
   const input = $('#lin');
   const before = input.value;
+  if (listById(S.list)?.type === 'grocery') {
+    const list = S.list, lease = libraryLease();
+    input.value = '';
+    lsug('');
+    const saved = await lAdd(value, cat, unit);
+    if (!saved && curId() === 'list' && S.list === list && libraryLease() === lease && !input.value) {
+      input.value = before;
+      lsug(before);
+    }
+    return;
+  }
   if (await lAdd(value, cat, unit) && curId() === 'list' && input.value === before) input.value = '';
   if (curId() === 'list') lsug(input.value);
 }
@@ -669,7 +716,7 @@ $('#ladd').onclick = () => {
     if (innerWidth !== width || viewport.scale !== 1) return release();
     const inset = Math.max(0, Math.round(height - viewport.height - viewport.offsetTop));
     if (!inset && document.activeElement !== input) return release();
-    phone.style.setProperty('--list-ime-inset', inset + 'px');
+    phone.style.setProperty('--list-ime-inset', Math.max(0, Math.round(innerHeight - viewport.height - viewport.offsetTop)) + 'px');
   }
 
   function schedule() {
@@ -687,6 +734,9 @@ $('#ladd').onclick = () => {
     update();
   }
 
+  $('#lbar').addEventListener('mousedown', event => {
+    if (document.activeElement === input && event.target.closest('button')) event.preventDefault();
+  });
   input.addEventListener('focus', begin);
   input.addEventListener('click', begin);
   input.addEventListener('blur', event => {

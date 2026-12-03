@@ -34,7 +34,7 @@ export const getCollection = (snapshot, kind) => kind === 'notes' ? snapshot?.no
 export const records = kind => getCollection(current, kind) || [];
 export const record = (kind, id) => records(kind).find(row => row.id === id);
 
-export async function saveRecord(kind, id, change, { create = false, remove = false } = {}) {
+export async function saveRecord(kind, id, change, { create = false, remove = false, groceryItems = false } = {}) {
   if (!current || !write) return false;
   const lease = revision;
   let found = false;
@@ -50,7 +50,7 @@ export async function saveRecord(kind, id, change, { create = false, remove = fa
       change(row);
       list.unshift(row);
     }
-  });
+  }, null, groceryItems ? id : null);
   return ok && found && lease === revision ? resolveId(id) : false;
 }
 

@@ -37,15 +37,18 @@ CATALOG.splice(0, CATALOG.length, ...Object.entries(groceryArt).flatMap(([cat, p
   })));
 GCAT.splice(0, GCAT.length, ...GSECTIONS);
 const stem = value => norm(value).replace(/[^a-zа-я0-9 ]/g, '').trim();
+const entriesByStem = new Map(CATALOG.map(entry => [stem(entry[0]), entry]));
+const longestNames = [...entriesByStem].sort((a, b) => b[1][0].length - a[1][0].length);
 function catalogEntry(name) {
   const key = stem(name);
   if (!key) return null;
-  const exact = CATALOG.find(([known]) => stem(known) === key);
+  const exact = entriesByStem.get(key);
   if (exact) return exact;
-  // «Молоко 3,2 %», «Помидоры черри» — по началу названия; длинное совпадение важнее короткого.
-  return CATALOG.filter(([known]) => { const k = stem(known); return key.startsWith(k + ' ') || k.startsWith(key + ' ')
-    || (k.length > 4 && key.slice(0, k.length - 1) === k.slice(0, -1)); })
-    .sort((a, b) => b[0].length - a[0].length)[0] || null;
+  for (const [known, entry] of longestNames) {
+    if (key.startsWith(known + ' ') || known.startsWith(key + ' ') ||
+        (known.length > 4 && key.slice(0, known.length - 1) === known.slice(0, -1))) return entry;
+  }
+  return null;
 }
 export const groceryCatOf = name => catalogEntry(name)?.[1] || 'misc';
 export function pictureOf(name, cat) {
@@ -84,12 +87,14 @@ style.textContent = `
   .lrow.pkrow .lt:has(+.lnote){padding-bottom:0}
   /* строка ввода: плотное стекло, чтобы список под ней не просвечивал */
   #lbar{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02)),rgba(16,12,20,.9);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%)}
-  html[data-glow-release] #phone.list-ime{position:fixed;inset:0 0 auto;height:var(--list-frame-height)}
-  #phone.list-ime.listing #lbar{bottom:16px;transform:translate3d(0,calc(0px - var(--list-ime-inset,0px)),0);
-    transition:transform .16s cubic-bezier(.2,.8,.2,1)}
+  html[data-glow-release] #phone.list-ime{overflow:clip}
+  html[data-glow-release] #phone.list-ime #env{height:var(--list-frame-height);bottom:auto}
+  #phone.list-ime.listing #lbar{bottom:calc(16px + var(--list-ime-inset,0px));transform:none;transition:none}
   #phone.list-ime.listing .screen[data-s="list"]{padding-bottom:calc(120px + var(--list-ime-inset,0px))}
+  #lbody:has(.gbuy){position:relative;overflow-anchor:none}
+  #lbody>.g-transfer{position:absolute;z-index:4;pointer-events:none;margin:0;will-change:transform}
+  #lbody .gt{-webkit-tap-highlight-color:transparent}
   @media(pointer:coarse){#lin{font-size:16px}}
-  @media(prefers-reduced-motion:reduce){#phone.list-ime.listing #lbar{transition:none}}
   #lsug .ltile{width:72px;height:76px;gap:5px;font-size:11.5px;line-height:1.15;text-align:center;padding:4px}
   #lsug .ltile span:last-of-type{max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   #lsug .ltile.new{color:var(--a4)}
@@ -227,7 +232,7 @@ export function showCatalog(body, L, cat) {
   for (const chip of $$('[data-gsec]', body)) { const on = chip.dataset.gsec === cat; chip.classList.toggle('on', on); chip.setAttribute('aria-selected', on); }
   const grid = $('[data-grid="catalog"]', body);
   grid.innerHTML = catalogTiles(L, cat);
-  reduce || grid.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.19,1,.22,1)' });
+
   $(`[data-gsec="${cat}"]`, body)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduce ? 'auto' : 'smooth' });
 }
 

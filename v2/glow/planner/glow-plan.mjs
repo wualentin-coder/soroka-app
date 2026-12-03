@@ -3,8 +3,9 @@ import { createPlannerOfflineCache } from './planner-offline.mjs';
 import { showPlanTicket, clearPlanTicket } from './glow-plan-tickets.mjs';
 import { adoptSaved, openSavedRecord } from './glow-saved.mjs';
 import { openSavedNote } from './glow-notes.mjs';
+import { listModel } from './glow-library-lists.mjs';
 import { connectNoteWrites } from './glow-notes.mjs';
-import { connectLibrary, libraryScreens } from './glow-library-store.mjs';
+import { connectLibrary, libraryScreens, setLibrary, rowId } from './glow-library-store.mjs';
 import { connectMetrics } from './glow-metrics.mjs';
 import { adoptFinance, connectFinance } from './glow-finance.mjs';
 import { connectRender } from './glow-render.mjs';
@@ -482,14 +483,43 @@ function adoptServer() {
   const server = runtime?.getState();
   if (server) adopt(withOptimistic(server));
 }
-async function write(change, key = null) {
+// A grocery tap edits one record. Keep the full reconciliation for the server reply.
+function previewGroceryChange(change, id) {
+  if (curId() !== 'list' || S.list !== rowId(id)) return false;
+  const index = state.saved.lists.findIndex(row => row.id === id);
+  const visible = LISTS.findIndex(list => list.id === S.list);
+  if (index < 0 || visible < 0) return false;
+  const lists = state.saved.lists.slice();
+  lists[index] = structuredClone(lists[index]);
+  const next = { ...state, saved: { ...state.saved, lists } };
+  change(next);
+  state = next;
+  setLibrary(next);
+  const model = listModel(lists[index]);
+  LISTS[visible] = model;
+  const card = SAVED.find(card => card.c === 'lists' && card.id === id);
+  if (card) card.v = model.items.length ? model.items.filter(item => item.done).length / model.items.length : null;
+  return true;
+}
+async function write(change, key = null, groceryId = null) {
   if (!runtime || !state) return false;
   if (showingCachedPlan) { toast('Для сохранения нужна связь'); return false; }
   queuedWrites++;
   busy = true;
   const optimistic = typeof change === 'function' && !key ? change : null;
-  if (optimistic) { optimisticChanges.push(optimistic); adoptServer(); }
-  const run = writeQueue.then(() => writeNow(change, key));
+  if (optimistic) {
+    optimisticChanges.push(optimistic);
+    if (!groceryId || !previewGroceryChange(optimistic, groceryId)) adoptServer();
+  }
+  // Give the tile its first frame before preparing the full planner diff and outbox.
+  const ready = groceryId && !document.hidden ? new Promise(resolve => {
+    const fallback = setTimeout(resolve, 70);
+    requestAnimationFrame(() => setTimeout(() => { clearTimeout(fallback); resolve(); }, 0));
+  }) : null;
+  const run = writeQueue.then(async () => {
+    if (ready) await ready;
+    return writeNow(change, key);
+  });
   writeQueue = run.catch(() => false);
   try { return await run; } finally {
     if (optimistic) { optimisticChanges.splice(optimisticChanges.indexOf(optimistic), 1); adoptServer(); }
