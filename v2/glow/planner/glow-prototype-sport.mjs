@@ -181,8 +181,10 @@ export function connectPrototypeSport() {
   function renderToday() {
     if (!api.view() || !api.today()) return availability();
     const workouts = calendar();
+    // Mobility day (02.12): several optional parts on one date, done in any order at any time.
+    const parts = workouts.filter(row => row.raw?.kind === 'splits');
     const first = workouts.find(row => row.key === selectedWorkoutKey) || workouts.find(row => row.key === activeKey())
-      || workouts.find(row => row.raw?.kind === 'main') || workouts[0];
+      || workouts.find(row => row.raw?.kind === 'main') || parts.find(row => !row.finished) || workouts[0];
     selectedWorkoutKey = first?.key;
     const selectedIndex = SPD.sel;
     const day = SPW[selectedIndex];
@@ -266,6 +268,13 @@ export function connectPrototypeSport() {
       root.querySelector('.spweek').insertAdjacentHTML('afterend', `<button class="btn main sygo" data-sport-resume>${spI.play}Продолжить тренировку</button>`);
       disabled(root, '[data-sprun],[data-spnow]');
     }
+    if (parts.length > 1) {
+      const done = parts.filter(row => row.finished).length;
+      root.querySelector('.sphero')?.insertAdjacentHTML('beforebegin', `<section class="glass sport-day-parts" aria-label="Части мобилити">
+        <p><b>Мобилити · по желанию</b><small>Любая часть в любое время · сделано ${done} из ${parts.length}</small></p>
+        <div role="group">${parts.map((row, index) => `<button type="button" data-sport-workout="${label(row.key)}" aria-pressed="${row.key === first?.key}"${row.finished ? ' data-done' : ''}>
+          <small>Часть ${index + 1}${row.finished ? ' · сделано' : ''}</small><b>${label(String(row.title).replace(/^Мобилити · /, ''))}</b></button>`).join('')}</div></section>`);
+    }
     if (api.problem()) root.querySelector('.spweek').insertAdjacentHTML('afterend', availability());
     if (first && !api.core().isSport2Enabled(api.state())) {
       disabled(root, '[data-sprun],[data-spnow]');
@@ -303,15 +312,17 @@ export function connectPrototypeSport() {
     SPV.splice(0, SPV.length, ...(plan ? [{ t: label(plan.title), s: `Версия ${Number(plan.current_version) || 1}`, d: dateFormat.format(dayTime(start || today)) }] : []));
     const view = template(original.program());
     const root = view.content;
-    const done = workouts.filter(row => row.finished).length;
+    // Optional mobility parts are listed, but never counted as planned workouts.
+    const required = workouts.filter(row => row.raw?.kind !== 'splits');
+    const done = required.filter(row => row.finished).length;
     const heading = root.querySelector('.ezh1');
-    heading.firstElementChild.outerHTML = ezRing(workouts.length ? done / workouts.length : 0, null, `<b>${done}</b><small>из ${workouts.length}</small>`);
+    heading.firstElementChild.outerHTML = ezRing(required.length ? done / required.length : 0, null, `<b>${done}</b><small>из ${required.length}</small>`);
     setText(root, '.ezh1 .ezt small', start ? `Неделя ${Math.min(currentWeek + 1, weekCount)} из ${weekCount} · с ${dateFormat.format(dayTime(start))}` : 'Программа');
     setText(root, '.ezh1 .ezt b', plan?.title || 'Активной программы нет');
-    setText(root, '.ezh1 .ezt em', workouts.length ? `Тренировок в плане: ${workouts.length}` : 'Можно составить новую программу');
+    setText(root, '.ezh1 .ezt em', required.length ? `Тренировок в плане: ${required.length}` : 'Можно составить новую программу');
     const strip = root.querySelector('.spwks');
     strip.innerHTML = [...weeks].map(([week, rows]) => {
-      const dots = rows.map(row => `<i class="${row.finished ? 'ok' : row.date === today ? 'now' : ''}"></i>`).join('');
+      const dots = rows.filter(row => row.raw?.kind !== 'splits').map(row => `<i class="${row.finished ? 'ok' : row.date === today ? 'now' : ''}"></i>`).join('');
       return `<span class="${week === currentWeek ? 'cur' : ''}"><small>${week + 1}</small>${dots}</span>`;
     }).join('');
     if (!weeks.size) strip.remove();
@@ -324,7 +335,8 @@ export function connectPrototypeSport() {
       const open = openWeeks.get(key) ?? current;
       const firstDay = api.core().offsetDateKey(start, week * 7);
       const period = dateFormat.formatRange(dayTime(firstDay), dayTime(api.core().offsetDateKey(firstDay, 6)));
-      const count = `${rows.length} ${fnPl(rows.length, 'тренировка', 'тренировки', 'тренировок')}`;
+      const strength = rows.filter(row => row.raw?.kind !== 'splits').length;
+      const count = `${strength} ${fnPl(strength, 'тренировка', 'тренировки', 'тренировок')}`;
       const movable = rows.filter(row => row.date >= today && !row.finished && row.key !== activeKey());
       const canSwap = new Set(movable.length > 1 && new Set(movable.map(row => row.date)).size > 1 ? movable.map(row => row.key) : []);
       const cards = rows.map(row => {
@@ -339,7 +351,7 @@ export function connectPrototypeSport() {
       }).join('');
       return `<details class="glass list sport-plan-week" data-sport-plan-week="${label(key)}" data-current="${current}"${open ? ' open' : ''}>
         <summary><span class="ezt"><b>Неделя ${week + 1}</b><small>${period}</small></span>
-          <span class="sport-plan-week-count" aria-label="${count}">${rows.length}</span>${ic.chev}</summary>
+          <span class="sport-plan-week-count" aria-label="${count}">${strength}</span>${ic.chev}</summary>
         <div class="sport-plan-week-rows">${cards}</div></details>`;
     }).join('');
     disabled(root, '[data-spgo="sparch"]');
