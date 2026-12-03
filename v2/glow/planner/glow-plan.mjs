@@ -511,7 +511,7 @@ async function write(change, key = null, groceryId = null) {
     optimisticChanges.push(optimistic);
     if (!groceryId || !previewGroceryChange(optimistic, groceryId)) adoptServer();
   }
-  // Give the tile its first frame before preparing the full planner diff and outbox.
+  // Let the local state and pressed tile paint before preparing the durable edit.
   const ready = groceryId && !document.hidden ? new Promise(resolve => {
     const fallback = setTimeout(resolve, 70);
     requestAnimationFrame(() => setTimeout(() => { clearTimeout(fallback); resolve(); }, 0));
@@ -537,7 +537,19 @@ async function writeNow(change, key, groceryId) {
   if (retryOnly && !runtime.hasPending) return false;
   try {
     const retrySame = retryOnly || matched && runtime.hasPendingFinance;
-    const ok = await (runtime.hasPending ? runtime.retry(retrySame ? undefined : change) : runtime.commit(change, groceryId));
+    // The outbox is persisted first. Avoid decoding a full server snapshot in the
+    // middle of the short shelf transition, including on a fast connection.
+    const settled = groceryId && !document.hidden && curId() === 'list'
+      ? $('#lbody')?.getAnimations({ subtree: true }).filter(animation => {
+          const node = animation.effect?.target;
+          return node?.matches('.gt,.lgrp') && animation.playState === 'running';
+        }) : null;
+    const motionDone = settled?.length ? Promise.race([
+      Promise.allSettled(settled.map(animation => animation.finished)),
+      new Promise(resolve => setTimeout(resolve, 380))
+    ]) : null;
+    const ok = await (runtime.hasPending ? runtime.retry(retrySame ? undefined : change) :
+      runtime.commit(change, groceryId, motionDone));
     pendingWriteKey = runtime.hasPending ? retryOnly ? pendingWriteKey : key : null;
     if (!ok) toast(runtime.hasPending ? 'Связь прервалась. Повтори сохранение' : 'Сервер не подтвердил сохранение');
     return ok;

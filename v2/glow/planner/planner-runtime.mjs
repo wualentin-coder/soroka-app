@@ -76,10 +76,11 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
     }
     finally{if(flight===operation)flight=null;operation.finish();}
   }
-  async function send(batch){
+  async function send(batch, motionDone = null){
     const operation={kind:'write'};flight=operation;emit('processing');
     try{
       const answer=await host.request(batch.owner,{action:'planner_sync',changes:copy(batch.changes)});
+      if (motionDone) await motionDone;
       if(!current(batch.owner,batch.epoch)){if(owner===batch.owner&&generation===batch.epoch)invalidate();return false;}
       // Validate before replacing state or declaring any operation successful.
       const canonical=prepareSnapshot(answer?.snapshot,{searchHistory:state?.searchHistory||[]});
@@ -126,7 +127,7 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
     }
     return { next, changes: plannerDiff(state, next) };
   }
-  async function commit(change, groceryId = null){
+  async function commit(change, groceryId = null, motionDone = null){
     if(flight?.kind==='read')await settleRead();
     if(!state||usingOfflineSnapshot||flight||pending||!owner||!host.isCurrent(owner)||!canWrite())return false;
     const { changes, next } = groceryId ? editGrocery(change, groceryId) : fullEdit(change);
@@ -134,7 +135,7 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
     if(changes.length>plannerSyncLimit||changes.filter(change=>change.op==='delete').length>12){emit('rejected');return false;}
     const batch={owner,epoch:generation,changes:copy(changes),next};
     if(outbox){try{batch.outboxId=outbox.write(scope,batch.changes);}catch{emit('storage-error');return false;}}
-    return send(batch);
+    return send(batch, motionDone);
   }
   async function retry(change){
     if(flight?.kind==='read')await settleRead();
