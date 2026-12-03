@@ -512,42 +512,29 @@ async function paintBackdrop(holder, url, kind) {
   holder.append(canvas);
   holder.classList.add('ready');
 }
-async function glassPlay(screen, f) {
-  const button = $('[data-fplay]', screen), frame = $('.fhero .fpw', screen);
-  if (!button || !frame || !f.img) return;
-  let image;
-  try { image = await backdropImage(f.img); } catch { return; }
-  for (let tries = 0; (!button.clientWidth || !frame.clientWidth) && tries < 30 && button.isConnected; tries++) await new Promise(next => requestAnimationFrame(next));
-  await new Promise(next => setTimeout(next, 650)); // после въезда экрана — постер и кнопка на своих местах
-  for (let tries = 0; $('.fhero .fstill', screen) && !$('.fhero .fstill.ready canvas', screen) && tries < 15; tries++) await new Promise(next => setTimeout(next, 100));
-  if (!button.isConnected) return;
-  const b = button.getBoundingClientRect(), r = frame.getBoundingClientRect();
-  const dpr = Math.min(2, devicePixelRatio || 1), size = Math.round(b.width * dpr);
-  const canvas = document.createElement('canvas');
-  canvas.className = 'flens';
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  const zoom = 1.45, cx = size / 2, cy = size / 2;
-  // Постер в кадре (object-fit: cover) в координатах кнопки, увеличенный вокруг её центра — как линза.
-  const cover = Math.max(r.width / image.naturalWidth, r.height / image.naturalHeight);
-  const iw = image.naturalWidth * cover, ih = image.naturalHeight * cover;
-  const ix = (r.left - b.left) + (r.width - iw) / 2, iy = (r.top - b.top) + (r.height - ih) / 2;
-  ctx.translate(cx, cy); ctx.scale(zoom, zoom); ctx.translate(-cx, -cy);
-  ctx.scale(dpr, dpr);
-  const backdrop = $('.fhero .fstill.ready canvas', screen);
-  if (backdrop) {
-    const s = backdrop.getBoundingClientRect();
-    ctx.filter = 'blur(1.6px) saturate(1.3)';
-    ctx.drawImage(backdrop, s.left - b.left, s.top - b.top, s.width, s.height);
-  }
-  ctx.beginPath();
-  ctx.roundRect(r.left - b.left, r.top - b.top, r.width, r.height, 26);
-  ctx.clip();
-  ctx.filter = 'blur(1.6px) brightness(1.08) saturate(1.35)';
-  ctx.drawImage(image, ix, iy, iw, ih);
-  button.querySelector('.flens')?.remove();
-  button.prepend(canvas);
-  requestAnimationFrame(() => canvas.classList.add('on'));
+function fadeCastEdges(scope) {
+  const strip = $('.fcast', scope);
+  if (!strip || strip.dataset.fade) return;
+  strip.dataset.fade = '1';
+  const zone = 56; // ширина затухания у края блока
+  const paint = () => {
+    const box = strip.getBoundingClientRect(), from = box.left, to = box.right;
+    for (const chip of strip.children) {
+      const r = chip.getBoundingClientRect();
+      // Градиент прозрачности внутри плашки (текст, подложка, грань): у края блока — ноль.
+      const l0 = from - r.left, r0 = to - r.left;
+      const near = l0 + zone > 0 || r0 - zone < r.width;
+      chip.classList.toggle('edge', near);
+      if (!near) continue;
+      chip.style.setProperty('--l0', l0.toFixed(1) + 'px');
+      chip.style.setProperty('--l1', (l0 + zone).toFixed(1) + 'px');
+      chip.style.setProperty('--r1', (r0 - zone).toFixed(1) + 'px');
+      chip.style.setProperty('--r0', r0.toFixed(1) + 'px');
+    }
+  };
+  strip.addEventListener('scroll', () => requestAnimationFrame(paint), { passive: true });
+  requestAnimationFrame(paint);
+  setTimeout(paint, 700);
 }
 function paintBackdrops(scope) {
   for (const holder of scope.querySelectorAll('.fhero .fstill[data-src]:not([data-painted])')) {
@@ -653,7 +640,13 @@ filmCardStyle.textContent = `
   .fperson{padding:0 14px}
   .fperson i{display:none}
   /* Лента актёров уходит за края блока плавно, а не обрезается */
-  .fcast{-webkit-mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 28px),transparent)}
+  /* У края блока плашка гаснет градиентом: в Android маски отключены, поэтому прозрачность
+     нарисована самими слоями фона — текст (clip:text), подложка и грань */
+  .fcast .fperson.edge{color:transparent;box-shadow:none;
+    background-image:
+      linear-gradient(90deg,rgba(255,255,255,0) var(--l0),var(--text) var(--l1),var(--text) var(--r1),rgba(255,255,255,0) var(--r0)),
+      linear-gradient(90deg,rgba(255,255,255,0) var(--l0),rgba(255,255,255,.075) var(--l1),rgba(255,255,255,.075) var(--r1),rgba(255,255,255,0) var(--r0));
+    background-color:transparent;-webkit-background-clip:text,border-box;background-clip:text,border-box}
   .fser2 .fsall{display:block;margin-top:12px;padding:0;background:none;border-radius:0;color:var(--a4);font:600 13px Manrope,sans-serif}
   .fser2{margin-top:12px}
   #rnum:empty{display:none}
@@ -713,15 +706,6 @@ filmCardStyle.textContent = `
      Градиенты сами гаснут до краёв, блок опущен ниже, чтобы свет уходил плавно. */
   .fhero .fback,.mhero .fback{inset:0 0 -110px;filter:none;opacity:.7;-webkit-mask-image:none;mask-image:none;
     background:radial-gradient(62% 40% at 50% 40%,color-mix(in srgb,var(--p1) 85%,transparent),transparent 72%),radial-gradient(60% 36% at 55% 66%,color-mix(in srgb,var(--p2) 70%,transparent),transparent 74%)}
-  /* «Смотреть» — стеклянная линза: под ней увеличенный постер, блик, светлая грань */
-  .fhero .glass.fplay{width:80px;height:80px;margin-left:-40px;bottom:-28px;overflow:hidden;
-    background:linear-gradient(160deg,rgba(255,255,255,.22),rgba(255,255,255,.04) 48%,rgba(255,255,255,.12));
-    box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),inset 0 -10px 18px rgba(0,0,0,.28),inset 0 0 0 1px rgba(255,255,255,.28),0 0 0 1px rgba(0,0,0,.25),0 16px 34px rgba(0,0,0,.55),0 0 30px color-mix(in srgb,var(--a3) 28%,transparent)}
-  .fhero .glass.fplay .flens{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;opacity:0;transition:opacity .5s ease}
-  .fhero .glass.fplay .flens.on{opacity:1}
-  .fhero .glass.fplay::after{content:"";position:absolute;inset:0;border-radius:50%;z-index:4;pointer-events:none;
-    background:radial-gradient(70% 45% at 35% 18%,rgba(255,255,255,.55),rgba(255,255,255,.08) 55%,transparent 70%),radial-gradient(60% 40% at 70% 100%,rgba(255,255,255,.18),transparent 70%)}
-  .fhero .glass.fplay svg{width:44px;height:44px}
   .fhero .fstill{position:absolute;left:0;right:0;top:0;height:calc(100% + 130px);pointer-events:none}
   .fhero .fstill canvas,.deckw .dbg canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .8s ease-out}
   .fhero .fstill.ready canvas,.deckw .dbg.ready canvas{opacity:1}
@@ -903,6 +887,7 @@ function patchFilmInfo(id) {
 // «Подробнее» — когда текст на экране правда обрезан (длина в символах не годится: на телефоне
 // крупнее шрифт, и 177 символов уже не влезали в 4 строки без кнопки). Раскрыть можно и тапом по тексту.
 function bindFilmInfo(screen) {
+  fadeCastEdges(screen);
   const plot = $('[data-fplot]', screen), more = $('[data-fmore]', screen);
   if (!plot) return;
   const open = () => {
@@ -938,7 +923,6 @@ bindFilm = screen => {
   if (!f) return;
   prototypeFilm(screen);
   paintBackdrops(screen);
-  void glassPlay(screen, f);
   const filmId = f.record.id;
   const same = () => curId() === 'film' && S.film === f.id;
   const panel = $('#fst', screen);
