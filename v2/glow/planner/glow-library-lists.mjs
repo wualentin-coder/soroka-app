@@ -5,7 +5,7 @@ import { paintLibraryCounter } from './glow-library-counter.mjs';
 import { imageLoading, imageShown } from './glow-images.mjs';
 import { confirmMore } from './glow-more-ui.mjs';
 import { generatePacking, groceryBody, groceryCatOf, groupKey, groupOrder, groupShell, isGroceryTitle, openNewList, openPackingMemory,
-  openTripSheet, packingTail, paintCounts, recentOrder, rememberSection, rowHTML, rowsBody, tileHTML } from './glow-library-kinds.mjs';
+  openTripSheet, packingTail, paintCounts, rowHTML, rowsBody, showCatalog, tileHTML } from './glow-library-kinds.mjs';
 
 const measures = /^(.*?)\s+[—–]\s+(\d+(?:[.,]\d+)?)(?:\s+([^<>]+))?$/u;
 const specs = /^(.*?)\s+[—–]\s+(.+)$/u;
@@ -225,7 +225,11 @@ function removeItems(items, predicate) {
 }
 
 const rawList = R.list;
-R.list = () => listById(S.list) ? rawList() : '<div class="glass empty">Список недоступен</div>';
+// У «Продуктов» счётчик-плашка не нужен: сверху сразу то, что купить.
+R.list = () => !listById(S.list) ? '<div class="glass empty">Список недоступен</div>'
+  : listById(S.list).type === 'grocery' ? rawList().replace('class="plate-w lfocus"', 'hidden class="plate-w lfocus"') : rawList();
+const rawListCard = listCard;
+listCard = (L, j) => L.items.length ? rawListCard(L, j) : rawListCard(L, j).replace('Всё отмечено', L.type === 'grocery' ? 'Нечего покупать' : 'Пусто');
 
 const bindListBody = bindList;
 bindList = screen => {
@@ -433,6 +437,8 @@ function bindRow(screen, row) {
 /* ── «Продукты»: плитки как в магазине. Нажатие — куплено/снова нужно, долгое нажатие — уточнение ── */
 function syncCatalog(body, L) {
   const active = new Set(L.items.filter(x => !x.done).map(x => norm(x.t)));
+  const count = $('[data-g="buy"] [data-cnt]', body);
+  if (count && count.textContent !== String(active.size || '')) count.textContent = active.size || '';
   for (const tile of $$('[data-gc]', body)) {
     const on = active.has(norm(tile.dataset.gc));
     if (tile.classList.contains('on') === on) continue;
@@ -571,7 +577,13 @@ function bindGrocery(screen, body) {
     }
     if (event.target.closest('[data-clear]')) clearDone(screen);
   };
-  for (const details of $$('.gsec', body)) details.ontoggle = () => rememberSection(details);
+  const chips = $('.gchips', body);
+  if (chips) chips.onclick = event => {
+    event.stopPropagation();
+    const chip = event.target.closest('[data-gsec]');
+    const L = listById(S.list);
+    if (chip && L && !chip.classList.contains('on')) showCatalog(body, L, chip.dataset.gsec);
+  };
 }
 
 lAdd = async value => {

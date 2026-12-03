@@ -27,36 +27,44 @@ Object.assign(LG, {
 export const GSECTIONS = [['veg', 'Овощи и фрукты'], ['bread', 'Хлеб и выпечка'], ['milk', 'Молочное и яйца'], ['meat', 'Мясо и рыба'],
   ['dry', 'Крупы и макароны'], ['spice', 'Соусы и специи'], ['frozen', 'Готовое и заморозка'], ['sweet', 'Сладкое и снеки'],
   ['drink', 'Напитки'], ['home', 'Для дома'], ['care', 'Уход и аптека'], ['pet', 'Питомцам'], ['misc', 'Другое']];
+// Каждый продукт со своей картинкой (системный эмодзи), чтобы плитки различались с одного взгляда, как на полке.
 const catalogText = {
-  veg: 'Помидоры Огурцы Картофель Лук Морковь Чеснок Капуста Перец Кабачки Зелень Салат Авокадо Лимоны Яблоки Бананы Апельсины Груши Виноград Ягоды Грибы',
-  bread: 'Хлеб Батон Багет Лаваш Лепёшки Булочки Хлебцы Сухари Круассаны Пита',
-  milk: 'Молоко Кефир Ряженка Йогурт Сметана Творог Сыр Сливочное_масло Сливки Яйца Моцарелла Сырки',
-  meat: 'Курица Филе_курицы Говядина Свинина Фарш Индейка Колбаса Сосиски Ветчина Бекон Рыба Лосось Креветки Тунец',
-  dry: 'Гречка Рис Макароны Овсянка Мука Сахар Соль Булгур Чечевица Фасоль Нут Хлопья Мюсли Кускус',
-  spice: 'Подсолнечное_масло Оливковое_масло Кетчуп Майонез Горчица Соевый_соус Уксус Перец_молотый Паприка Томатная_паста Мёд Варенье',
-  frozen: 'Пельмени Вареники Пицца Замороженные_овощи Мороженое Наггетсы Блинчики Консервы Суп Готовый_обед',
-  sweet: 'Шоколад Печенье Конфеты Орехи Сухофрукты Чипсы Зефир Вафли Пряники Торт',
-  drink: 'Вода Минеральная_вода Сок Морс Кофе Чай Какао Лимонад Квас Пиво Вино Комбуча',
-  home: 'Губки Салфетки Бумажные_полотенца Туалетная_бумага Средство_для_посуды Стиральный_порошок Пакеты_для_мусора Фольга Пищевая_плёнка Батарейки Лампочки Свечи',
-  care: 'Зубная_паста Зубная_щётка Шампунь Гель_для_душа Мыло Дезодорант Крем Бритвы Ватные_диски Пластырь Витамины Обезболивающее',
-  pet: 'Корм_для_кошки Корм_для_собаки Наполнитель Лакомство_для_питомца Пелёнки',
+  veg: 'Помидоры=🍅 Огурцы=🥒 Картофель=🥔 Лук=🧅 Морковь=🥕 Чеснок=🧄 Капуста=🥬 Перец=🫑 Кабачки=🥒 Зелень=🌿 Салат=🥗 Авокадо=🥑 Лимоны=🍋 Яблоки=🍎 Бананы=🍌 Апельсины=🍊 Груши=🍐 Виноград=🍇 Ягоды=🫐 Грибы=🍄',
+  bread: 'Хлеб=🍞 Батон=🥖 Багет=🥖 Лаваш=🫓 Лепёшки=🫓 Булочки=🥯 Хлебцы=🍘 Сухари=🍞 Круассаны=🥐 Пита=🥙',
+  milk: 'Молоко=🥛 Кефир=🥛 Ряженка=🥛 Йогурт=🍶 Сметана=🥣 Творог=🥣 Сыр=🧀 Сливочное_масло=🧈 Сливки=🥛 Яйца=🥚 Моцарелла=🧀 Сырки=🍫',
+  meat: 'Курица=🍗 Филе_курицы=🍗 Говядина=🥩 Свинина=🥓 Фарш=🥩 Индейка=🍗 Колбаса=🌭 Сосиски=🌭 Ветчина=🥓 Бекон=🥓 Рыба=🐟 Лосось=🍣 Креветки=🦐 Тунец=🐟',
+  dry: 'Гречка=🌾 Рис=🍚 Макароны=🍝 Овсянка=🥣 Мука=🌾 Сахар=🍬 Соль=🧂 Булгур=🌾 Чечевица=🫘 Фасоль=🫘 Нут=🫘 Хлопья=🥣 Мюсли=🥣 Кускус=🌾',
+  spice: 'Подсолнечное_масло=🌻 Оливковое_масло=🫒 Кетчуп=🍅 Майонез=🫙 Горчица=🌭 Соевый_соус=🍶 Уксус=🫙 Перец_молотый=🌶️ Паприка=🌶️ Томатная_паста=🥫 Мёд=🍯 Варенье=🍓',
+  frozen: 'Пельмени=🥟 Вареники=🥟 Пицца=🍕 Замороженные_овощи=🥦 Мороженое=🍦 Наггетсы=🍗 Блинчики=🥞 Консервы=🥫 Суп=🍲 Готовый_обед=🍱',
+  sweet: 'Шоколад=🍫 Печенье=🍪 Конфеты=🍬 Орехи=🥜 Сухофрукты=🍇 Чипсы=🍟 Зефир=🍡 Вафли=🧇 Пряники=🍪 Торт=🍰',
+  drink: 'Вода=💧 Минеральная_вода=🫧 Сок=🧃 Морс=🍹 Кофе=☕ Чай=🍵 Какао=☕ Лимонад=🥤 Квас=🍺 Пиво=🍺 Вино=🍷 Комбуча=🍹',
+  home: 'Губки=🧽 Салфетки=🧻 Бумажные_полотенца=🧻 Туалетная_бумага=🧻 Средство_для_посуды=🧴 Стиральный_порошок=🧺 Пакеты_для_мусора=🗑️ Фольга=🍽️ Пищевая_плёнка=🍽️ Батарейки=🔋 Лампочки=💡 Свечи=🕯️',
+  care: 'Зубная_паста=🪥 Зубная_щётка=🪥 Шампунь=🧴 Гель_для_душа=🧴 Мыло=🧼 Дезодорант=🧴 Крем=🧴 Бритвы=🪒 Ватные_диски=⚪ Пластырь=🩹 Витамины=💊 Обезболивающее=💊',
+  pet: 'Корм_для_кошки=🐱 Корм_для_собаки=🐶 Наполнитель=🪣 Лакомство_для_питомца=🦴 Пелёнки=🐾',
 };
 const catalogUnits = { Молоко: 'л', Кефир: 'л', Ряженка: 'л', Вода: 'л', Сок: 'л', Сыр: 'г', Фарш: 'г', Картофель: 'кг', Яблоки: 'кг', Бананы: 'кг', Курица: 'кг' };
-CATALOG.splice(0, CATALOG.length, ...Object.entries(catalogText).flatMap(([cat, names]) =>
-  names.split(' ').map(name => name.replace(/_/g, ' ')).map(name => [name, cat, catalogUnits[name] || 'шт'])));
+const emojiOf = new Map();
+CATALOG.splice(0, CATALOG.length, ...Object.entries(catalogText).flatMap(([cat, names]) => names.split(' ').map(token => {
+  const [raw, emoji] = token.split('=');
+  const name = raw.replace(/_/g, ' ');
+  emojiOf.set(name, emoji);
+  return [name, cat, catalogUnits[name] || 'шт'];
+})));
 GCAT.splice(0, GCAT.length, ...GSECTIONS);
 const stem = value => norm(value).replace(/[^a-zа-я0-9 ]/g, '').trim();
-export function groceryCatOf(name) {
+function catalogEntry(name) {
   const key = stem(name);
-  if (!key) return 'misc';
+  if (!key) return null;
   const exact = CATALOG.find(([known]) => stem(known) === key);
-  if (exact) return exact[1];
+  if (exact) return exact;
   // «Молоко 3,2 %», «Помидоры черри» — по началу названия; длинное совпадение важнее короткого.
-  const near = CATALOG.filter(([known]) => { const k = stem(known); return key.startsWith(k + ' ') || k.startsWith(key + ' ')
+  return CATALOG.filter(([known]) => { const k = stem(known); return key.startsWith(k + ' ') || k.startsWith(key + ' ')
     || (k.length > 4 && key.slice(0, k.length - 1) === k.slice(0, -1)); })
-    .sort((a, b) => b[0].length - a[0].length)[0];
-  return near?.[1] || 'misc';
+    .sort((a, b) => b[0].length - a[0].length)[0] || null;
 }
+export const groceryCatOf = name => catalogEntry(name)?.[1] || 'misc';
+const pictureOf = (name, cat) => { const entry = catalogEntry(name); const emoji = entry && emojiOf.get(entry[0]);
+  return emoji ? `<span class="ge" aria-hidden="true">${emoji}</span>` : `<span class="tg">${LG[cat] || LG.misc}</span>`; };
 
 /* ── разделы сборов ── */
 const packGlyph = { documents: 'docs', tech: 'tech', clothes: 'wear', shoes: 'shoe', hygiene: 'drop', medicines: 'aid', road: 'plane',
@@ -65,13 +73,24 @@ export const PACK_SECTIONS = PackingCore.PACKING_SECTIONS.map(section => [sectio
 
 const style = document.createElement('style');
 style.textContent = `
-  .ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;padding:4px 4px 8px}
+  .ggrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:2px 2px 8px}
+  .gt .ge{font-size:27px;line-height:1;filter:saturate(.92)}
+  .gt.off .ge{filter:grayscale(.6);opacity:.75}
+  .gchips{margin:0 -8px;padding:2px 10px 10px}
+  .gchips .chip{height:34px;padding:0 13px;font-size:13px}
+  .lfocus[hidden]{display:none}
+  .lnote{display:block;margin:-6px 0 11px;font-size:12.5px;font-weight:500;line-height:1.35;color:var(--faint);white-space:normal}
+  .lrow.pkrow{align-items:start}
+  .lrow.pkrow .chk{margin-top:9px}
+  .lrow.pkrow .qchip{margin-top:9px}
+  .lrow.pkrow .ltw{min-width:0;display:block}
+  .lrow.pkrow .lt{white-space:normal;overflow:visible;text-overflow:clip;padding-bottom:10px}
   .ggrid:empty{display:none}
   .gempty{margin:0;padding:4px 10px 12px;font-size:13px;color:var(--faint)}
   .ggrid:not(:empty)+.gempty{display:none}
   .lgrp[hidden]{display:none}
-  .gt{position:relative;min-width:0;height:92px;padding:8px 6px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
-    font:600 12px/1.2 Manrope,sans-serif;color:rgba(255,255,255,.86);text-align:center;background:rgba(255,255,255,.05);
+  .gt{position:relative;min-width:0;height:84px;padding:6px 3px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    font:600 11.5px/1.15 Manrope,sans-serif;color:rgba(255,255,255,.86);text-align:center;background:rgba(255,255,255,.05);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 0 0 1px rgba(255,255,255,.05);
     transition:background .35s var(--ease),box-shadow .35s var(--ease),color .3s,opacity .3s;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
   .gt b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%;font-weight:700;overflow-wrap:anywhere}
@@ -91,8 +110,6 @@ style.textContent = `
   .pkadd{width:32px;height:32px;border-radius:11px;display:grid;place-items:center;color:var(--muted)}
   .pkadd svg{width:17px;height:17px}
   .pkadd.on{color:var(--a4);background:rgba(255,255,255,.07)}
-  .ltw[data-note]{flex-wrap:wrap}
-  .ltw[data-note]::after{content:attr(data-note);flex-basis:100%;margin:-8px 0 10px;font-size:12px;font-weight:600;color:var(--faint)}
   .pkrem{height:34px;margin-right:auto}
   .pktrip{border-radius:26px;padding:14px 16px;display:grid;gap:10px}
   .pktrip .pkd{display:flex;flex-wrap:wrap;gap:6px}
@@ -133,28 +150,37 @@ document.head.append(style);
 
 /* ── «Продукты»: плитки ── */
 const chevron = LI('<path d="m6 9 6 6 6-6"/>');
-export const tileHTML = x => `<button class="gt ${x.done ? 'off' : 'on'}" data-gi="${x.id}" aria-label="${x.done ? 'Снова купить' : 'Куплено'}: ${esc2(x.t)}${x.spec ? ', ' + esc2(x.spec) : ''}"><span class="tg">${LG[x.cat] || LG.misc}</span><b>${esc2(x.t)}</b><small>${esc2(x.spec || '')}</small></button>`;
-const catTile = (name, cat, on) => `<button class="gt${on ? ' on' : ''}" data-gc="${esc2(name)}" aria-pressed="${on}"><span class="tg">${LG[cat] || LG.misc}</span><b>${esc2(name)}</b></button>`;
-const openSections = new Set(['veg', 'milk']);
+export const tileHTML = x => `<button class="gt ${x.done ? 'off' : 'on'}" data-gi="${x.id}" aria-label="${x.done ? 'Снова купить' : 'Куплено'}: ${esc2(x.t)}${x.spec ? ', ' + esc2(x.spec) : ''}">${pictureOf(x.t, x.cat)}<b>${esc2(x.t)}</b><small>${esc2(x.spec || '')}</small></button>`;
+const catTile = (name, cat, on) => `<button class="gt${on ? ' on' : ''}" data-gc="${esc2(name)}" aria-pressed="${on}">${pictureOf(name, cat)}<b>${esc2(name)}</b></button>`;
+let catalogSection = 'veg';
 export const recentOrder = items => items.filter(x => x.done).sort((a, b) => (b.item.doneAt || 0) - (a.item.doneAt || 0));
+export const catalogTiles = (L, cat = catalogSection) => {
+  const has = new Set(L.items.filter(x => !x.done).map(x => norm(x.t)));
+  return CATALOG.filter(([, c]) => c === cat).map(([n]) => catTile(n, cat, has.has(norm(n)))).join('');
+};
 
 export function groceryBody(L, anim = true) {
   const a = anim ? ' in' : '';
   const active = L.items.filter(x => !x.done);
-  const recent = recentOrder(L.items).slice(0, 30);
-  const has = new Set(active.map(x => norm(x.t)));
+  const recent = recentOrder(L.items).slice(0, 24);
   let j = 0;
   const delay = () => `style="animation-delay:${80 + j++ * 50}ms"`;
-  return `<div class="glass lgrp${a}" data-g="buy" ${delay()}><div class="lgh"><span class="gic">${LG.grocery}</span><b>Купить</b></div>
-      <div class="ggrid" data-grid="buy">${active.map(tileHTML).join('')}</div><p class="gempty">Выбери продукты в каталоге ниже или напиши свой</p></div>
+  return `<div class="glass lgrp${a}" data-g="buy" ${delay()}><div class="lgh"><b>Купить</b><em data-cnt>${active.length || ''}</em></div>
+      <div class="ggrid" data-grid="buy">${active.map(tileHTML).join('')}</div><p class="gempty">Пока пусто — нажми на продукт в каталоге</p></div>
     <div class="glass lgrp dg${a}" data-g="recent" ${recent.length ? '' : 'hidden'} ${delay()}><div class="lgh"><b>Недавние</b><button class="lclear" data-clear>Убрать</button></div>
       <div class="ggrid" data-grid="recent">${recent.map(tileHTML).join('')}</div></div>
-    ${GSECTIONS.filter(([cat]) => cat !== 'misc').map(([cat, name]) => `<details class="glass lgrp gsec${a}" data-sec="${cat}" ${openSections.has(cat) ? 'open' : ''} ${delay()}>
-      <summary class="lgh"><span class="gic">${LG[cat]}</span><b>${name}</b><span class="gchev">${chevron}</span></summary>
-      <div class="ggrid">${CATALOG.filter(([, c]) => c === cat).map(([n]) => catTile(n, cat, has.has(norm(n)))).join('')}</div></details>`).join('')}`;
+    <div class="glass lgrp gcatalog${a}" ${delay()}><div class="lgh"><b>Каталог</b></div>
+      <div class="chips gchips" role="tablist" aria-label="Разделы каталога">${GSECTIONS.filter(([cat]) => cat !== 'misc').map(([cat, name]) =>
+        `<button class="chip${cat === catalogSection ? ' on' : ''}" type="button" role="tab" aria-selected="${cat === catalogSection}" data-gsec="${cat}">${name}</button>`).join('')}</div>
+      <div class="ggrid" data-grid="catalog">${catalogTiles(L)}</div></div>`;
 }
-export function rememberSection(details) {
-  if (details.open) openSections.add(details.dataset.sec); else openSections.delete(details.dataset.sec);
+export function showCatalog(body, L, cat) {
+  catalogSection = cat;
+  for (const chip of $$('[data-gsec]', body)) { const on = chip.dataset.gsec === cat; chip.classList.toggle('on', on); chip.setAttribute('aria-selected', on); }
+  const grid = $('[data-grid="catalog"]', body);
+  grid.innerHTML = catalogTiles(L, cat);
+  reduce || grid.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.19,1,.22,1)' });
+  $(`[data-gsec="${cat}"]`, body)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduce ? 'auto' : 'smooth' });
 }
 
 /* ── обычный список и сборы: группы строк ── */
@@ -177,7 +203,8 @@ export function rowHTML(L, x) {
     .replace(/<input class="st-in"[^>]*>/, x.item.source === 'manual' || x.item.edited
       ? `<button class="chip pkrem${x.item.remember ? ' on' : ''}" data-remember aria-pressed="${!!x.item.remember}">Брать всегда</button>` : '');
   const note = [x.group, x.item.note].filter(Boolean).join(' · ');
-  return note ? html.replace('<span class="ltw">', `<span class="ltw" data-note="${esc2(note)}">`) : html;
+  html = html.replace('class="lrow', 'class="lrow pkrow');
+  return note ? html.replace(/(<span class="lt">[^<]*<\/span>)/, match => `${match}<small class="lnote">${esc2(note)}</small>`) : html;
 }
 export function rowsBody(L, anim = true) {
   const a = anim ? ' in' : '';
