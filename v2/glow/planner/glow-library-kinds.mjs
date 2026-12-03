@@ -1,0 +1,454 @@
+/* Виды списков: обычный, «Продукты» (каталог плитками) и «Сборы» (поездка + ИИ).
+   Вид списка сервер не хранит — продукты узнаются по названию («Продукты», «Продукты · Дача»),
+   сборы — по заметке с полем packing. */
+import PackingCore from './packing-core.mjs';
+import { getModuleHost } from './runtime-session.js';
+import { libraryLease, newId, record, rowId, saveRecord } from './glow-library-store.mjs';
+
+export { PackingCore };
+export const groceryTitle = /^(продукты|покупки|список покупок)(\s*[·•:—–-].*)?$|^для .+ · \d+ порц\.$/i;
+export const isGroceryTitle = title => groceryTitle.test(String(title || '').trim());
+
+/* ── каталог продуктов: свои разделы и названия ── */
+Object.assign(LG, {
+  spice: LI('<path d="M9 3.5h6v3H9zM8 6.5h8l1 3v10a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5v-10Z"/><path d="M10 13h4M10 16h4"/>'),
+  frozen: LI('<path d="M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9"/><path d="M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>'),
+  sweet: LI('<circle cx="12" cy="12" r="4.5"/><path d="M7.5 12 3.5 9v6ZM16.5 12l4-3v6Z"/>'),
+  care: LI('<rect x="7" y="7" width="10" height="13.5" rx="3"/><path d="M10 7V4h4v3M12 11v5M9.5 13.5h5"/>'),
+  pet: LI('<circle cx="7" cy="10" r="1.6"/><circle cx="10.5" cy="6.5" r="1.6"/><circle cx="14.5" cy="6.5" r="1.6"/><circle cx="18" cy="10" r="1.6"/><path d="M8 17c0-3 2-5 4.5-5S17 14 17 17c0 2-2 2.5-4.5 1.5C10 19.5 8 19 8 17Z"/>'),
+  shoe: LI('<path d="M4 16.5V8h5l1.5 3 7 2a3 3 0 0 1 2.5 3v.5Z"/><path d="M4 19.5h16M10.5 11l-1 2.5M13 12l-1 2.5"/>'),
+  drop: LI('<path d="M12 3.5c3 4 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-7 6-11Z"/>'),
+  aid: LI('<rect x="4" y="7" width="16" height="13" rx="3"/><path d="M9 7V5h6v2M12 10.5v6M9 13.5h6"/>'),
+  plane: LI('<path d="M10.5 13.5 4 11l1.5-1.5 6 .5 4-4.5a1.8 1.8 0 0 1 2.5 2.5l-4.5 4 .5 6L12.5 19.5 10 13"/>'),
+  heart: LI('<path d="M12 19.5s-7.5-4.5-7.5-10A4 4 0 0 1 12 7.5a4 4 0 0 1 7.5 2c0 5.5-7.5 10-7.5 10Z"/>'),
+  cal: LI('<rect x="4" y="5.5" width="16" height="15" rx="3"/><path d="M8 3.5v4M16 3.5v4M4 10.5h16"/>'),
+  done2: LI('<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.8-5"/>'),
+});
+export const GSECTIONS = [['veg', 'Овощи и фрукты'], ['bread', 'Хлеб и выпечка'], ['milk', 'Молочное и яйца'], ['meat', 'Мясо и рыба'],
+  ['dry', 'Крупы и макароны'], ['spice', 'Соусы и специи'], ['frozen', 'Готовое и заморозка'], ['sweet', 'Сладкое и снеки'],
+  ['drink', 'Напитки'], ['home', 'Для дома'], ['care', 'Уход и аптека'], ['pet', 'Питомцам'], ['misc', 'Другое']];
+const catalogText = {
+  veg: 'Помидоры Огурцы Картофель Лук Морковь Чеснок Капуста Перец Кабачки Зелень Салат Авокадо Лимоны Яблоки Бананы Апельсины Груши Виноград Ягоды Грибы',
+  bread: 'Хлеб Батон Багет Лаваш Лепёшки Булочки Хлебцы Сухари Круассаны Пита',
+  milk: 'Молоко Кефир Ряженка Йогурт Сметана Творог Сыр Сливочное_масло Сливки Яйца Моцарелла Сырки',
+  meat: 'Курица Филе_курицы Говядина Свинина Фарш Индейка Колбаса Сосиски Ветчина Бекон Рыба Лосось Креветки Тунец',
+  dry: 'Гречка Рис Макароны Овсянка Мука Сахар Соль Булгур Чечевица Фасоль Нут Хлопья Мюсли Кускус',
+  spice: 'Подсолнечное_масло Оливковое_масло Кетчуп Майонез Горчица Соевый_соус Уксус Перец_молотый Паприка Томатная_паста Мёд Варенье',
+  frozen: 'Пельмени Вареники Пицца Замороженные_овощи Мороженое Наггетсы Блинчики Консервы Суп Готовый_обед',
+  sweet: 'Шоколад Печенье Конфеты Орехи Сухофрукты Чипсы Зефир Вафли Пряники Торт',
+  drink: 'Вода Минеральная_вода Сок Морс Кофе Чай Какао Лимонад Квас Пиво Вино Комбуча',
+  home: 'Губки Салфетки Бумажные_полотенца Туалетная_бумага Средство_для_посуды Стиральный_порошок Пакеты_для_мусора Фольга Пищевая_плёнка Батарейки Лампочки Свечи',
+  care: 'Зубная_паста Зубная_щётка Шампунь Гель_для_душа Мыло Дезодорант Крем Бритвы Ватные_диски Пластырь Витамины Обезболивающее',
+  pet: 'Корм_для_кошки Корм_для_собаки Наполнитель Лакомство_для_питомца Пелёнки',
+};
+const catalogUnits = { Молоко: 'л', Кефир: 'л', Ряженка: 'л', Вода: 'л', Сок: 'л', Сыр: 'г', Фарш: 'г', Картофель: 'кг', Яблоки: 'кг', Бананы: 'кг', Курица: 'кг' };
+CATALOG.splice(0, CATALOG.length, ...Object.entries(catalogText).flatMap(([cat, names]) =>
+  names.split(' ').map(name => name.replace(/_/g, ' ')).map(name => [name, cat, catalogUnits[name] || 'шт'])));
+GCAT.splice(0, GCAT.length, ...GSECTIONS);
+const stem = value => norm(value).replace(/[^a-zа-я0-9 ]/g, '').trim();
+export function groceryCatOf(name) {
+  const key = stem(name);
+  if (!key) return 'misc';
+  const exact = CATALOG.find(([known]) => stem(known) === key);
+  if (exact) return exact[1];
+  // «Молоко 3,2 %», «Помидоры черри» — по началу названия; длинное совпадение важнее короткого.
+  const near = CATALOG.filter(([known]) => { const k = stem(known); return key.startsWith(k + ' ') || k.startsWith(key + ' ')
+    || (k.length > 4 && key.slice(0, k.length - 1) === k.slice(0, -1)); })
+    .sort((a, b) => b[0].length - a[0].length)[0];
+  return near?.[1] || 'misc';
+}
+
+/* ── разделы сборов ── */
+const packGlyph = { documents: 'docs', tech: 'tech', clothes: 'wear', shoes: 'shoe', hygiene: 'drop', medicines: 'aid', road: 'plane',
+  personal: 'heart', before: 'cal', final: 'done2' };
+export const PACK_SECTIONS = PackingCore.PACKING_SECTIONS.map(section => [section.id, section.label, LG[packGlyph[section.id]] || LG.misc]);
+
+const style = document.createElement('style');
+style.textContent = `
+  .ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;padding:4px 4px 8px}
+  .ggrid:empty{display:none}
+  .gempty{margin:0;padding:4px 10px 12px;font-size:13px;color:var(--faint)}
+  .ggrid:not(:empty)+.gempty{display:none}
+  .lgrp[hidden]{display:none}
+  .gt{position:relative;min-width:0;height:92px;padding:8px 6px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    font:600 12px/1.2 Manrope,sans-serif;color:rgba(255,255,255,.86);text-align:center;background:rgba(255,255,255,.05);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 0 0 1px rgba(255,255,255,.05);
+    transition:background .35s var(--ease),box-shadow .35s var(--ease),color .3s,opacity .3s;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+  .gt b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%;font-weight:700;overflow-wrap:anywhere}
+  .gt small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:700;color:var(--a4)}
+  .gt small:empty{display:none}
+  .gt .tg svg{width:26px;height:26px;color:#fff;filter:drop-shadow(0 0 6px var(--a3))}
+  .gt.on{color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.03)),radial-gradient(120% 95% at 50% 120%,color-mix(in srgb,var(--a3) 75%,transparent),transparent 75%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 8px 22px color-mix(in srgb,var(--a3) 22%,transparent)}
+  .gt.off{opacity:.6}
+  .gt.off .tg svg{filter:none;color:var(--muted)}
+  .gt:active{transform:scale(.94)}
+  .gsec>summary{list-style:none;cursor:pointer}
+  .gsec>summary::-webkit-details-marker{display:none}
+  .gsec>summary .gchev{width:20px;height:20px;color:var(--faint);transition:transform .35s var(--ease)}
+  .gsec[open]>summary .gchev{transform:rotate(180deg)}
+  .lgh em{font-style:normal;font-size:12.5px;font-weight:700;color:var(--faint);font-variant-numeric:tabular-nums}
+  .pkadd{width:32px;height:32px;border-radius:11px;display:grid;place-items:center;color:var(--muted)}
+  .pkadd svg{width:17px;height:17px}
+  .pkadd.on{color:var(--a4);background:rgba(255,255,255,.07)}
+  .ltw[data-note]{flex-wrap:wrap}
+  .ltw[data-note]::after{content:attr(data-note);flex-basis:100%;margin:-8px 0 10px;font-size:12px;font-weight:600;color:var(--faint)}
+  .pkrem{height:34px;margin-right:auto}
+  .pktrip{border-radius:26px;padding:14px 16px;display:grid;gap:10px}
+  .pktrip .pkd{display:flex;flex-wrap:wrap;gap:6px}
+  .pktrip .pill{display:inline-flex;align-items:center;gap:5px}
+  .pktrip .pka{display:flex;gap:8px;flex-wrap:wrap}
+  .pktrip .pka .btn{flex:1 1 0;min-width:0;padding-inline:10px}
+  .pktrip .pill svg{width:14px;height:14px;flex:none;color:var(--a4)}
+  .qchip.pkq.empty{opacity:0}
+  .pkst{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--muted)}
+  .pkst.err{color:#ffb4a8}
+  .pkst button{margin-left:auto;font-weight:700;color:var(--a4)}
+  .pkspin{width:16px;height:16px;flex:none;border-radius:50%;border:2px solid color-mix(in srgb,var(--a3) 35%,transparent);border-top-color:var(--a4);animation:pkspin .9s linear infinite}
+  @keyframes pkspin{to{transform:rotate(360deg)}}
+  .pkempty{display:grid;gap:12px;justify-items:center;text-align:center;padding:22px 18px;border-radius:26px;color:var(--muted);font-size:14px}
+  .pkredo{justify-self:center;display:inline-flex;align-items:center;gap:6px;padding:10px 14px;font-weight:700;color:var(--a4)}
+  .pkredo svg{width:16px;height:16px}
+  .lkind{display:grid;gap:8px}
+  .lkind button{display:grid;grid-template-columns:44px 1fr;align-items:center;gap:4px 12px;padding:12px 14px;border-radius:22px;text-align:left}
+  .lkind .lic{grid-row:span 2;width:44px;height:44px;border-radius:15px;display:grid;place-items:center;color:var(--a4);background:rgba(255,255,255,.06)}
+  .lkind .lic svg{width:22px;height:22px}
+  .lkind b{font-size:15.5px}
+  .lkind small{font-size:12.5px;color:var(--muted)}
+  .lkind button.on{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a3) 65%,transparent),0 0 18px color-mix(in srgb,var(--a3) 22%,transparent)}
+  .pklab{padding:6px 4px 0;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}
+  .pkch{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
+  .pkrow2{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
+  .pkerr{margin:0;min-height:0;font-size:13px;color:#ffb4a8}
+  .pkerr:empty{display:none}
+  .pknote{margin:0;padding:0 6px;font-size:12px;color:var(--faint)}
+  .pkmem{display:grid;gap:6px}
+  .pkmem .row{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:18px}
+  .pkmem .row span{flex:1;min-width:0}
+  .pkmem .row small{display:block;color:var(--faint);font-size:12px}
+  .pkmem .row button{font-weight:700;color:var(--muted)}
+  @media (prefers-reduced-motion:reduce){.pkspin{animation:none}.gt,.gsec>summary .gchev{transition:none}}
+`;
+document.head.append(style);
+
+/* ── «Продукты»: плитки ── */
+const chevron = LI('<path d="m6 9 6 6 6-6"/>');
+export const tileHTML = x => `<button class="gt ${x.done ? 'off' : 'on'}" data-gi="${x.id}" aria-label="${x.done ? 'Снова купить' : 'Куплено'}: ${esc2(x.t)}${x.spec ? ', ' + esc2(x.spec) : ''}"><span class="tg">${LG[x.cat] || LG.misc}</span><b>${esc2(x.t)}</b><small>${esc2(x.spec || '')}</small></button>`;
+const catTile = (name, cat, on) => `<button class="gt${on ? ' on' : ''}" data-gc="${esc2(name)}" aria-pressed="${on}"><span class="tg">${LG[cat] || LG.misc}</span><b>${esc2(name)}</b></button>`;
+const openSections = new Set(['veg', 'milk']);
+export const recentOrder = items => items.filter(x => x.done).sort((a, b) => (b.item.doneAt || 0) - (a.item.doneAt || 0));
+
+export function groceryBody(L, anim = true) {
+  const a = anim ? ' in' : '';
+  const active = L.items.filter(x => !x.done);
+  const recent = recentOrder(L.items).slice(0, 30);
+  const has = new Set(active.map(x => norm(x.t)));
+  let j = 0;
+  const delay = () => `style="animation-delay:${80 + j++ * 50}ms"`;
+  return `<div class="glass lgrp${a}" data-g="buy" ${delay()}><div class="lgh"><span class="gic">${LG.grocery}</span><b>Купить</b></div>
+      <div class="ggrid" data-grid="buy">${active.map(tileHTML).join('')}</div><p class="gempty">Выбери продукты в каталоге ниже или напиши свой</p></div>
+    <div class="glass lgrp dg${a}" data-g="recent" ${recent.length ? '' : 'hidden'} ${delay()}><div class="lgh"><b>Недавние</b><button class="lclear" data-clear>Убрать</button></div>
+      <div class="ggrid" data-grid="recent">${recent.map(tileHTML).join('')}</div></div>
+    ${GSECTIONS.filter(([cat]) => cat !== 'misc').map(([cat, name]) => `<details class="glass lgrp gsec${a}" data-sec="${cat}" ${openSections.has(cat) ? 'open' : ''} ${delay()}>
+      <summary class="lgh"><span class="gic">${LG[cat]}</span><b>${name}</b><span class="gchev">${chevron}</span></summary>
+      <div class="ggrid">${CATALOG.filter(([, c]) => c === cat).map(([n]) => catTile(n, cat, has.has(norm(n)))).join('')}</div></details>`).join('')}`;
+}
+export function rememberSection(details) {
+  if (details.open) openSections.add(details.dataset.sec); else openSections.delete(details.dataset.sec);
+}
+
+/* ── обычный список и сборы: группы строк ── */
+const plural = (n, one, few, many) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? one : m >= 2 && m <= 4 && (h < 12 || h > 14) ? few : many; };
+export function groupKey(L, x) { return x.done ? 'done' : L.packing ? x.cat : 'all'; }
+export function groupOrder(L) { return [...(L.packing ? PACK_SECTIONS.map(([id]) => id) : ['all']), 'done']; }
+export function groupShell(L, key, rows = '', anim = '') {
+  if (key === 'done') return `<div class="glass lgrp dg${anim}" data-g="done"><div class="lgh"><b>${doneLabel(L)}</b><button class="lclear" data-clear>Убрать</button></div>${rows}</div>`;
+  if (!L.packing) return `<div class="glass lgrp${anim}" data-g="${key}">${rows}</div>`;
+  const [, label, glyph] = PACK_SECTIONS.find(([id]) => id === key) || [key, 'Разное', LG.misc];
+  return `<div class="glass lgrp${anim}" data-g="${key}"><div class="lgh"><span class="gic">${glyph}</span><b>${label}</b><em data-cnt></em>
+    <button class="pkadd" data-pkadd="${key}" aria-label="Добавить в «${label}»">${ic.plus}</button></div>${rows}</div>`;
+}
+export function rowHTML(L, x) {
+  let html = lrow(L, x);
+  if (!L.packing) return html;
+  const q = x.q || 1;
+  html = html.replace(/<button class="qchip[^>]*>[^<]*<\/button>/, `<button class="qchip pkq${q > 1 ? '' : ' empty'}" data-q aria-label="Количество: ${q}">${q > 1 ? '× ' + q : '＋'}</button>`)
+    .replace(/<button data-unit[^>]*>[^<]*<\/button>/, '')
+    .replace(/<input class="st-in"[^>]*>/, x.item.source === 'manual' || x.item.edited
+      ? `<button class="chip pkrem${x.item.remember ? ' on' : ''}" data-remember aria-pressed="${!!x.item.remember}">Брать всегда</button>` : '');
+  const note = [x.group, x.item.note].filter(Boolean).join(' · ');
+  return note ? html.replace('<span class="ltw">', `<span class="ltw" data-note="${esc2(note)}">`) : html;
+}
+export function rowsBody(L, anim = true) {
+  const a = anim ? ' in' : '';
+  let html = L.packing ? packingHead(L) : '';
+  let j = 0;
+  for (const key of groupOrder(L)) {
+    const rows = L.items.filter(x => groupKey(L, x) === key);
+    if (!rows.length) continue;
+    html += groupShell(L, key, rows.map(x => rowHTML(L, x)).join(''), a).replace('<div ', `<div style="animation-delay:${80 + j++ * 60}ms" `);
+  }
+  if (!L.items.length && !L.packing) html = '<div class="glass empty in">Список пуст</div>';
+  return html;
+}
+export function paintCounts(screen) {
+  const L = listById(S.list);
+  if (!L?.packing) return;
+  for (const em of $$('#lbody [data-g] [data-cnt]', screen)) {
+    const key = em.closest('[data-g]').dataset.g;
+    const all = L.items.filter(x => x.cat === key);
+    const text = all.length ? `${all.filter(x => x.done).length}/${all.length}` : '';
+    if (em.textContent !== text) em.textContent = text;
+  }
+}
+
+/* ── сборы: шапка поездки, состояние ИИ ── */
+const transports = [['plane', 'Самолёт'], ['train', 'Поезд'], ['car', 'Машина'], ['other', 'Другое']];
+const baggages = [['backpack', 'Рюкзак'], ['cabin', 'Ручная кладь'], ['checked', 'Чемодан']];
+const activityNames = [['city', 'Город'], ['beach', 'Море'], ['nature', 'Природа'], ['work', 'Работа']];
+const label = (pairs, value) => pairs.find(([v]) => v === value)?.[1] || '';
+const dateLabel = value => value ? new Date(value + 'T12:00:00Z').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : '';
+const jobs = new Map();
+const STALE = 90000;
+function packDoc(L) { try { return PackingCore.normalizePacking(L.record.packing); } catch { return null; } }
+function packStatus(L, doc) {
+  const age = Date.now() - Date.parse(doc.generationStartedAt || '');
+  const running = jobs.has(L.record.id) || doc.generating && Number.isFinite(age) && age < STALE;
+  if (running) return '<div class="pkst" role="status"><span class="pkspin" aria-hidden="true"></span><span>Составляю список под поездку…</span></div>';
+  if (doc.generationError || doc.generating) return `<div class="pkst err" role="status"><span>${esc2(doc.generationError || 'Составление прервалось. Прежний список сохранён.')}</span><button type="button" data-pkgen>Повторить</button></div>`;
+  if (doc.generatedFor && doc.generatedFor !== PackingCore.packingConfigKey(doc.config)) return '<div class="pkst" role="status"><span>Поездка изменилась</span><button type="button" data-pkgen>Обновить список</button></div>';
+  return '';
+}
+function packingHead(L) {
+  const doc = packDoc(L);
+  if (!doc) return '<div class="glass empty in">Обнови приложение, чтобы открыть эти сборы</div>';
+  const c = doc.config;
+  const when = [dateLabel(c.startOn), `${c.days} ${plural(c.days, 'день', 'дня', 'дней')}`].filter(Boolean).join(' · ');
+  const pills = [label(transports, c.transport), label(baggages, c.baggage), ...c.activities.map(a => label(activityNames, a)),
+    c.laundryEvery ? `стирка раз в ${c.laundryEvery} ${plural(c.laundryEvery, 'день', 'дня', 'дней')}` : 'без стирки'].filter(Boolean);
+  const busy = jobs.has(L.record.id);
+  return `<div class="glass pktrip in" data-pktrip><div class="pkd"><span class="pill">${LG.plane}${esc2(c.destination || 'Куда — не указано')}</span>${when ? `<span class="pill">${when}</span>` : ''}
+      ${pills.map(p => `<span class="pill">${esc2(p)}</span>`).join('')}</div>
+    ${packStatus(L, doc)}
+    <div class="pka"><button class="btn glass" type="button" data-pktrip-edit>Поездка</button><button class="btn glass" type="button" data-pkmem>Личные вещи</button></div></div>
+    ${L.items.length ? '' : `<div class="glass pkempty in"><span>ИИ подберёт вещи под направление, сроки, багаж и планы. Свои пункты можно добавить в любой раздел.</span>
+      <button class="btn main" type="button" data-pkgen ${busy ? 'disabled' : ''}>Составить список</button></div>`}`;
+}
+export function packingTail(L) {
+  return L.packing && L.items.length ? `<button class="pkredo" type="button" data-pkgen ${jobs.has(L.record.id) ? 'disabled' : ''}>${LG.done2}Пересобрать с ИИ</button>` : '';
+}
+
+const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const packTitle = doc => doc.config.destination ? `Сборы · ${doc.config.destination}`.slice(0, 120) : 'Сборы';
+function refreshList(noteId) {
+  if (curId() !== 'list' || fromList(S.list) !== noteId) return;
+  const screen = $('.screen[data-s="list"]');
+  if (!$('#lbody [data-it] .lt[contenteditable="true"], #lbody .st-in:focus', screen)) lFlip(screen);
+}
+const fromList = id => { try { return decodeURIComponent(id); } catch { return id; } };
+async function savePacking(noteId, change) {
+  return saveRecord('notes', noteId, target => {
+    const next = PackingCore.normalizePacking({ ...change(PackingCore.normalizePacking(target.packing)), hierarchyVersion: 1 });
+    target.packing = next;
+    target.title = packTitle(next);
+    target.description = PackingCore.packingText(next);
+  });
+}
+
+export async function generatePacking(noteId) {
+  if (jobs.has(noteId)) return;
+  const lease = libraryLease();
+  const current = () => record('notes', noteId)?.packing;
+  let doc;
+  try {
+    doc = PackingCore.normalizePacking(current());
+    doc.config = PackingCore.normalizeTrip(doc.config, true);
+  } catch (error) {
+    toast(error.message || 'Проверь параметры поездки');
+    const L = LISTS.find(list => list.record.id === noteId);
+    if (L) openTripSheet(L);
+    return;
+  }
+  const requestId = crypto.randomUUID();
+  const inputKey = PackingCore.packingConfigKey(doc.config);
+  jobs.set(noteId, requestId);
+  refreshList(noteId);
+  let host;
+  try {
+    host = await getModuleHost('packing');
+    // Личные вещи («Брать всегда») кладутся в список до ИИ, чтобы он их не дублировал.
+    try {
+      const memory = await host.request('memory', { op: 'list' });
+      const imported = PackingCore.importPackingMemory(current(), memory?.items ?? memory ?? []);
+      if (imported.items.length !== PackingCore.normalizePacking(current()).items.length) await savePacking(noteId, () => imported);
+    } catch { /* без памяти список всё равно составится */ }
+    if (lease !== libraryLease()) return;
+    await savePacking(noteId, packing => ({ ...packing, requestId, generating: true, generationStartedAt: new Date().toISOString(), generationError: '' }));
+    const result = await host.request('generate', { config: doc.config, existingItems: PackingCore.normalizePacking(current()).items });
+    if (lease !== libraryLease()) return;
+    const latest = PackingCore.normalizePacking(current());
+    if (latest.requestId !== requestId || PackingCore.packingConfigKey(latest.config) !== inputKey || result?.inputKey !== inputKey) return;
+    const ok = await savePacking(noteId, packing => packing.requestId === requestId
+      ? PackingCore.applyPackingPlan(packing, result.plan, inputKey) : packing);
+    if (!ok) throw Error('save');
+  } catch {
+    if (lease === libraryLease() && current()) await savePacking(noteId, packing => packing.requestId === requestId || !packing.requestId
+      ? { ...packing, generating: false, generationError: 'Не получилось составить список. Твои пункты сохранены.' } : packing);
+  } finally {
+    if (jobs.get(noteId) === requestId) jobs.delete(noteId);
+    refreshList(noteId);
+  }
+}
+
+function tripForm(c, generated, existing) {
+  const choice = (field, pairs, picked) => `<div class="chips pkch" data-field="${field}">${pairs.map(([v, l]) => {
+    const on = Array.isArray(picked) ? picked.includes(v) : picked === v;
+    return `<button type="button" class="chip${on ? ' on' : ''}" data-v="${v}" aria-pressed="${on}">${l}</button>`; }).join('')}</div>`;
+  return `<form class="glow-record pkform" novalidate>
+    <label class="glass syq"><small>Куда едем</small><input name="destination" maxlength="180" placeholder="Город, страна или маршрут" value="${esc2(c.destination)}" autocomplete="off" enterkeyhint="next"></label>
+    <div class="pkrow2"><label class="glass syq"><small>Когда</small><input name="startOn" type="date" value="${esc2(c.startOn)}"></label>
+      <label class="glass syq"><small>Дней</small><input name="days" type="number" inputmode="numeric" min="1" max="365" value="${c.days}"></label></div>
+    <div class="pklab">Как добираемся</div>${choice('transport', transports, c.transport)}
+    <div class="pklab">Багаж</div>${choice('baggage', baggages, c.baggage)}
+    <div class="pklab">Что планируем</div>${choice('activities', activityNames, c.activities)}
+    <label class="glass syq"><small>Стирка раз в столько дней · 0 — без стирки</small><input name="laundryEvery" type="number" inputmode="numeric" min="0" max="14" value="${c.laundryEvery}"></label>
+    <label class="glass syq"><small>Что ещё учесть</small><textarea name="special" rows="2" maxlength="500" placeholder="Особые занятия, погода, личные вещи">${esc2(c.special)}</textarea></label>
+    <p class="pkerr" role="alert"></p>
+    <div class="mact"><button class="btn main" type="submit">${generated ? 'Обновить список' : 'Составить список'}</button>${existing ? '<button class="btn glass" type="button" data-trip-save>Сохранить</button>' : ''}</div>
+    <p class="pknote">ИИ кладёт только нужное — без повторов и запасов «на всякий случай». Свои пункты и отметки сохраняются.</p></form>`;
+}
+function bindTripForm(form, initial, submit) {
+  const picked = { transport: initial.transport, baggage: initial.baggage, activities: [...initial.activities] };
+  for (const group of $$('[data-field]', form)) group.onclick = event => {
+    const button = event.target.closest('[data-v]');
+    if (!button) return;
+    const field = group.dataset.field, value = button.dataset.v;
+    if (field === 'activities') picked.activities = picked.activities.includes(value) ? picked.activities.filter(v => v !== value) : [...picked.activities, value];
+    else picked[field] = value;
+    for (const b of $$('[data-v]', group)) {
+      const on = field === 'activities' ? picked.activities.includes(b.dataset.v) : picked[field] === b.dataset.v;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+    }
+  };
+  const read = () => {
+    const data = new FormData(form);
+    return PackingCore.normalizeTrip({ ...picked, endOn: '', destination: String(data.get('destination') || ''),
+      startOn: String(data.get('startOn') || ''), days: String(data.get('days') || ''), laundryEvery: String(data.get('laundryEvery') || ''),
+      special: String(data.get('special') || '') }, true);
+  };
+  const run = generate => {
+    const error = $('.pkerr', form);
+    let config;
+    try { config = read(); } catch (e) { error.textContent = e.message; return; }
+    error.textContent = '';
+    for (const b of $$('.mact button', form)) b.disabled = true;
+    Promise.resolve(submit(config, generate)).finally(() => { if (form.isConnected) for (const b of $$('.mact button', form)) b.disabled = false; });
+  };
+  form.onsubmit = event => { event.preventDefault(); run(true); };
+  const save = $('[data-trip-save]', form);
+  if (save) save.onclick = () => run(false);
+}
+
+export function openTripSheet(L) {
+  const doc = packDoc(L);
+  if (!doc) return;
+  const noteId = L.record.id;
+  openSy(`<div class="syh">Поездка<small>Сборы</small></div>${tripForm(doc.config, !!doc.generatedFor, true)}`, sheet => {
+    bindTripForm($('form', sheet), doc.config, async (config, generate) => {
+      const ok = await savePacking(noteId, packing => {
+        const changed = PackingCore.packingConfigKey(config) !== PackingCore.packingConfigKey(packing.config);
+        const next = { ...packing, config };
+        if (changed) { next.generating = false; delete next.requestId; delete next.generationError; jobs.delete(noteId); }
+        return next;
+      });
+      if (!ok) { toast('Не удалось сохранить поездку'); return; }
+      closeSy();
+      refreshList(noteId);
+      setHead('list', 0);
+      if (generate) void generatePacking(noteId);
+    });
+  });
+}
+
+export function openPackingMemory() {
+  openSy('<div class="syh">Личные вещи<small>Сборы</small></div><div class="pkmem"><div class="glass empty">Загружаю…</div></div>', async sheet => {
+    const box = $('.pkmem', sheet);
+    let host;
+    const paint = rows => {
+      if (!box.isConnected) return;
+      box.innerHTML = rows.length ? rows.map(row => `<div class="glass row" data-mem="${esc2(row.id)}"><span>${esc2(row.text)}${row.quantity > 1 ? ' × ' + row.quantity : ''}
+        <small>${esc2(PackingCore.PACKING_SECTIONS.find(s => s.id === row.section)?.label || '')}</small></span><button type="button" data-forget>Забыть</button></div>`).join('')
+        + '<p class="pknote">Эти вещи попадут в каждый новый список сборов. Чтобы добавить вещь, открой её в списке и нажми «Брать всегда».</p>'
+        : '<div class="glass empty">Пока пусто. Открой свой пункт в сборах и нажми «Брать всегда».</div>';
+    };
+    try {
+      host = await getModuleHost('packing');
+      const answer = await host.request('memory', { op: 'list' });
+      paint(PackingCore.normalizePackingMemory(answer?.items ?? answer ?? []));
+    } catch { if (box.isConnected) box.innerHTML = '<div class="glass empty">Не удалось загрузить личные вещи</div>'; return; }
+    box.onclick = async event => {
+      const button = event.target.closest('[data-forget]');
+      if (!button) return;
+      button.disabled = true;
+      try {
+        const answer = await host.request('memory', { op: 'forget', id: button.closest('[data-mem]').dataset.mem });
+        paint(PackingCore.normalizePackingMemory(answer?.items ?? answer ?? []));
+      } catch { button.disabled = false; toast('Не удалось забыть вещь'); }
+    };
+  });
+}
+
+/* ── «+»: выбор вида списка ── */
+const kinds = [['plain', 'Обычный', 'Дела и пункты с подпунктами'], ['grocery', 'Продукты', 'Каталог плитками, недавние покупки'],
+  ['travel', 'Сборы', 'Поездка: ИИ соберёт вещи под направление и сроки']];
+export function openNewList() {
+  let kind = 'plain';
+  const lease = libraryLease();
+  const nameForm = () => `<form class="glow-record" data-newname><label class="glass syq"><small>Название</small>
+      <input name="title" maxlength="120" autocomplete="off" enterkeyhint="done" placeholder="${kind === 'grocery' ? 'Продукты' : 'Например, ремонт в студии'}"></label>
+      <div class="mact"><button class="btn main" type="submit">Создать</button></div></form>`;
+  openSy(`<div class="syh">Новый список</div><div class="lkind" role="radiogroup" aria-label="Вид списка">${kinds.map(([id, name, hint]) =>
+    `<button type="button" class="glass${id === kind ? ' on' : ''}" data-kind="${id}" role="radio" aria-checked="${id === kind}"><span class="lic">${LG[id]}</span><b>${name}</b><small>${hint}</small></button>`).join('')}</div>
+    <div data-kindbody>${nameForm()}</div>`, sheet => {
+    const body = $('[data-kindbody]', sheet);
+    const bindName = () => {
+      const form = $('form', body);
+      form.onsubmit = async event => {
+        event.preventDefault();
+        if (lease !== libraryLease()) return;
+        let title = String(new FormData(form).get('title') || '').trim().replace(/\s+/g, ' ');
+        if (kind === 'grocery') title = !title || isGroceryTitle(title) ? title || 'Продукты' : `Продукты · ${title}`;
+        if (!title) { kbFocus($('input', form)); return; }
+        $('button', form).disabled = true;
+        const id = await saveRecord('lists', newId(), target => { target.title = title.slice(0, 200); target.items = []; }, { create: true });
+        if (!id) { if (form.isConnected) $('button', form).disabled = false; toast('Не удалось создать список'); return; }
+        closeSy();
+        S.list = rowId(id);
+        go('list');
+        setTimeout(() => kbFocus($('#lin')), 560);
+      };
+    };
+    const blank = { destination: '', startOn: today(), endOn: '', days: 7, transport: 'plane', baggage: 'cabin', laundryEvery: 5, activities: ['city'], special: '' };
+    const choose = next => {
+      kind = next;
+      for (const b of $$('[data-kind]', sheet)) { b.classList.toggle('on', b.dataset.kind === kind); b.setAttribute('aria-checked', b.dataset.kind === kind); }
+      if (kind === 'travel') {
+        body.innerHTML = tripForm(blank, false, false);
+        bindTripForm($('form', body), blank, async config => {
+          const packing = PackingCore.normalizePacking({ version: 1, id: crypto.randomUUID(), hierarchyVersion: 1, config, items: [], removedKeys: [] });
+          const id = await saveRecord('notes', newId(), target => Object.assign(target, {
+            title: packTitle(packing), description: PackingCore.packingText(packing), packing, created: today(), items: [], tags: [], versions: [] }), { create: true });
+          if (!id) { toast('Не удалось создать сборы'); return; }
+          closeSy();
+          S.list = rowId(id);
+          go('list');
+          void generatePacking(id);
+        });
+      } else { body.innerHTML = nameForm(); bindName(); }
+      stagger(body);
+    };
+    $('.lkind', sheet).onclick = event => { const b = event.target.closest('[data-kind]'); if (b && b.dataset.kind !== kind) choose(b.dataset.kind); };
+    bindName();
+  });
+}
