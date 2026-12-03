@@ -1,6 +1,7 @@
 /* Виды списков: обычный, «Продукты» (каталог плитками) и «Сборы» (поездка + ИИ).
    Вид списка сервер не хранит — продукты узнаются по названию («Продукты», «Продукты · Дача»),
    сборы — по заметке с полем packing. */
+import { groceryArt } from './glow-grocery-art.mjs';
 import PackingCore from './packing-core.mjs';
 import { getModuleHost } from './runtime-session.js';
 import { libraryLease, newId, record, rowId, saveRecord } from './glow-library-store.mjs';
@@ -27,29 +28,13 @@ Object.assign(LG, {
 export const GSECTIONS = [['veg', 'Овощи и фрукты'], ['bread', 'Хлеб и выпечка'], ['milk', 'Молочное и яйца'], ['meat', 'Мясо и рыба'],
   ['dry', 'Крупы и макароны'], ['spice', 'Соусы и специи'], ['frozen', 'Готовое и заморозка'], ['sweet', 'Сладкое и снеки'],
   ['drink', 'Напитки'], ['home', 'Для дома'], ['care', 'Уход и аптека'], ['pet', 'Питомцам'], ['misc', 'Другое']];
-// Каждый продукт со своей картинкой (системный эмодзи), чтобы плитки различались с одного взгляда, как на полке.
-const catalogText = {
-  veg: 'Помидоры=🍅 Огурцы=🥒 Картофель=🥔 Лук=🧅 Морковь=🥕 Чеснок=🧄 Капуста=🥬 Перец=🫑 Кабачки=🥒 Зелень=🌿 Салат=🥗 Авокадо=🥑 Лимоны=🍋 Яблоки=🍎 Бананы=🍌 Апельсины=🍊 Груши=🍐 Виноград=🍇 Ягоды=🫐 Грибы=🍄',
-  bread: 'Хлеб=🍞 Батон=🥖 Багет=🥖 Лаваш=🫓 Лепёшки=🫓 Булочки=🥯 Хлебцы=🍘 Сухари=🍞 Круассаны=🥐 Пита=🥙',
-  milk: 'Молоко=🥛 Кефир=🥛 Ряженка=🥛 Йогурт=🍶 Сметана=🥣 Творог=🥣 Сыр=🧀 Сливочное_масло=🧈 Сливки=🥛 Яйца=🥚 Моцарелла=🧀 Сырки=🍫',
-  meat: 'Курица=🍗 Филе_курицы=🍗 Говядина=🥩 Свинина=🥓 Фарш=🥩 Индейка=🍗 Колбаса=🌭 Сосиски=🌭 Ветчина=🥓 Бекон=🥓 Рыба=🐟 Лосось=🍣 Креветки=🦐 Тунец=🐟',
-  dry: 'Гречка=🌾 Рис=🍚 Макароны=🍝 Овсянка=🥣 Мука=🌾 Сахар=🍬 Соль=🧂 Булгур=🌾 Чечевица=🫘 Фасоль=🫘 Нут=🫘 Хлопья=🥣 Мюсли=🥣 Кускус=🌾',
-  spice: 'Подсолнечное_масло=🌻 Оливковое_масло=🫒 Кетчуп=🍅 Майонез=🫙 Горчица=🌭 Соевый_соус=🍶 Уксус=🫙 Перец_молотый=🌶️ Паприка=🌶️ Томатная_паста=🥫 Мёд=🍯 Варенье=🍓',
-  frozen: 'Пельмени=🥟 Вареники=🥟 Пицца=🍕 Замороженные_овощи=🥦 Мороженое=🍦 Наггетсы=🍗 Блинчики=🥞 Консервы=🥫 Суп=🍲 Готовый_обед=🍱',
-  sweet: 'Шоколад=🍫 Печенье=🍪 Конфеты=🍬 Орехи=🥜 Сухофрукты=🍇 Чипсы=🍟 Зефир=🍡 Вафли=🧇 Пряники=🍪 Торт=🍰',
-  drink: 'Вода=💧 Минеральная_вода=🫧 Сок=🧃 Морс=🍹 Кофе=☕ Чай=🍵 Какао=☕ Лимонад=🥤 Квас=🍺 Пиво=🍺 Вино=🍷 Комбуча=🍹',
-  home: 'Губки=🧽 Салфетки=🧻 Бумажные_полотенца=🧻 Туалетная_бумага=🧻 Средство_для_посуды=🧴 Стиральный_порошок=🧺 Пакеты_для_мусора=🗑️ Фольга=🍽️ Пищевая_плёнка=🍽️ Батарейки=🔋 Лампочки=💡 Свечи=🕯️',
-  care: 'Зубная_паста=🪥 Зубная_щётка=🪥 Шампунь=🧴 Гель_для_душа=🧴 Мыло=🧼 Дезодорант=🧴 Крем=🧴 Бритвы=🪒 Ватные_диски=⚪ Пластырь=🩹 Витамины=💊 Обезболивающее=💊',
-  pet: 'Корм_для_кошки=🐱 Корм_для_собаки=🐶 Наполнитель=🪣 Лакомство_для_питомца=🦴 Пелёнки=🐾',
-};
-const catalogUnits = { Молоко: 'л', Кефир: 'л', Ряженка: 'л', Вода: 'л', Сок: 'л', Сыр: 'г', Фарш: 'г', Картофель: 'кг', Яблоки: 'кг', Бананы: 'кг', Курица: 'кг' };
-const emojiOf = new Map();
-CATALOG.splice(0, CATALOG.length, ...Object.entries(catalogText).flatMap(([cat, names]) => names.split(' ').map(token => {
-  const [raw, emoji] = token.split('=');
-  const name = raw.replace(/_/g, ' ');
-  emojiOf.set(name, emoji);
-  return [name, cat, catalogUnits[name] || 'шт'];
-})));
+const catalogUnits = { Молоко: 'л', Кефир: 'л', Ряженка: 'л', Вода: 'л', Сок: 'л', Сыр: 'г', Фарш: 'г', Картофель: 'кг', Яблоки: 'кг', Бананы: 'кг', Курица: 'кг', Вишня: 'кг', Гранаты: 'кг' };
+const productIcons = new Map();
+CATALOG.splice(0, CATALOG.length, ...Object.entries(groceryArt).flatMap(([cat, products]) =>
+  products.map(([name, silhouette, detail]) => {
+    productIcons.set(name, `<svg class="grocery-icon" aria-hidden="true" viewBox="0 0 26 26" fill="none" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(1 1)"><path class="gi-outline" d="${silhouette}"/><path class="gi-detail" d="${detail}"/></g></svg>`);
+    return [name, cat, catalogUnits[name] || 'шт'];
+  })));
 GCAT.splice(0, GCAT.length, ...GSECTIONS);
 const stem = value => norm(value).replace(/[^a-zа-я0-9 ]/g, '').trim();
 function catalogEntry(name) {
@@ -63,8 +48,10 @@ function catalogEntry(name) {
     .sort((a, b) => b[0].length - a[0].length)[0] || null;
 }
 export const groceryCatOf = name => catalogEntry(name)?.[1] || 'misc';
-export const pictureOf = (name, cat) => { const entry = catalogEntry(name); const emoji = entry && emojiOf.get(entry[0]);
-  return emoji ? `<span class="ge" aria-hidden="true">${emoji}</span>` : `<span class="tg">${LG[cat] || LG.misc}</span>`; };
+export function pictureOf(name, cat) {
+  return productIcons.get(name) || productIcons.get(catalogEntry(name)?.[0])
+    || `<span class="tg" aria-hidden="true">${LG[cat] || LG.misc}</span>`;
+}
 
 /* ── разделы сборов ── */
 const packGlyph = { documents: 'docs', tech: 'tech', clothes: 'wear', shoes: 'shoe', hygiene: 'drop', medicines: 'aid', road: 'plane',
@@ -74,8 +61,10 @@ export const PACK_SECTIONS = PackingCore.PACKING_SECTIONS.map(section => [sectio
 const style = document.createElement('style');
 style.textContent = `
   .ggrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:2px 2px 8px}
-  .gt .ge{font-size:27px;line-height:1;filter:saturate(.92)}
-  .gt.off .ge{filter:grayscale(.6);opacity:.75}
+  .gt .grocery-icon,#lsug .ltile .grocery-icon{width:28px;height:28px;flex:none;overflow:visible;filter:drop-shadow(0 0 3px rgba(255,155,68,.23))}
+  .grocery-icon .gi-outline{stroke:#fff0df;stroke-width:1.45;fill:rgba(255,155,68,.085)}
+  .grocery-icon .gi-detail{stroke:#ffad62;stroke-width:1.37}
+  .gt.off .grocery-icon{filter:none}
   .gchips{margin:0 -8px;padding:2px 10px 10px}
   .gchips .chip{height:34px;padding:0 13px;font-size:13px}
   .lfocus[hidden]{display:none}
@@ -96,7 +85,6 @@ style.textContent = `
   /* строка ввода: плотное стекло, чтобы список под ней не просвечивал */
   #lbar{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02)),rgba(16,12,20,.9);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%)}
   #lsug .ltile{width:72px;height:76px;gap:5px;font-size:11.5px;line-height:1.15;text-align:center;padding:4px}
-  #lsug .ltile .ge{font-size:25px;line-height:1}
   #lsug .ltile span:last-of-type{max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   #lsug .ltile.new{color:var(--a4)}
   #lsug .ltile.new svg{width:22px;height:22px}
