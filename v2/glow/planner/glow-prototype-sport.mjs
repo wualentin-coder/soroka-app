@@ -71,7 +71,7 @@ export function connectPrototypeSport() {
     settings: R.spset, preferences: R.spsetp, sport: bindSport, exercise: spExSheet };
   const readiness = new Map();
   const substitutions = new Map();
-  const openWeeks = new Map();
+  const openWeeks = new Map(), openDays = new Map();
   let swappingSchedule = false, suppressDragClick = 0;
   const dismissedTips = new Set(), dismissedShifts = new Set();
   let selectedDate, weekDays, history = [], generationId, openedSheet = 0, measurementId;
@@ -337,9 +337,9 @@ export function connectPrototypeSport() {
       const period = dateFormat.formatRange(dayTime(firstDay), dayTime(api.core().offsetDateKey(firstDay, 6)));
       const strength = rows.filter(row => row.raw?.kind !== 'splits').length;
       const count = `${strength} ${fnPl(strength, 'тренировка', 'тренировки', 'тренировок')}`;
-      const movable = rows.filter(row => row.date >= today && !row.finished && row.key !== activeKey());
+      const movable = rows.filter(row => row.raw?.kind !== 'splits' && row.date >= today && !row.finished && row.key !== activeKey());
       const canSwap = new Set(movable.length > 1 && new Set(movable.map(row => row.date)).size > 1 ? movable.map(row => row.key) : []);
-      const cards = rows.map(row => {
+      const card = (row, part = 0) => {
         const date = dayTime(row.date);
         const status = row.finished ? (row.doneDate && row.doneDate !== row.date ? 'сделано ' + dateFormat.format(dayTime(row.doneDate)) : 'сделано')
           : row.date === today ? 'сегодня' : 'по плану';
@@ -347,7 +347,22 @@ export function connectPrototypeSport() {
         const grip = canSwap.has(row.key) ? `<button type="button" class="sport-plan-grip" data-sport-grip aria-label="Поменять местами: ${label(row.title)}">
           ${I('<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3" stroke-linecap="round"/>')}
         </button>` : '';
-        return `<div class="sport-plan-row" data-sport-slot="${key}" data-date="${row.date}"><button type="button" class="rw" data-sport-workout="${key}"><span class="ic"><b>${date.getUTCDate()}</b></span><span><b>${label(row.title)}</b><small>${dayFormat.format(date)} · ${status}</small></span>${row.finished ? `<span class="spdone">${ic.check}</span>` : ic.chev.replace('<svg','<svg class="chev"')}</button>${grip}</div>`;
+        return `<div class="sport-plan-row" data-sport-slot="${key}" data-date="${row.date}"><button type="button" class="rw" data-sport-workout="${key}"><span class="ic"><b>${date.getUTCDate()}</b></span><span><b>${label(part ? String(row.title).replace(/^Мобилити · /, '') : row.title)}</b><small>${part ? `часть ${part} · ${row.finished ? 'сделано' : 'по желанию'}` : `${dayFormat.format(date)} · ${status}`}</small></span>${row.finished ? `<span class="spdone">${ic.check}</span>` : ic.chev.replace('<svg','<svg class="chev"')}</button>${grip}</div>`;
+      };
+      // Mobility day (04.12): its optional parts sit in one card that opens to the list.
+      const mobility = date => rows.filter(row => row.date === date && row.raw?.kind === 'splits');
+      const cards = rows.map(row => {
+        const parts = row.raw?.kind === 'splits' ? mobility(row.date) : [];
+        if (parts.length < 2) return card(row);
+        if (parts[0] !== row) return '';
+        const date = dayTime(row.date), done = parts.filter(part => part.finished).length;
+        const minutes = Math.round(parts.reduce((sum, part) => sum + part.exercises.reduce((total, item) =>
+          total + item.sets * ((item.raw?.mode === 'timed' ? item.raw.work_seconds : item.raw?.execution_seconds) || 40) + Math.max(0, item.sets - 1) * (item.raw?.rest_seconds || 0), 0), 0) / 60);
+        const key = `${plan?.id || ''}:${row.date}`;
+        const status = done === parts.length ? 'сделано' : done ? `сделано ${done} из ${parts.length}` : row.date === today ? 'сегодня · по желанию' : 'по желанию';
+        return `<details class="sport-plan-mobility" data-sport-mobility-day="${label(key)}"${openDays.get(key) ?? row.date === today ? ' open' : ''}>
+          <summary class="rw"><span class="ic"><b>${date.getUTCDate()}</b></span><span><b>Мобилити · ${parts.length} ${fnPl(parts.length, 'часть', 'части', 'частей')}</b><small>${dayFormat.format(date)} · ${status}${minutes ? ` · ≈ ${minutes} мин` : ''}</small></span>${done === parts.length ? `<span class="spdone">${ic.check}</span>` : ic.chev.replace('<svg','<svg class="chev"')}</summary>
+          <div class="sport-plan-mobility-parts">${parts.map((part, index) => card(part, index + 1)).join('')}</div></details>`;
       }).join('');
       return `<details class="glass list sport-plan-week" data-sport-plan-week="${label(key)}" data-current="${current}"${open ? ' open' : ''}>
         <summary><span class="ezt"><b>Неделя ${week + 1}</b><small>${period}</small></span>
@@ -445,29 +460,107 @@ export function connectPrototypeSport() {
     grip.onpointerup = grip.onpointercancel = grip.onlostpointercapture = end;
   }
 
+  // History (04.12): progress and records from the sets actually saved, not prototype samples.
+  let historySeries = [], historyExercise = null, historyCurve = null;
+  const kgText = value => String(Math.round(value * 10) / 10).replace('.', ',');
+  const setText2 = set => set.actual_kg != null && Number(set.actual_kg) > 0
+    ? kgText(Number(set.actual_kg)) + ' кг × ' + (set.actual_reps ?? '—')
+    : set.actual_reps != null ? '× ' + set.actual_reps : set.actual_seconds != null ? Number(set.actual_seconds) + ' с' : '—';
+  function historyData() {
+    const byId = new Map(api.modern.details().map(detail => [detail.session?.id, detail]));
+    const series = new Map(), sessions = new Map();
+    for (const row of history) {
+      const detail = byId.get(row.id);
+      if (!detail) continue;
+      const date = workoutHistoryDate(row, api.core().todayKey);
+      const plan = new Map((detail.session?.plan_snapshot?.workout?.blocks || []).flatMap(block =>
+        block.exercises.map(item => [item.plan_exercise_id, { name: item.name, warmup: block.type === 'warmup' }])));
+      const best = new Map(), shown = new Map();
+      for (const set of detail.projection?.sets || []) {
+        if (set.status !== 'confirmed') continue;
+        const item = plan.get(set.plan_exercise_id);
+        const name = set.performed_name || item?.name;
+        if (!name || item?.warmup) continue;
+        const key = set.exercise_id || name;
+        const kg = Number(set.actual_kg), reps = Number(set.actual_reps);
+        const value = kg > 0 && reps > 0 ? kg * (1 + reps / 30) : 0;
+        const top = shown.get(key);
+        if (!top || value > top.value || (!top.value && (Number(set.actual_reps) || Number(set.actual_seconds) || 0) > (Number(top.set.actual_reps) || Number(top.set.actual_seconds) || 0))) shown.set(key, { name, set, value });
+        if (value && (!best.has(key) || best.get(key).value < value)) best.set(key, { name, value });
+      }
+      sessions.set(row.id, { date, sets: [...shown.values()], record: false });
+      for (const [key, top] of best) {
+        if (!series.has(key)) series.set(key, { key, name: top.name, points: [] });
+        series.get(key).points.push({ date, value: top.value, session: row.id });
+      }
+    }
+    const since = api.core().offsetDateKey(api.today(), -30);
+    let records = 0;
+    for (const item of series.values()) {
+      item.points.sort((a, b) => a.date.localeCompare(b.date));
+      let max = 0;
+      item.points.forEach((point, index) => {
+        if (index && point.value > max + 0.05) {
+          sessions.get(point.session).record = true;
+          if (point.date >= since) records++;
+        }
+        max = Math.max(max, point.value);
+      });
+    }
+    return { sessions, records, series: [...series.values()].sort((a, b) => b.points.length - a.points.length || a.name.localeCompare(b.name, 'ru')) };
+  }
   function renderHistory() {
     if (!api.view() || !api.today()) return availability();
     history = api.modern.sessions().filter(row => !row.status || row.status === 'completed');
+    const data = historyData();
+    historySeries = data.series;
+    const pick = historySeries.find(item => item.key === historyExercise) || historySeries[0];
+    historyExercise = pick?.key ?? null;
+    historyCurve = pick?.points.length > 1 ? pick.points.map(point => point.value) : null;
+    for (const key of Object.keys(SPHX)) delete SPHX[key];
+    SPHX.real = [pick?.name || '', pick ? pick.points.map(point => point.value) : [0]];
+    SPD.hx = 'real';
     SPH.splice(0, SPH.length, ...history.map(row => {
       const date = dayTime(workoutHistoryDate(row, api.core().todayKey));
+      const info = data.sessions.get(row.id);
       return { d: Number.isFinite(+date) ? dateFormat.format(date) : '—', w: Number.isFinite(+date) ? dayFormat.format(date) : '—',
-        t: label(row.title || 'Тренировка'), min: Math.floor((row.elapsed_seconds || 0) / 60), b: [] };
+        t: label(row.title || 'Тренировка'), min: Math.floor((row.elapsed_seconds || 0) / 60), pr: info?.record ? 1 : 0,
+        b: (info?.sets || []).map(top => [label(top.name), label(setText2(top.set))]) };
     }));
     const view = template(original.history());
     const root = view.content;
     setText(root, '.ezrow .ezstat:first-child b', history.length);
+    setText(root, '.ezrow .ezstat:first-child small', fnPl(history.length, 'тренировка', 'тренировки', 'тренировок'));
     const lastMonth = api.core().offsetDateKey(api.today(), -30);
     const seconds = history.filter(row => workoutHistoryDate(row, api.core().todayKey) >= lastMonth)
       .reduce((sum, row) => sum + (row.elapsed_seconds || 0), 0);
     setText(root, '.ezrow .ezstat:nth-child(2) b', `${Math.floor(seconds / 3600)}ч ${Math.floor(seconds / 60) % 60}м`);
-    setText(root, '.ezrow .ezstat:nth-child(3) b', '—');
-    setText(root, '.sph .ezt b', '—'); setText(root, '.sph .ezt em', '');
-    disabled(root, '.sph button');
+    setText(root, '.ezrow .ezstat:nth-child(3) b', data.records);
+    setText(root, '.ezrow .ezstat:nth-child(3) small', fnPl(data.records, 'рекорд', 'рекорда', 'рекордов') + ' за месяц');
+    const card = root.querySelector('.sph');
+    if (card && !pick) {
+      card.innerHTML = '<span class="ezt"><small>Сила</small><b>Пока нет данных</b><em>График появится после тренировок с весом</em></span>';
+    } else if (card) {
+      const first = pick.points[0], last = pick.points.at(-1);
+      setText(card, '.ezt small', 'Сила · ' + pick.name);
+      const big = card.querySelector('.ezt b');
+      if (big) big.innerHTML = label(kgText(last.value)) + ' <i>кг</i>';
+      const change = last.value - first.value;
+      setText(card, '.ezt em', pick.points.length < 2 ? 'Первая запись · ' + dateFormat.format(dayTime(last.date))
+        : (change >= 0 ? '+' : '−') + kgText(Math.abs(change)) + ' кг с ' + dateFormat.format(dayTime(first.date)));
+      card.querySelector('.sphh .seg')?.remove();
+      card.insertAdjacentHTML('beforeend', `<div class="sport-hist-pick" role="group" aria-label="Упражнение для графика">${historySeries.map((item, index) => `<button type="button" class="chip" data-sport-hist-ex="${index}" aria-pressed="${item === pick}">${label(item.name)}</button>`).join('')}</div>`);
+      const graph = card.querySelector('#spCurve');
+      if (!historyCurve) graph?.remove();
+      setText(card, '.spnote', historyCurve ? 'Расчётный максимум по лучшему подходу каждой тренировки · разминка не считается'
+        : 'Для графика нужны хотя бы две тренировки с этим упражнением');
+      card.querySelector('.spnote')?.parentElement === card && card.append(card.querySelector('.spnote'));
+    }
     root.querySelectorAll('.sphr').forEach((row, index) => {
-      const data = history[index];
       row.classList.remove('open');
       row.setAttribute('aria-expanded', 'false');
-      setText(row, 'small', [SPH[index].w, data.elapsed_seconds ? `${SPH[index].min} мин` : '', 'Подходы'].filter(Boolean).join(' · '));
+      const item = SPH[index];
+      setText(row, 'small', [item.w, history[index].elapsed_seconds ? item.min + ' мин' : '', item.b.length ? item.b.length + ' упр.' : 'Подходы'].filter(Boolean).join(' · '));
     });
     if (!history.length) root.lastElementChild.innerHTML = '<div class="empty">Тренировок в истории пока нет</div>';
     return view.innerHTML;
@@ -840,7 +933,12 @@ export function connectPrototypeSport() {
         if (week.isConnected) openWeeks.set(week.dataset.sportPlanWeek, week.open);
       };
     }
+    for (const day of body.querySelectorAll('[data-sport-mobility-day]')) {
+      day.ontoggle = () => { if (day.isConnected) openDays.set(day.dataset.sportMobilityDay, day.open); };
+    }
     for (const grip of body.querySelectorAll('[data-sport-grip]')) bindPlanGrip(grip);
+    const graph = body.querySelector('.sph #spCurve');
+    if (graph && historyCurve) { const low = Math.min(...historyCurve) * .9; curve(graph, historyCurve.map(value => value - low)); }
     if (!api.view() && !api.problem()) void sport.open();
     refreshSportDate();
     body.onclick = event => {
@@ -870,6 +968,9 @@ export function connectPrototypeSport() {
         if (data.sppain) { state.pain = SPD.pain = data.sppain; state.zone = SPD.zone = null; }
         if (data.spzone) state.zone = SPD.zone = data.spzone;
         readiness.set(selectedDate, state); spPaint();
+      } else if (data.sportHistEx != null) {
+        historyExercise = historySeries[Number(data.sportHistEx)]?.key ?? null;
+        sfx('tick'); buzz(6); spPaint();
       } else if (data.sportShiftClose != null) {
         dismissedShifts.add(schedule.last_shift.version); button.closest('.spban').remove();
       } else if (data.sptipx) {
