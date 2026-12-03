@@ -986,13 +986,33 @@ bindFilm = screen => {
   });
   const stars = $('#stars', screen);
   const rate = $('#frate', screen);
+  const pointerDown = stars.onpointerdown;
   const pointerUp = stars.onpointerup;
   const keyDown = rate.onkeydown;
+  const number = $('#rnum', screen);
+  let before = 0, startX = 0;
+  // Повторное нажатие на текущую оценку (или на цифру) снимает её.
+  const clearRating = () => {
+    f.r = 0;
+    rate.setAttribute('aria-valuenow', 0);
+    $$('i', stars).forEach(star => star.classList.remove('on'));
+    number.textContent = '—';
+    reduce || number.animate([{ transform: 'scale(.7)', opacity: .4 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.19,1,.22,1)' });
+    navigator.vibrate?.(6);
+    void update(target => { target.rating = 0; });
+  };
+  stars.onpointerdown = event => { before = f.r; startX = event.clientX; pointerDown(event); };
   stars.onpointerup = event => {
+    const tap = Math.abs(event.clientX - startX) < 8;
     pointerUp(event);
+    if (tap && before > 0 && f.r === before) { clearRating(); showStatus(phase[filmById(f.id)?.record.status] || f.st); return; }
     const score = f.r;
     void update(target => { target.rating = score; if (!f.series && phase[target.status] !== 'done') target.status = status.done; });
   };
+  number.setAttribute('role', 'button');
+  number.setAttribute('aria-label', 'Снять оценку');
+  number.style.cursor = 'pointer';
+  number.onclick = () => { if (f.r > 0) clearRating(); };
   rate.onkeydown = event => {
     if (!['ArrowRight', 'ArrowLeft'].includes(event.key)) return;
     event.preventDefault();
@@ -1221,7 +1241,23 @@ const toPart = choice => choice.part || {
 const storyKey = items => items.map(item => item.i).sort().join('|');
 const releaseDate = item => item.part?.released || item.record.released || (item.y ? item.y + '-01-01' : '9999');
 const releaseOrder = items => [...items].sort((a, b) => releaseDate(a).localeCompare(releaseDate(b)));
+// Каталог ищет по началу названия, поэтому «ланс фон триер» (опечатка в одном слове) ничего не даёт, а «триер» находит.
+// Если фраза пуста, повторяем по самым длинным словам — сначала самое характерное.
 async function findMarathonCollections(term, current) {
+  const found = await findCollectionsExact(term, current);
+  const words = [...new Set(term.toLocaleLowerCase().split(/[\s,.;:—–-]+/).filter(word => word.length >= 4))]
+    .sort((a, b) => b.length - a.length).slice(0, 3);
+  if (found.length || words.length < 2 && words[0] === term.toLocaleLowerCase()) return found;
+  for (const word of words) {
+    if (!current()) break;
+    try {
+      const items = await findCollectionsExact(word, current);
+      if (items.length) return items;
+    } catch { /* следующее слово */ }
+  }
+  return found;
+}
+async function findCollectionsExact(term, current) {
   const options = { query: term, discover: true };
   let answer;
   try {
@@ -1648,10 +1684,11 @@ function rateFilm(row) {
       navigator.vibrate?.(4);
     };
     const at = event => { const r = stars.getBoundingClientRect(); return Math.max(1, Math.min(10, Math.ceil((event.clientX - r.left) / r.width * 10))); };
-    let dragging = false;
-    stars.onpointerdown = event => { dragging = true; stars.setPointerCapture?.(event.pointerId); paint(at(event)); };
+    let dragging = false, before = 0, startX = 0;
+    stars.onpointerdown = event => { dragging = true; before = score; startX = event.clientX; stars.setPointerCapture?.(event.pointerId); paint(at(event)); };
     stars.onpointermove = event => { if (dragging) paint(at(event)); };
-    stars.onpointerup = stars.onpointercancel = () => { dragging = false; };
+    stars.onpointerup = event => { if (dragging && before && score === before && Math.abs(event.clientX - startX) < 8) paint(0); dragging = false; };
+    stars.onpointercancel = () => { dragging = false; };
     box.onkeydown = event => {
       if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); paint(Math.max(1, Math.min(10, score + (event.key === 'ArrowRight' ? 1 : -1)))); }
     };
