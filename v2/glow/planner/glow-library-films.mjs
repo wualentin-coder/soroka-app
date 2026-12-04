@@ -390,9 +390,26 @@ const releaseShort = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', day: 'n
 function releaseEpisodes(record) {
   const cached = scheduleCache.get(record.id);
   const source = cached?.schedule ?? (record.nextEpisode ? [record.nextEpisode] : []);
-  return source.filter(ep => ep && Number.isInteger(ep.season) && ep.season > 0 &&
+  const valid = source.filter(ep => ep && Number.isInteger(ep.season) && ep.season > 0 &&
     Number.isInteger(ep.episode) && ep.episode > 0 && (!ep.date ||
       /^\d{4}-\d{2}-\d{2}$/.test(ep.date) && Number.isFinite(Date.parse(ep.date))));
+  const groups = new Map();
+  for (const ep of valid) {
+    if (!groups.has(ep.season)) groups.set(ep.season, []);
+    groups.get(ep.season).push(ep);
+  }
+  const announced = [];
+  for (const [number, rows] of groups) {
+    const [ep] = rows;
+    // Безымянная SxxE01 без даты часто служит единственной записью для будущего сезона.
+    if (rows.length === 1 && ep.episode === 1 && !ep.date && !ep.title?.trim() &&
+        !cached?.dubs?.some(d => d.season === number && d.episode === 1) &&
+        !record.episodes?.some(s => s.n === number && s.seen?.includes(1))) {
+      announced.push(number);
+      groups.delete(number);
+    }
+  }
+  return { seasons:groups, episodes:[...groups.values()].flat(), announced:announced.sort((a,b)=>a-b) };
 }
 
 function isReleased(ep, today, dubbed) {
@@ -418,7 +435,7 @@ function watchGrid(record) {
       for (let i=1; i<=season.count; i++) add(season.n, i, seen.has(i) || !!catalog?.error);
     }
   }
-  for (const ep of releaseEpisodes(record)) add(ep.season, ep.episode, isReleased(ep, today, dubbed));
+  for (const ep of releaseEpisodes(record).episodes) add(ep.season, ep.episode, isReleased(ep, today, dubbed));
   const seasons = [...rows].sort(([a],[b]) => a-b).map(([n, entries]) => {
     const numbers = [...entries.keys()].sort((a,b) => a-b);
     const available = numbers.filter(i => entries.get(i));
@@ -432,24 +449,21 @@ function watchGrid(record) {
 
 function releaseSchedule(f) {
   const cached = scheduleCache.get(f.record.id);
-  const episodes = releaseEpisodes(f.record);
+  const {seasons, episodes, announced} = releaseEpisodes(f.record);
   const today = releaseDay.format(new Date());
   const heading = '<h2>График выхода</h2>';
+  const announcements = announced.map(n => `<div class="glass er-announced"><b>Сезон ${n}</b><span>Анонсирован · дата неизвестна</span></div>`).join('');
   if (!episodes.length) {
+    if (announcements) return `<section class="film-release"><header class="er-heading">${heading}</header>${announcements}</section>`;
     const message = cached?.schedule ? 'Даты серий пока не объявлены.' : cached?.error ? 'Расписание пока недоступно.' : 'Загружаем расписание…';
     return `<section class="film-release"><header class="er-heading">${heading}</header><div class="glass er-hero">${message}</div></section>`;
   }
-  const seasons = new Map();
   const studios = new Map();
   for (const d of cached?.dubs || []) {
     const name = dubStudios.find(([key]) => key === d.studio)?.[1];
     const key = d.season + ':' + d.episode;
     if (!studios.has(key)) studios.set(key, []);
     if (name) studios.get(key).push(name);
-  }
-  for (const ep of episodes) {
-    if (!seasons.has(ep.season)) seasons.set(ep.season, []);
-    seasons.get(ep.season).push(ep);
   }
   const numbers = [...seasons.keys()].sort((a,b) => b-a);
   const released = ep => isReleased(ep, today, studios);
@@ -480,7 +494,7 @@ function releaseSchedule(f) {
     <div class="glass er-hero">${hero}${progress}</div>
     <details open class="glass er-list"><summary>Сезон ${season}<span class="er-span">${current.length} ${filmPlural(current.length,'серия','серии','серий')}${chevron}</span></summary>
       ${current.map(row).join('')}</details>
-    ${numbers.filter(n=>n!==season).map(n=>'<details class="glass er-past"><summary>Сезон '+n+'<span class="er-span">'+seasons.get(n).length+' '+filmPlural(seasons.get(n).length,'серия','серии','серий')+chevron+'</span></summary>'+ordered(n).map(row).join('')+'</details>').join('')}</section>`;
+    ${numbers.filter(n=>n!==season).map(n=>'<details class="glass er-past"><summary>Сезон '+n+'<span class="er-span">'+seasons.get(n).length+' '+filmPlural(seasons.get(n).length,'серия','серии','серий')+chevron+'</span></summary>'+ordered(n).map(row).join('')+'</details>').join('')}${announcements}</section>`;
 }
 function refreshReleaseSchedule(f) {
   const current = filmScreen(f)?.querySelector('.film-release');
@@ -740,6 +754,7 @@ filmCardStyle.textContent = `
 .er-count b{display:block;font-size:26px;line-height:1.05;color:var(--a4)}.er-count small{font-size:10px;color:var(--muted)}
 .er-progress{height:4px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.10);margin:16px 0 7px}.er-progress i{display:block;height:100%;background:linear-gradient(90deg,var(--a2),var(--a4));border-radius:inherit}
 .er-facts{font-size:11px;color:var(--muted)}
+.er-announced{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px;margin-top:12px;padding:14px;font-size:13px}.er-announced span{color:var(--muted)}
 .er-list,.er-past{margin-top:12px;padding:0 14px}.er-past p{font-size:13px;color:var(--muted);padding:0 0 12px}
 .film-release summary{list-style:none;min-height:46px;cursor:pointer;font-size:13px;font-weight:650}.film-release summary::-webkit-details-marker{display:none}
 .er-chev{width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 4px 4px 9px}.film-release details[open]>summary .er-chev{transform:rotate(225deg);margin-top:6px}
@@ -997,6 +1012,14 @@ function peopleBlock(f) {
     ${plot ? `<p class="fplot" data-fplot>${esc2(plot)}</p>${plot.length > 90 ? '<button type="button" class="fmore" data-fmore>Подробнее</button>' : ''}` : ''}
   </div>`;
 }
+function updateFilmFacts(container, f, data) {
+  const facts = [f.y || data.year, (data.genres?.length ? data.genres.slice(0, 2).join(', ') : f.g) || '',
+    (data.minutes || f.record.minutes) && f.record.kind !== 'series' ? (data.minutes || f.record.minutes) + ' мин' : '',
+    (data.countries || []).slice(0, 2).join(', '),
+    f.series ? f.series.seasons.length + ' ' + filmPlural(f.series.seasons.length, 'сезон', 'сезона', 'сезонов') : ''].filter(Boolean);
+  const meta = container.querySelector('.fmeta');
+  if (meta) meta.textContent = facts.join(' · ');
+}
 R.film = () => {
   const f = filmById(S.film);
   if (!f) return '<div class="glass empty">Фильм недоступен</div>';
@@ -1007,12 +1030,7 @@ R.film = () => {
   view.innerHTML = rawFilm();
   const root = view.content;
   const data = filmCard(f)?.data || {};
-  const facts = [f.y || data.year, (data.genres?.length ? data.genres.slice(0, 2).join(', ') : f.g) || '',
-    (data.minutes || f.record.minutes) && f.record.kind !== 'series' ? (data.minutes || f.record.minutes) + ' мин' : '',
-    (data.countries || []).slice(0, 2).join(', '),
-    f.series ? f.series.seasons.length + ' ' + filmPlural(f.series.seasons.length, 'сезон', 'сезона', 'сезонов') : ''].filter(Boolean);
-  const meta = root.querySelector('.fmeta');
-  if (meta) meta.textContent = facts.join(' · ');
+  updateFilmFacts(root, f, data);
   if (data.originalTitle && data.originalTitle !== f.t) root.querySelector('.ftitle')?.insertAdjacentHTML('afterend', `<div class="forig">${esc2(data.originalTitle)}</div>`);
   // Короткое «почему» остаётся, если описания с сервера нет; иначе описание — в блоке сведений.
   const desc = root.querySelector('.fdesc');
@@ -1258,6 +1276,7 @@ function renderSeries(screen, filmKey, filmId, animateEpisodes = false) {
   const block = $('.fser2', screen);
   if (!fresh?.s || filmScreen(fresh) !== screen) return;
   fresh.series = watchGrid(fresh.record);
+  updateFilmFacts(screen, fresh, filmCard(fresh)?.data || {});
   if (!fresh.series) { block?.remove(); return; }
   const next = document.createElement('template');
   next.innerHTML = seriesBlock(fresh);
