@@ -79,6 +79,8 @@ export function adoptMovies(snapshot) {
     findCache.clear();
     addedHere.clear();
     seasonSelection.clear();
+    scheduleCache.clear();
+    seriesFilled.clear();
     lookupOwner = null;
     if ($('#fsheet').classList.contains('on')) closeFS();
   }
@@ -366,6 +368,72 @@ function bindPreview(view) {
 }
 $('#fsheet').addEventListener('keydown', event => { if (event.key === 'Escape' && $('#fsheet').classList.contains('pv')) { event.stopImmediatePropagation(); closePreview(); } }, true);
 
+const scheduleCache = new Map();
+const releaseDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' });
+const releaseLong = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+const releaseShort = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', day: 'numeric', month: 'short' });
+
+function releaseSchedule(f) {
+  const cached = scheduleCache.get(f.record.id);
+  const source = cached?.schedule ?? (f.record.nextEpisode ? [f.record.nextEpisode] : []);
+  const episodes = source.filter(ep => ep && Number.isInteger(ep.season) && ep.season > 0 &&
+    Number.isInteger(ep.episode) && ep.episode > 0 && (!ep.date ||
+      /^\d{4}-\d{2}-\d{2}$/.test(ep.date) && Number.isFinite(Date.parse(ep.date))));
+  const today = releaseDay.format(new Date());
+  const heading = '<h2>График выхода</h2>';
+  if (!episodes.length) {
+    const message = cached?.schedule ? 'Даты серий пока не объявлены.' : cached?.error ? 'Расписание пока недоступно.' : 'Загружаем расписание…';
+    return `<section class="film-release"><header class="er-heading">${heading}</header><div class="glass er-hero">${message}</div></section>`;
+  }
+  const seasons = new Map();
+  const studios = new Map();
+  for (const d of cached?.dubs || []) {
+    const name = dubStudios.find(([key]) => key === d.studio)?.[1];
+    if (!name) continue;
+    const key = d.season + ':' + d.episode;
+    if (!studios.has(key)) studios.set(key, []);
+    studios.get(key).push(name);
+  }
+  for (const ep of episodes) {
+    if (!seasons.has(ep.season)) seasons.set(ep.season, []);
+    seasons.get(ep.season).push(ep);
+  }
+  const numbers = [...seasons.keys()].sort((a,b) => b-a);
+  const next = episodes.filter(ep => ep.date && ep.date >= today).sort((a,b) => a.date.localeCompare(b.date) || a.season-b.season || a.episode-b.episode)[0];
+  const season = next?.season ?? numbers[0];
+  const ordered = n => seasons.get(n).slice().sort((a,b) => a.episode-b.episode);
+  const current = ordered(season);
+  const inPast = ep => ep.date && ep.date < today;
+  const aired = current.filter(inPast);
+  const others = current.filter(ep => !inPast(ep));
+  const chevron = '<i class="er-chev" aria-hidden="true"></i>';
+  const fmt = (date, formatter) => formatter.format(new Date(date+'T12:00:00Z'));
+  const row = ep => {
+    const dubs = studios.get(ep.season+':'+ep.episode);
+    const detail = [ep === next ? (ep.date === today ? 'Выходит сегодня' : 'Следующая серия') : '', dubs ? 'Озвучка · '+dubs.join(', ') : ''].filter(Boolean).join(' · ');
+    return `<div class="er-row${inPast(ep) ? ' er-pastrow' : ep === next ? ' er-next' : ''}"><span class="er-num">${String(ep.episode).padStart(2,'0')}</span>
+      <div class="er-name">${esc2(ep.title || 'Серия '+ep.episode)}${detail ? '<small class="er-sub">'+esc2(detail)+'</small>' : ''}</div>
+      <span class="er-when">${ep.date ? '<time datetime="'+ep.date+'">'+fmt(ep.date,releaseShort)+'</time>' : 'Без даты'}</span></div>`;
+  };
+  const days = next ? Math.round((Date.parse(next.date)-Date.parse(today))/86400000) : 0;
+  const hero = next ? `<div class="er-hero-main"><div><p class="er-kicker"><i class="er-dot"></i>${days ? 'Следующая' : 'Сегодня'} · ${next.episode} серия</p>
+      <h3>${esc2(next.title || 'Серия '+next.episode)}</h3><p class="er-date">${fmt(next.date,releaseLong)}</p></div>
+      ${days ? '<div class="er-count"><b>'+days+'</b><small>'+filmPlural(days,'день','дня','дней')+' до выхода</small></div>' : ''}</div>` : '<p class="er-date">Дата следующей серии пока неизвестна.</p>';
+  const last = current.at(-1);
+  const lastDate = last.date && last.date > today && last !== next ? '<span>До '+fmt(last.date,releaseShort)+'</span>' : '';
+  const progress = cached?.schedule ? `<div class="er-progress"><i style="width:${100*aired.length/current.length}%"></i></div><div class="er-facts"><span>Вышло ${aired.length} из ${current.length}</span>${lastDate}</div>` : '';
+  const earlier = aired.slice(0,-1);
+  return `<section class="film-release"><header class="er-heading">${heading}<span class="er-season">Сезон ${season}</span></header>
+    <div class="glass er-hero">${hero}${progress}</div><div class="glass er-list">
+    ${earlier.length ? '<details><summary>Предыдущие серии · '+earlier.length+chevron+'</summary>'+earlier.map(row).join('')+'</details>' : ''}
+    ${aired.length ? row(aired.at(-1)) : ''}${others.map(row).join('')}</div>
+    ${numbers.filter(n=>n!==season).map(n=>'<details class="glass er-past"><summary>Сезон '+n+'<span class="er-span">'+seasons.get(n).length+' '+filmPlural(seasons.get(n).length,'серия','серии','серий')+chevron+'</span></summary>'+ordered(n).map(row).join('')+'</details>').join('')}</section>`;
+}
+function refreshReleaseSchedule(f) {
+  const current = filmScreen(f)?.querySelector('.film-release');
+  if (current) current.outerHTML = releaseSchedule(f);
+}
+
 const filmGridBinding = bindFilms;
 bindFilms = screen => {
   filmGridBinding(screen);
@@ -604,6 +672,29 @@ function bindDeckBackdrop(screen, deck) {
 
 const filmCardStyle = document.createElement('style');
 filmCardStyle.textContent = `
+.film-release{display:block;margin:18px 0 12px;color:var(--text)}
+.film-release h2,.film-release h3,.film-release p{margin:0}
+.er-heading,.er-hero-main,.er-facts,.film-release summary,.er-span{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.er-heading{margin:0 3px 10px}.er-heading h2{font-size:18px;letter-spacing:-.6px}.er-season,.er-date{font-size:13px;color:var(--muted)}
+.film-release>.glass{border-radius:22px}
+.er-hero{padding:16px 15px 13px}.er-hero h3{font-size:30px;line-height:1.2;letter-spacing:-1px;margin:5px 0}
+.er-kicker{display:flex;align-items:center;gap:7px;color:var(--a4);font-size:10px;font-weight:750;letter-spacing:.09em;text-transform:uppercase}
+.er-dot{width:6px;height:6px;border-radius:50%;background:var(--a4)}
+.er-count{flex:none;text-align:center;padding:8px;border-radius:14px;background:rgba(255,255,255,.045);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
+.er-count b{display:block;font-size:26px;line-height:1.05;color:var(--a4)}.er-count small{font-size:10px;color:var(--muted)}
+.er-progress{height:4px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.10);margin:16px 0 7px}.er-progress i{display:block;height:100%;background:linear-gradient(90deg,var(--a2),var(--a4));border-radius:inherit}
+.er-facts{font-size:11px;color:var(--muted)}
+.er-list,.er-past{margin-top:12px;padding:0 14px}.er-past p{font-size:13px;color:var(--muted);padding:0 0 12px}
+.film-release summary{list-style:none;min-height:46px;cursor:pointer;font-size:13px;font-weight:650}.film-release summary::-webkit-details-marker{display:none}
+.er-chev{width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 4px 4px 9px}.film-release details[open]>summary .er-chev{transform:rotate(225deg);margin-top:6px}
+.er-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:53px;border-top:1px solid rgba(255,255,255,.075);padding:8px 0}
+.er-num,.er-when{font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}.er-name{font-size:14px;font-weight:700;letter-spacing:-.25px}.er-sub{display:block;font-size:11px;font-weight:500;color:var(--muted);margin-top:3px}.er-when{text-align:right;white-space:nowrap}
+.er-next{border-radius:13px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.045);margin:1px -7px;padding-inline:6px}.er-next .er-num,.er-next .er-sub{color:var(--a4)}.er-next+.er-row{border-top-color:transparent}.er-span{font-size:11px;color:var(--muted)}
+
+.series-review-hidden{display:none!important}
+.er-row:is(.er-pastrow,.er-last){opacity:.64}
+.er-row:is(.er-pastrow,.er-last) :is(.er-num,.er-when,.er-sub){color:var(--text)}
+
   .forig{text-align:center;margin-top:2px;font-size:13px;color:var(--faint)}
   .finfo{margin-top:12px;padding:14px 16px;border-radius:22px;display:grid;gap:8px}
   .finfo .frow{display:flex;align-items:baseline;gap:10px;min-width:0}
@@ -737,7 +828,7 @@ document.head.append(filmCardStyle);
 const rawFilm = R.film;
 // Сведения о фильме с сервера (режиссёр, актёры, описание, страны, длительность): movie_card один раз за открытие.
 const filmCards = new Map();
-const seriesFilled = new Set();
+const seriesFilled = new Map();
 function filmCard(f) { return filmCards.get(f.record.id); }
 function loadFilmCard(f) {
   const id = f.record.id;
@@ -753,10 +844,18 @@ function loadFilmCard(f) {
 // а то, что успели отметить за время запроса, накладывается сверху.
 function fillSeries(f) {
   const id = f.record.id;
-  if (f.record.kind !== 'series' || seriesFilled.has(id) || (!imdbId(f.record.imdbUrl) && !f.record.episodes?.length)) return;
-  seriesFilled.add(id);
+  if (f.record.kind !== 'series' || (seriesFilled.get(id) || 0) > Date.now()) return;
+  seriesFilled.set(id, Date.now() + 3600000);
+  const lease = libraryLease();
   const baseline = new Map((f.record.episodes || []).map(season => [season.n, new Set(season.seen || [])]));
   movieCall('series_fill', { id }).then(answer => {
+    if (libraryLease() !== lease) return;
+    if (Array.isArray(answer.schedule)) scheduleCache.set(id, {schedule: answer.schedule, dubs: answer.dubs});
+    else {
+      if (!scheduleCache.get(id)?.schedule) scheduleCache.set(id, {error:true});
+      seriesFilled.set(id, Date.now() + 60000);
+    }
+    refreshReleaseSchedule(f);
     if (!Array.isArray(answer?.episodes) || !answer.episodes.length) return;
     const record = records('movies').find(row => row.id === id);
     if (!record) return;
@@ -775,7 +874,12 @@ function fillSeries(f) {
       const screen = $('.screen[data-s="film"]');
       if ($('.fser2', screen)) renderSeries(screen, current.id, id, true); else refreshLibraryScreen('film');
     });
-  }).catch(() => seriesFilled.delete(id));
+  }).catch(() => {
+    if (lease !== libraryLease()) return;
+    if (!scheduleCache.get(id)?.schedule) scheduleCache.set(id, {error:true});
+    seriesFilled.set(id, Date.now() + 60000);
+    refreshReleaseSchedule(f);
+  });
 }
 const filmPlural = (n, one, few, many) => { const a = n % 100, b = n % 10; return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many; };
 function seasonDone(season) { return season.count > 0 && (season.seen?.length || 0) >= season.count; }
@@ -846,7 +950,12 @@ R.film = () => {
     if (block && stage) stage.after(block);
   }
   if (f.st === 'want') root.querySelectorAll('#frate, .frev').forEach(node => { node.hidden = true; });
-  if (f.s) (root.querySelector('.fser2') || root.querySelector('#fst'))?.insertAdjacentHTML('afterend', dubBlock(f.record));
+  if (f.s) {
+    root.querySelector('.frev')?.classList.add('series-review-hidden');
+    const tail = document.createElement('template');
+    tail.innerHTML = releaseSchedule(f) + dubBlock(f.record);
+    root.append(tail.content);
+  }
   const score = root.querySelector('#rnum');
   if (score && !f.r) score.textContent = '';
   const review = root.querySelector('#frev');
