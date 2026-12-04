@@ -6,7 +6,7 @@ import { imageLoading, imageShown } from './glow-images.mjs';
 import { confirmMore } from './glow-more-ui.mjs';
 import { bindQuantityGesture } from './glow-grocery-gesture.mjs';
 import { quantity, quantityLabel } from './glow-grocery-quantity.mjs';
-import { buyGrid, groceryUnitOf, itemQuantityText, pictureOf, tidyBuy } from './glow-library-kinds.mjs';
+import { bindCatalogFade, buyGrid, groceryUnitOf, itemQuantityText, pictureOf, tidyBuy } from './glow-library-kinds.mjs';
 import { generatePacking, groceryBody, groceryCatOf, groupKey, groupOrder, groupShell, isGroceryTitle, openNewList, openPackingMemory,
   openTripSheet, packingTail, paintCounts, rowHTML, rowsBody, showCatalog, tileHTML } from './glow-library-kinds.mjs';
 
@@ -682,7 +682,10 @@ function bindGrocery(screen, body) {
       if (restore) target.done = false;
     }, false, 0, current => repaintTile(current, c.item.id, restore, c.catalog ? c.tile : null));
   }
-  groceryBindings.set(body, bindQuantityGesture(body, describe, commit, openSpec));
+  const chips = $('.gchips', body);
+  const stopFade = chips && bindCatalogFade(chips);
+  const stopGesture = bindQuantityGesture(body, describe, commit, openSpec);
+  groceryBindings.set(body, () => { stopFade?.(); stopGesture(); });
   body.onclick = event => {
     const item = event.target.closest('[data-gi]');
     if (item) {
@@ -698,7 +701,6 @@ function bindGrocery(screen, body) {
     }
     if (event.target.closest('[data-clear]')) clearDone(screen);
   };
-  const chips = $('.gchips', body);
   if (chips) chips.onclick = event => {
     event.stopPropagation();
     const chip = event.target.closest('[data-gsec]');

@@ -74,16 +74,22 @@ style.textContent = `
   .grocery-icon .gi-detail{stroke:#ffad62;stroke-width:1.37}
   .gt.off .grocery-icon{filter:none}
   .gchips-frame{position:relative;margin:0 -8px}
-  .gchips-frame::before,.gchips-frame::after{content:'';position:absolute;z-index:1;top:0;bottom:8px;width:24px;
-    pointer-events:none;--edge-direction:to right;
-    background:linear-gradient(var(--edge-direction),rgba(25,26,37,.68),transparent);
-    -webkit-backdrop-filter:blur(1.6px);backdrop-filter:blur(1.6px);
-    -webkit-mask-image:linear-gradient(var(--edge-direction),black,transparent);
-    mask-image:linear-gradient(var(--edge-direction),black,transparent)}
-  .gchips-frame::before{left:0}
-  .gchips-frame::after{right:0;--edge-direction:to left}
-  .gchips-frame .gchips{margin:0;padding:2px 10px 10px}
+  .gchips-frame .gchips{position:relative;margin:0;padding:2px 10px 10px}
   .gchips .chip{height:34px;padding:0 13px;font-size:13px}
+  /* Like the cast strip: fade the actual ink and plate. Android disables CSS masks. */
+  .gchips .chip.gchip-edge{
+    --left-stop:calc(var(--strip-scroll) - var(--chip-left));
+    --right-stop:calc(var(--left-stop) + var(--strip-width));
+    --fade-zone:min(56px, calc(var(--strip-width) / 2));
+    --ink:var(--muted);--fill:rgba(255,255,255,.055);--rim:rgba(255,255,255,.09);
+    --ink-layer:linear-gradient(90deg,transparent var(--left-stop),var(--ink) calc(var(--left-stop) + var(--fade-zone)),var(--ink) calc(var(--right-stop) - var(--fade-zone)),transparent var(--right-stop));
+    --fill-layer:linear-gradient(90deg,transparent var(--left-stop),var(--fill) calc(var(--left-stop) + var(--fade-zone)),var(--fill) calc(var(--right-stop) - var(--fade-zone)),transparent var(--right-stop));
+    --rim-layer:linear-gradient(90deg,transparent var(--left-stop),var(--rim) calc(var(--left-stop) + var(--fade-zone)),var(--rim) calc(var(--right-stop) - var(--fade-zone)),transparent var(--right-stop));
+    color:transparent;box-shadow:none;border-color:transparent;
+    background:var(--ink-layer),var(--rim-layer) center top / 100% 1px no-repeat,var(--fill-layer);
+    -webkit-background-clip:text,border-box,border-box;background-clip:text,border-box,border-box;
+    transition:transform .15s ease}
+  .gchips .chip.gchip-edge.on{--ink:var(--text);--fill:rgba(255,255,255,.14);--rim:var(--a4)}
   .lfocus[hidden]{display:none}
   .lnote{display:block;margin:0 0 14px;padding-top:5px;font-size:12.5px;font-weight:500;line-height:1.4;color:var(--faint);white-space:normal}
   .lrow.pkrow{align-items:center}
@@ -283,6 +289,36 @@ export function groceryBody(L) {
       <div class="gchips-frame"><div class="chips gchips" role="tablist" aria-label="Разделы каталога">${GSECTIONS.filter(([cat]) => cat !== 'misc').map(([cat, name]) =>
         `<button class="chip${cat === catalogSection ? ' on' : ''}" type="button" role="tab" aria-selected="${cat === catalogSection}" data-gsec="${cat}">${name}</button>`).join('')}</div></div>
       <div class="ggrid" data-grid="catalog">${catalogTiles(L)}</div></div>`;
+}
+export function bindCatalogFade(strip) {
+  let chips = [], width = 0;
+  const scroll = () => {
+    const start = strip.scrollLeft;
+    strip.style.setProperty('--strip-scroll', start + 'px');
+    for (const { chip, left, right } of chips) {
+      chip.classList.toggle('gchip-edge', left < start + 56 || right > start + width - 56);
+    }
+  };
+  const measure = () => {
+    width = strip.clientWidth;
+    if (!width) return;
+    chips = Array.from(strip.children, chip => {
+      const left = chip.offsetLeft;
+      return { chip, left, right: left + chip.offsetWidth };
+    });
+    strip.style.setProperty('--strip-width', width + 'px');
+    for (const { chip, left } of chips) chip.style.setProperty('--chip-left', left + 'px');
+    scroll();
+  };
+  const size = new ResizeObserver(measure);
+  size.observe(strip);
+  for (const chip of strip.children) size.observe(chip);
+  measure();
+  strip.addEventListener('scroll', scroll, { passive: true });
+  return () => {
+    size.disconnect();
+    strip.removeEventListener('scroll', scroll);
+  };
 }
 export function showCatalog(body, L, cat) {
   catalogSection = cat;
