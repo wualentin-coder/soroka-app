@@ -73,7 +73,16 @@ style.textContent = `
   .grocery-icon .gi-outline{stroke:#fff0df;stroke-width:1.45;fill:rgba(255,155,68,.085)}
   .grocery-icon .gi-detail{stroke:#ffad62;stroke-width:1.37}
   .gt.off .grocery-icon{filter:none}
-  .gchips{margin:0 -8px;padding:2px 10px 10px}
+  .gchips-frame{position:relative;margin:0 -8px}
+  .gchips-frame::before,.gchips-frame::after{content:'';position:absolute;z-index:1;top:0;bottom:8px;width:24px;
+    pointer-events:none;--edge-direction:to right;
+    background:linear-gradient(var(--edge-direction),rgba(25,26,37,.68),transparent);
+    -webkit-backdrop-filter:blur(1.6px);backdrop-filter:blur(1.6px);
+    -webkit-mask-image:linear-gradient(var(--edge-direction),black,transparent);
+    mask-image:linear-gradient(var(--edge-direction),black,transparent)}
+  .gchips-frame::before{left:0}
+  .gchips-frame::after{right:0;--edge-direction:to left}
+  .gchips-frame .gchips{margin:0;padding:2px 10px 10px}
   .gchips .chip{height:34px;padding:0 13px;font-size:13px}
   .lfocus[hidden]{display:none}
   .lnote{display:block;margin:0 0 14px;padding-top:5px;font-size:12.5px;font-weight:500;line-height:1.4;color:var(--faint);white-space:normal}
@@ -266,8 +275,8 @@ export function groceryBody(L) {
     <div class="grocery-panel lgrp dg" data-g="recent" ${recent.length ? '' : 'hidden'}><div class="lgh"><b>Недавние</b><button class="lclear" data-clear>Убрать</button></div>
       <div class="ggrid" data-grid="recent">${recent.map(tileHTML).join('')}</div></div>
     <div class="grocery-panel lgrp gcatalog"><div class="lgh"><b>Каталог</b></div>
-      <div class="chips gchips" role="tablist" aria-label="Разделы каталога">${GSECTIONS.filter(([cat]) => cat !== 'misc').map(([cat, name]) =>
-        `<button class="chip${cat === catalogSection ? ' on' : ''}" type="button" role="tab" aria-selected="${cat === catalogSection}" data-gsec="${cat}">${name}</button>`).join('')}</div>
+      <div class="gchips-frame"><div class="chips gchips" role="tablist" aria-label="Разделы каталога">${GSECTIONS.filter(([cat]) => cat !== 'misc').map(([cat, name]) =>
+        `<button class="chip${cat === catalogSection ? ' on' : ''}" type="button" role="tab" aria-selected="${cat === catalogSection}" data-gsec="${cat}">${name}</button>`).join('')}</div></div>
       <div class="ggrid" data-grid="catalog">${catalogTiles(L)}</div></div>`;
 }
 export function showCatalog(body, L, cat) {
