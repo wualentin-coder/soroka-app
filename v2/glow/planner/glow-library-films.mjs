@@ -389,38 +389,38 @@ function releaseSchedule(f) {
   const studios = new Map();
   for (const d of cached?.dubs || []) {
     const name = dubStudios.find(([key]) => key === d.studio)?.[1];
-    if (!name) continue;
     const key = d.season + ':' + d.episode;
     if (!studios.has(key)) studios.set(key, []);
-    studios.get(key).push(name);
+    if (name) studios.get(key).push(name);
   }
   for (const ep of episodes) {
     if (!seasons.has(ep.season)) seasons.set(ep.season, []);
     seasons.get(ep.season).push(ep);
   }
   const numbers = [...seasons.keys()].sort((a,b) => b-a);
-  const next = episodes.filter(ep => ep.date && ep.date >= today).sort((a,b) => a.date.localeCompare(b.date) || a.season-b.season || a.episode-b.episode)[0];
+  const isReleased = ep => (ep.date && ep.date <= today) || studios.has(ep.season + ':' + ep.episode);
+  const next = episodes.filter(ep => ep.date && !isReleased(ep)).sort((a,b) => a.date.localeCompare(b.date) || a.season-b.season || a.episode-b.episode)[0];
   const season = next?.season ?? numbers[0];
   const ordered = n => seasons.get(n).slice().sort((a,b) => a.episode-b.episode);
   const current = ordered(season);
-  const inPast = ep => ep.date && ep.date < today;
-  const aired = current.filter(inPast);
-  const others = current.filter(ep => !inPast(ep));
+  const aired = current.filter(isReleased);
+  const others = current.filter(ep => !isReleased(ep));
   const chevron = '<i class="er-chev" aria-hidden="true"></i>';
   const fmt = (date, formatter) => formatter.format(new Date(date+'T12:00:00Z'));
   const row = ep => {
     const dubs = studios.get(ep.season+':'+ep.episode);
-    const detail = [ep === next ? (ep.date === today ? 'Выходит сегодня' : 'Следующая серия') : '', dubs ? 'Озвучка · '+dubs.join(', ') : ''].filter(Boolean).join(' · ');
-    return `<div class="er-row${inPast(ep) ? ' er-pastrow' : ep === next ? ' er-next' : ''}"><span class="er-num">${String(ep.episode).padStart(2,'0')}</span>
+    const detail = [ep === next ? 'Следующая серия' : '', dubs?.length ? 'Озвучка · '+dubs.join(', ') : ''].filter(Boolean).join(' · ');
+    const confirmedEarly = dubs && (!ep.date || ep.date > today);
+    return `<div class="er-row${isReleased(ep) ? ' er-pastrow' : ep === next ? ' er-next' : ''}"><span class="er-num">${String(ep.episode).padStart(2,'0')}</span>
       <div class="er-name">${esc2(ep.title || 'Серия '+ep.episode)}${detail ? '<small class="er-sub">'+esc2(detail)+'</small>' : ''}</div>
-      <span class="er-when">${ep.date ? '<time datetime="'+ep.date+'">'+fmt(ep.date,releaseShort)+'</time>' : 'Без даты'}</span></div>`;
+      <span class="er-when">${confirmedEarly ? 'Вышла' : ep.date ? '<time datetime="'+ep.date+'">'+fmt(ep.date,releaseShort)+'</time>' : 'Без даты'}</span></div>`;
   };
   const days = next ? Math.round((Date.parse(next.date)-Date.parse(today))/86400000) : 0;
-  const hero = next ? `<div class="er-hero-main"><div><p class="er-kicker"><i class="er-dot"></i>${days ? 'Следующая' : 'Сегодня'} · ${next.episode} серия</p>
+  const hero = next ? `<div class="er-hero-main"><div><p class="er-kicker"><i class="er-dot"></i>Следующая · ${next.episode} серия</p>
       <h3>${esc2(next.title || 'Серия '+next.episode)}</h3><p class="er-date">${fmt(next.date,releaseLong)}</p></div>
       ${days ? '<div class="er-count"><b>'+days+'</b><small>'+filmPlural(days,'день','дня','дней')+' до выхода</small></div>' : ''}</div>` : '<p class="er-date">Дата следующей серии пока неизвестна.</p>';
   const last = current.at(-1);
-  const lastDate = last.date && last.date > today && last !== next ? '<span>До '+fmt(last.date,releaseShort)+'</span>' : '';
+  const lastDate = last.date && !isReleased(last) && last !== next ? '<span>До '+fmt(last.date,releaseShort)+'</span>' : '';
   const progress = cached?.schedule ? `<div class="er-progress"><i style="width:${100*aired.length/current.length}%"></i></div><div class="er-facts"><span>Вышло ${aired.length} из ${current.length}</span>${lastDate}</div>` : '';
   const earlier = aired.slice(0,-1);
   return `<section class="film-release"><header class="er-heading">${heading}<span class="er-season">Сезон ${season}</span></header>
