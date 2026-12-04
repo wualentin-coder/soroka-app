@@ -25,3 +25,19 @@ export function quantityLabel(value, base) {
   const large = value >= 1000 && (base === 'г' || base === 'мл');
   return (large ? String(value / 1000).replace('.', ',') : value) + ' ' + (large ? (base === 'г' ? 'кг' : 'л') : base);
 }
+
+// Move just one column. An old entry such as 2 kg 345 g keeps its precision
+// until the gram column moves; the first detent in either direction is on the 100 g grid.
+export function turnWeight(value, kilos, ticks) {
+  if (!ticks) return value;
+  const kg = Math.floor(value / 1000);
+  const grams = value % 1000;
+  if (kilos) {
+    if (kg > 100 && ticks > 0) return value;
+    const nextKg = Math.max(0, Math.min(100, Math.min(kg, 101) + ticks));
+    return nextKg * 1000 + grams;
+  }
+  const start = ticks > 0 ? Math.floor(grams / 100) : Math.ceil(grams / 100);
+  const slot = ((start + ticks) % 10 + 10) % 10;
+  return kg * 1000 + slot * 100;
+}

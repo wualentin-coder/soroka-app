@@ -139,6 +139,11 @@ style.textContent = `
   [data-mode=coarse]>.gq-gears::before{background:linear-gradient(120deg,var(--a4),var(--a3));box-shadow:0 0 9px color-mix(in srgb,var(--a3) 35%,transparent)}
   [data-mode=coarse]>.gq-wheel::before{background:color-mix(in srgb,var(--a4) 14%,transparent)}
   .grocery-quantity small{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .gq-weight{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .gq-weight b{display:block;font-size:12px;color:var(--muted)}
+  [data-column=kg] .gq-kg b,[data-column=g] .gq-grams b{color:var(--a4)}
+  [data-column=kg] .gq-kg .gq-wheel::before,[data-column=g] .gq-grams .gq-wheel::before{
+    background:color-mix(in srgb,var(--a4) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a4) 40%,transparent)}
   .gq-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .gq-calm .gq-gears::before{transition:none}
   #lbody .gt small[hidden]{display:none}
@@ -232,7 +237,7 @@ document.head.append(style);
 /* ── «Продукты»: плитки ── */
 const chevron = LI('<path d="m6 9 6 6 6-6"/>');
 export const itemQuantityText = x => x.spec || defaultQuantity(x.t);
-const quantityHelp = 'Удерживайте и ведите вверх или вниз. На середине экрана включается крупный шаг. На клавиатуре — стрелки, с Shift — крупный шаг.';
+const quantityHelp = 'Удерживайте и ведите вверх или вниз. Для веса слева килограммы, справа граммы. Для других единиц на середине экрана меняется шаг. Стрелки меняют граммы или единицы, с Shift — килограммы или крупный шаг.';
 export const tileHTML = x => `<button class="gt ${x.done ? 'off' : 'on'}" data-gi="${x.id}" aria-description="${quantityHelp}" aria-label="${x.done ? 'Снова купить' : 'Куплено'}: ${esc2(x.t)}${x.spec ? ', ' + esc2(x.spec) : ''}">${pictureOf(x.t, x.cat)}<b>${esc2(x.t)}</b><small>${esc2(itemQuantityText(x))}</small></button>`;
 const catTile = (name, cat, item) => `<button class="gt${item ? ' on' : ''}" data-gc="${esc2(name)}" aria-label="${esc2(name)}" aria-description="${quantityHelp}" aria-pressed="${!!item}">${pictureOf(name, cat)}<b>${esc2(name)}</b><small${item ? '' : ' hidden'}>${item ? esc2(itemQuantityText(item)) : ''}</small></button>`;
 let catalogSection = 'veg';
