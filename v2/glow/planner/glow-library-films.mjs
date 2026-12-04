@@ -725,11 +725,7 @@ function bindDeckBackdrop(screen, deck) {
 
 const filmCardStyle = document.createElement('style');
 filmCardStyle.textContent = `
-  .screen[data-s="savedCat"] > .film-filter-row:first-child{position:sticky;top:2px;z-index:8;isolation:isolate}
-  .film-filter-row::before{content:"";position:absolute;z-index:-1;inset:-4px -16px -4px -80px;pointer-events:none;
-    background:linear-gradient(to bottom,#14111b 0%,rgba(20,17,27,.95) 88%,rgba(20,17,27,.89) 100%);
-    box-shadow:0 3px 8px rgba(10,8,14,.24)}
-  .film-filter-row #kseg,.film-filter-row [data-addfilm]{background-color:rgba(48,43,54,.89)}
+  .film-filter-row #kseg,.film-filter-row [data-addfilm]{background-color:rgba(24,20,31,.28)}
   .film-filter-row #kseg button:not(.on){color:var(--muted);opacity:1}
 
 .film-release{display:block;margin:18px 0 12px;color:var(--text)}
