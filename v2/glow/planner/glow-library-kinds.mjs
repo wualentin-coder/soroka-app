@@ -108,7 +108,7 @@ style.textContent = `
   #phone.grocery-list.listing .grocery-panel{contain:layout paint;will-change:transform}
   .grocery-panel .gt.on,#lbody>.g-transfer.on{box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 2px 5px color-mix(in srgb,var(--a3) 20%,transparent)}
   #lbody>.g-transfer .grocery-icon{filter:none}
-  #phone .glass.grocery-quantity{position:absolute;z-index:1000;pointer-events:none;user-select:none;
+  #phone .glass.grocery-quantity{position:absolute;left:50%;transform:translateX(-50%);z-index:1000;pointer-events:none;user-select:none;
     display:grid;justify-items:stretch;gap:4px;padding:9px 10px 8px;border-radius:21px;width:164px;max-width:86%;box-sizing:border-box;
     background-color:color-mix(in srgb,var(--plate,#181821) 78%,transparent);color:var(--fg);text-align:center}
   .grocery-quantity .gq-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:650;color:var(--muted)}
@@ -223,7 +223,7 @@ document.head.append(style);
 /* ── «Продукты»: плитки ── */
 const chevron = LI('<path d="m6 9 6 6 6-6"/>');
 export const itemQuantityText = x => x.spec || defaultQuantity(x.t);
-const quantityHelp = 'Удерживайте и ведите вверх или вниз. К центру — шаг ×10. На клавиатуре — стрелки, с Shift — ×10.';
+const quantityHelp = 'Удерживайте и ведите вверх или вниз. На середине экрана включается крупный шаг. На клавиатуре — стрелки, с Shift — крупный шаг.';
 export const tileHTML = x => `<button class="gt ${x.done ? 'off' : 'on'}" data-gi="${x.id}" aria-description="${quantityHelp}" aria-label="${x.done ? 'Снова купить' : 'Куплено'}: ${esc2(x.t)}${x.spec ? ', ' + esc2(x.spec) : ''}">${pictureOf(x.t, x.cat)}<b>${esc2(x.t)}</b><small>${esc2(itemQuantityText(x))}</small></button>`;
 const catTile = (name, cat, item) => `<button class="gt${item ? ' on' : ''}" data-gc="${esc2(name)}" aria-label="${esc2(name)}" aria-description="${quantityHelp}" aria-pressed="${!!item}">${pictureOf(name, cat)}<b>${esc2(name)}</b><small${item ? '' : ' hidden'}>${item ? esc2(itemQuantityText(item)) : ''}</small></button>`;
 let catalogSection = 'veg';

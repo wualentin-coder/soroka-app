@@ -19,9 +19,7 @@ export function quantity(spec, fallback) {
   const base = large ? (unit === 'кг' ? 'г' : 'мл') : unit;
   const measured = base === 'г' || base === 'мл';
   const value = match ? Math.round(Number(match[1].replace(',', '.')) * (large ? 1000 : 1)) : large ? 1000 : measured ? 100 : 1;
-  // The product determines the gesture step even after crossing the display-unit boundary.
-  const step = measured ? (fallback === 'кг' || fallback === 'л' ? 100 : 10) : 1;
-  return { value, base, step, note: match ? spec.slice(match[0].length) : spec };
+  return { value, base, coarseStep: measured ? 100 : 10, note: match ? spec.slice(match[0].length) : spec };
 }
 export function quantityLabel(value, base) {
   const large = value >= 1000 && (base === 'г' || base === 'мл');

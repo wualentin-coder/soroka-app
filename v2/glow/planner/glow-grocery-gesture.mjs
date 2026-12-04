@@ -25,16 +25,16 @@ export function bindQuantityGesture(body, describe, commit, details) {
   function resetWheel(c, y) {
     c.anchorY = y;
     c.anchorValue = c.value;
-    c.stride = c.item.step * (c.coarse ? 10 : 1);
-    c.lower = Math.floor((1 - c.value) / c.stride);
-    c.upper = Math.ceil((9999999 - c.value) / c.stride);
+    c.stride = c.coarse ? c.item.coarseStep : 1;
+    c.lower = Math.ceil((1 - c.value) / c.stride);
+    c.upper = Math.floor((9999999 - c.value) / c.stride);
     c.hud.dataset.mode = c.coarse ? 'coarse' : 'fine';
     c.stepLabel.textContent = 'Шаг ' + quantityLabel(c.stride, c.item.base);
     drawWheel(c, 0);
   }
   function drawWheel(c, position) {
     const selected = Math.round(position);
-    const valueAt = index => Math.min(9999999, Math.max(1, c.anchorValue + index * c.stride));
+    const valueAt = index => c.anchorValue + index * c.stride;
     c.value = valueAt(selected);
     const phase = c.calm ? selected : position;
     for (let i = 0; i < c.rows.length; i++) {
@@ -57,11 +57,13 @@ export function bindQuantityGesture(body, describe, commit, details) {
     if (!tile) return;
     const frame = tile.closest('#phone') || document.documentElement;
     const bounds = frame.getBoundingClientRect();
-    const c = contact = { tile, x, y, sign: x < bounds.left + bounds.width / 2 ? 1 : -1,
+    const centerX = bounds.left + bounds.width / 2;
+    const c = contact = { tile, x, y, centerX, sign: x <= centerX ? 1 : -1,
       coarse: false, moved: false, pointer, watch: new AbortController() };
     const cancel = () => finish();
     const watch = { signal: c.watch.signal };
     window.addEventListener('blur', cancel, watch);
+    window.addEventListener('resize', cancel, watch);
     window.addEventListener('pagehide', cancel, watch);
     document.addEventListener('visibilitychange', cancel, watch);
     window.addEventListener('keydown', e => { if (e.key === 'Escape') cancel(); }, watch);
@@ -79,8 +81,11 @@ export function bindQuantityGesture(body, describe, commit, details) {
       const hud = c.hud = document.createElement('div');
       hud.className = 'glass grocery-quantity';
       hud.innerHTML = '<div class="gq-name"></div><div class="gq-wheel" aria-hidden="true"><i></i><i></i><strong></strong><i></i><i></i></div>'
-        + '<div class="gq-gears" aria-hidden="true"><b>×1</b><b>×10</b></div><small></small><div class="gq-status" role="status"></div>';
+        + '<div class="gq-gears" aria-hidden="true"><b></b><b></b></div><small></small><div class="gq-status" role="status"></div>';
       hud.firstChild.textContent = item.name;
+      const gears = hud.querySelector('.gq-gears');
+      gears.firstElementChild.textContent = quantityLabel(1, item.base);
+      gears.lastElementChild.textContent = quantityLabel(item.coarseStep, item.base);
       hud.dataset.side = c.sign > 0 ? 'left' : 'right';
       c.rows = hud.querySelector('.gq-wheel').children;
       c.stepLabel = hud.querySelector('small');
@@ -90,12 +95,7 @@ export function bindQuantityGesture(body, describe, commit, details) {
       frame.append(hud);
       resetWheel(c, y);
       buzz(9);
-      const rect = hud.getBoundingClientRect();
-      // Absolute positioning is in the phone frame, which also hosts the native overlays.
-      hud.style.left = Math.max(6, Math.min(bounds.width - rect.width - 6, x - bounds.left - rect.width / 2 + 26 * c.sign)) + 'px';
-      let top = y - bounds.top - rect.height - 35;
-      if (top < 8) top = y - bounds.top + 30;
-      hud.style.top = Math.max(6, Math.min(bounds.height - rect.height - 6, top)) + 'px';
+      hud.style.top = 'calc(50% - ' + (gears.offsetTop + gears.offsetHeight / 2) + 'px)';
     }, 400);
   }
   function move(x, y) {
@@ -106,8 +106,8 @@ export function bindQuantityGesture(body, describe, commit, details) {
       return;
     }
     if (!c.item.valid()) return finish();
-    const inward = (x - c.x) * c.sign;
-    const coarse = inward >= (c.coarse ? 34 : 46);
+    const across = (x - c.centerX) * c.sign;
+    const coarse = across > 0 || (across === 0 && (c.x !== c.centerX || c.coarse));
     if (coarse !== c.coarse) {
       c.coarse = coarse;
       c.moved = true;
@@ -163,9 +163,9 @@ export function bindQuantityGesture(body, describe, commit, details) {
     const item = tile && describe(tile);
     if (!item?.valid()) return;
     e.preventDefault();
-    const delta = item.step * (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1);
-    const next = Math.max(1, Math.min(9999999, item.value + delta));
-    if (next !== item.value) commit(item, next);
+    const delta = (e.shiftKey ? item.coarseStep : 1) * (e.key === 'ArrowUp' ? 1 : -1);
+    const next = item.value + delta;
+    if (next >= 1 && next <= 9999999) commit(item, next);
   }, options);
   body.addEventListener('click', e => {
     if (e.detail && suppress && tileAt(e.target) === suppress) {
