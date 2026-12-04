@@ -77,19 +77,18 @@ style.textContent = `
   .gchips-frame .gchips{position:relative;margin:0;padding:2px 10px 10px}
   .gchips .chip{height:34px;padding:0 13px;font-size:13px}
   /* Like the cast strip: fade the actual ink and plate. Android disables CSS masks. */
-  .gchips .chip.gchip-edge{
+  .gchips[data-fade] .chip{
     --left-stop:calc(var(--strip-scroll) - var(--chip-left));
     --right-stop:calc(var(--left-stop) + var(--strip-width));
     --fade-zone:min(56px, calc(var(--strip-width) / 2));
-    --ink:var(--muted);--fill:rgba(255,255,255,.055);--rim:rgba(255,255,255,.09);
+    --ink:var(--muted);--fill:rgba(255,255,255,.055);
     --ink-layer:linear-gradient(90deg,transparent var(--left-stop),var(--ink) calc(var(--left-stop) + var(--fade-zone)),var(--ink) calc(var(--right-stop) - var(--fade-zone)),transparent var(--right-stop));
     --fill-layer:linear-gradient(90deg,transparent var(--left-stop),var(--fill) calc(var(--left-stop) + var(--fade-zone)),var(--fill) calc(var(--right-stop) - var(--fade-zone)),transparent var(--right-stop));
-    --rim-layer:linear-gradient(90deg,transparent var(--left-stop),var(--rim) calc(var(--left-stop) + var(--fade-zone)),var(--rim) calc(var(--right-stop) - var(--fade-zone)),transparent var(--right-stop));
     color:transparent;box-shadow:none;border-color:transparent;
-    background:var(--ink-layer),var(--rim-layer) center top / 100% 1px no-repeat,var(--fill-layer);
-    -webkit-background-clip:text,border-box,border-box;background-clip:text,border-box,border-box;
+    background:var(--ink-layer),var(--fill-layer);
+    -webkit-background-clip:text,border-box;background-clip:text,border-box;
     transition:transform .15s ease}
-  .gchips .chip.gchip-edge.on{--ink:var(--text);--fill:rgba(255,255,255,.14);--rim:var(--a4)}
+  .gchips[data-fade] .chip.on{--ink:var(--text);--fill:rgba(255,255,255,.14)}
   .lfocus[hidden]{display:none}
   .lnote{display:block;margin:0 0 14px;padding-top:5px;font-size:12.5px;font-weight:500;line-height:1.4;color:var(--faint);white-space:normal}
   .lrow.pkrow{align-items:center}
@@ -291,24 +290,16 @@ export function groceryBody(L) {
       <div class="ggrid" data-grid="catalog">${catalogTiles(L)}</div></div>`;
 }
 export function bindCatalogFade(strip) {
-  let chips = [], width = 0;
-  const scroll = () => {
-    const start = strip.scrollLeft;
-    strip.style.setProperty('--strip-scroll', start + 'px');
-    for (const { chip, left, right } of chips) {
-      chip.classList.toggle('gchip-edge', left < start + 56 || right > start + width - 56);
-    }
-  };
+  const scroll = () => strip.style.setProperty('--strip-scroll', strip.scrollLeft + 'px');
   const measure = () => {
-    width = strip.clientWidth;
+    const width = strip.clientWidth;
     if (!width) return;
-    chips = Array.from(strip.children, chip => {
-      const left = chip.offsetLeft;
-      return { chip, left, right: left + chip.offsetWidth };
-    });
+    const offsets = Array.from(strip.children, chip => chip.offsetLeft);
     strip.style.setProperty('--strip-width', width + 'px');
-    for (const { chip, left } of chips) chip.style.setProperty('--chip-left', left + 'px');
+    offsets.forEach((left, i) => strip.children[i].style.setProperty('--chip-left', left + 'px'));
     scroll();
+    // Keep the same paint layers during the entire scroll; only the gradient origin moves.
+    strip.dataset.fade = '';
   };
   const size = new ResizeObserver(measure);
   size.observe(strip);
