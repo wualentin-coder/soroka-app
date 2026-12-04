@@ -95,7 +95,8 @@ async function movieCall(operation, data = {}) {
 function match(candidate) {
   const existing = Number(candidate.record?.existing);
   return records('movies').find(row => (existing > 0 && row.id === 'movie:' + existing) || (candidate.i && imdbId(row.imdbUrl) === candidate.i) ||
-    (norm(row.title || '') === norm(candidate.t) && (!row.year || !candidate.y || row.year === candidate.y)));
+    ((!row.kind || (row.kind === 'series') === candidate.s) && (!imdbId(row.imdbUrl) || !candidate.i) &&
+      norm(row.title || '') === norm(candidate.t) && (!row.year || !candidate.y || row.year === candidate.y)));
 }
 function visibleMatch(candidate) {
   const row = match(candidate);
@@ -137,14 +138,14 @@ const rawFind = openFS;
 const findCache = new Map();
 const addedHere = new Set();
 const candidateKey = c => c.i || norm(c.t) + c.y;
-const findState = { term: '', status: 'idle', candidates: [], note: '', slow: false };
+const findState = { term: '', status: 'idle', candidates: [], note: '', slow: false, byTitle: false };
 let slowTimer;
 const fsMotion = () => !reduce && !sysReduce && document.documentElement.dataset.glowRelease !== 'true';
 openFS = mode => {
   searchVersion++;
   closePreview(false);
   rawFind(mode);
-  Object.assign(findState, { term: '', status: 'idle', candidates: [], note: '', slow: false });
+  Object.assign(findState, { term: '', status: 'idle', candidates: [], note: '', slow: false, byTitle: false });
   setSearching(false);
   $('#fsres').candidates = null;
   $('#fsres').replaceChildren();
@@ -170,12 +171,13 @@ function renderFind({ animate = false } = {}) {
   const key = norm(term);
   const savedMatches = new Set(candidates.filter(c => !addedHere.has(candidateKey(c))).map(c => visibleMatch(c)?.id).filter(Boolean));
   const terms = key.split(/[^\p{L}\p{N}]+/u).filter(word => word.length > 2);
-  const mine = key ? FILMS.filter(film => norm(film.t).includes(key) || norm(film.record?.originalTitle || '').includes(key)).slice(0, 6) : [];
+  const mine = key ? FILMS.filter(film => norm(film.t).includes(key) || norm(film.record?.originalTitle || '').includes(key)) : [];
+  const plotSearch = !mine.length && !findState.byTitle;
   const shown = new Set(mine.map(f => f.record.id));
   for (const film of FILMS) {
     if (!key || shown.has(film.record.id)) continue;
     const plot = norm([film.record.plot, film.record.hook, film.record.description].filter(Boolean).join(' '));
-    if (savedMatches.has(film.record.id) || (mine.length < 6 && terms.length && terms.every(word => plot.includes(word)))) {
+    if (savedMatches.has(film.record.id) || (plotSearch && mine.length < 6 && terms.length && terms.every(word => plot.includes(word)))) {
       mine.push(film);
       shown.add(film.record.id);
     }
@@ -199,7 +201,7 @@ function renderFind({ animate = false } = {}) {
 async function runFind(term, version) {
   const lease = libraryLease();
   const cached = findCache.get(norm(term));
-  if (cached) { Object.assign(findState, { status: 'done', candidates: cached.candidates, note: cached.note }); setSearching(false); renderFind({ animate: true }); return; }
+  if (cached) { Object.assign(findState, { status: 'done', ...cached }); setSearching(false); renderFind({ animate: true }); return; }
   Object.assign(findState, { status: 'searching', slow: false });
   setSearching(true);
   renderFind();
@@ -209,9 +211,10 @@ async function runFind(term, version) {
     const answer = await movieCall('movie_find', { query: term.slice(0, 500) });
     if (version !== searchVersion || lease !== libraryLease() || !$('#fsheet').classList.contains('on')) return;
     const candidates = (answer.found || []).filter(item => item?.title).map(catalogueItem);
-    findCache.set(norm(term), { candidates, note: answer.note || '' });
+    const page = { candidates, note: answer.note || '', byTitle: answer.byTitle === true };
+    findCache.set(norm(term), page);
     if (findCache.size > 40) findCache.delete(findCache.keys().next().value);
-    Object.assign(findState, { status: 'done', candidates, note: answer.note || '' });
+    Object.assign(findState, { status: 'done', ...page });
   } catch {
     if (version !== searchVersion || lease !== libraryLease()) return;
     Object.assign(findState, { status: 'error', candidates: [] });
@@ -227,7 +230,7 @@ function onFindInput(input, immediate = false) {
   const term = input.value.trim();
   const version = ++searchVersion;
   closePreview(false);
-  Object.assign(findState, { term, status: term.length >= 2 ? 'searching' : 'idle', candidates: [], note: '', slow: false });
+  Object.assign(findState, { term, status: term.length >= 2 ? 'searching' : 'idle', candidates: [], note: '', slow: false, byTitle: false });
   setSearching(term.length >= 2);
   if (term.length < 2) { renderFind(); return; }
   if (findCache.has(norm(term))) { void runFind(term, version); return; }
@@ -310,6 +313,20 @@ function openPreview(candidate, from) {
   if (!view) { sheet.insertAdjacentHTML('beforeend', '<div class="fpv" id="fpv" role="region" aria-label="Предпросмотр фильма"></div>'); view = $('#fpv'); bindPreview(view); }
   previewCandidate = candidate;
   view.innerHTML = previewHTML(candidate);
+  if (candidate.record?.infoReady === false && candidate.i) {
+    movieCall('movie_find', {query: candidate.record.imdbUrl}).then(answer => {
+      const details = answer.found?.find(row => imdbId(row.imdbUrl) === candidate.i && row.infoReady);
+      if (!details || previewCandidate !== candidate) return;
+      Object.assign(candidate, catalogueItem({...details, title:candidate.t, why:candidate.why}));
+      const fresh = document.createElement('template');
+      fresh.innerHTML = previewHTML(candidate);
+      for (const selector of ['.fpvf', '.fpvr', '.fpvi']) {
+        const next = fresh.content.querySelector(selector), current = view.querySelector(selector);
+        if (next && current) current.replaceWith(next);
+        else if (next) view.querySelector('.fpvs').append(next);
+      }
+    }).catch(() => {});
+  }
   $('#fsq').blur(); kbShow(false);
   sheet.classList.add('pv');
   view.scrollTop = 0;
@@ -441,7 +458,6 @@ function releaseSchedule(f) {
   const ordered = n => seasons.get(n).slice().sort((a,b) => a.episode-b.episode);
   const current = ordered(season);
   const aired = current.filter(released);
-  const others = current.filter(ep => !released(ep));
   const chevron = '<i class="er-chev" aria-hidden="true"></i>';
   const fmt = (date, formatter) => formatter.format(new Date(date+'T12:00:00Z'));
   const row = ep => {
@@ -459,11 +475,11 @@ function releaseSchedule(f) {
   const last = current.at(-1);
   const lastDate = last.date && !released(last) && last !== next ? '<span>До '+fmt(last.date,releaseShort)+'</span>' : '';
   const progress = cached?.schedule ? `<div class="er-progress"><i style="width:${100*aired.length/current.length}%"></i></div><div class="er-facts"><span>Вышло ${aired.length} из ${current.length}</span>${lastDate}</div>` : '';
-  const earlier = aired.slice(0,-1);
+
   return `<section class="film-release"><header class="er-heading">${heading}<span class="er-season">Сезон ${season}</span></header>
-    <div class="glass er-hero">${hero}${progress}</div><div class="glass er-list">
-    ${earlier.length ? '<details><summary>Предыдущие серии · '+earlier.length+chevron+'</summary>'+earlier.map(row).join('')+'</details>' : ''}
-    ${aired.length ? row(aired.at(-1)) : ''}${others.map(row).join('')}</div>
+    <div class="glass er-hero">${hero}${progress}</div>
+    <details open class="glass er-list"><summary>Сезон ${season}<span class="er-span">${current.length} ${filmPlural(current.length,'серия','серии','серий')}${chevron}</span></summary>
+      ${current.map(row).join('')}</details>
     ${numbers.filter(n=>n!==season).map(n=>'<details class="glass er-past"><summary>Сезон '+n+'<span class="er-span">'+seasons.get(n).length+' '+filmPlural(seasons.get(n).length,'серия','серии','серий')+chevron+'</span></summary>'+ordered(n).map(row).join('')+'</details>').join('')}</section>`;
 }
 function refreshReleaseSchedule(f) {
@@ -709,6 +725,13 @@ function bindDeckBackdrop(screen, deck) {
 
 const filmCardStyle = document.createElement('style');
 filmCardStyle.textContent = `
+  .screen[data-s="savedCat"] > .film-filter-row:first-child{position:sticky;top:2px;z-index:8;isolation:isolate}
+  .film-filter-row::before{content:"";position:absolute;z-index:-1;inset:-4px -16px -4px -80px;pointer-events:none;
+    background:linear-gradient(to bottom,#14111b 0%,rgba(20,17,27,.95) 88%,rgba(20,17,27,.89) 100%);
+    box-shadow:0 3px 8px rgba(10,8,14,.24)}
+  .film-filter-row #kseg,.film-filter-row [data-addfilm]{background-color:rgba(48,43,54,.89)}
+  .film-filter-row #kseg button:not(.on){color:var(--muted);opacity:1}
+
 .film-release{display:block;margin:18px 0 12px;color:var(--text)}
 .film-release h2,.film-release h3,.film-release p{margin:0}
 .er-heading,.er-hero-main,.er-facts,.film-release summary,.er-span{display:flex;align-items:center;justify-content:space-between;gap:8px}
