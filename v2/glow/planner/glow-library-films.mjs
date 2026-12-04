@@ -623,6 +623,9 @@ filmCardStyle.textContent = `
   .finfo.loading i:nth-child(1){width:55%}.finfo.loading i:nth-child(3){width:80%}
   @keyframes finfo-shine{to{background-position:-200% 0}}
   .fser2{padding:14px}
+  .fdubs{margin-top:12px;padding:14px}
+  .fdubs .sesc{display:flex;flex-wrap:wrap;gap:8px}
+  .fdubs .chip{min-height:44px}
   .fserh{display:grid;gap:8px;margin-bottom:12px}
   .fserh>span:first-child{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
   .fserh b{font-size:16px;font-weight:800}.fserh small{font-size:13px;color:var(--muted)}
@@ -776,6 +779,13 @@ function fillSeries(f) {
 }
 const filmPlural = (n, one, few, many) => { const a = n % 100, b = n % 10; return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many; };
 function seasonDone(season) { return season.count > 0 && (season.seen?.length || 0) >= season.count; }
+const dubStudios = [['lostfilm','LostFilm'],['hdrezka','HDRezka Studio']];
+const enabledDubs = record => record.dubStudios ?? dubStudios.map(([id]) => id);
+function dubBlock(record) {
+  const selected = enabledDubs(record);
+  return '<section class="glass fdubs" aria-label="Уведомления об озвучке"><b>Уведомления об озвучке</b><div class="sesc">' +
+    dubStudios.map(([key,name]) => `<button type="button" class="chip fsc${selected.includes(key) ? ' on' : ''}" data-dub="${key}" aria-pressed="${selected.includes(key)}">${name}</button>`).join('') + '</div></section>';
+}
 function seriesBlock(f) {
   const s = f.series;
   const total = s.seasons.reduce((sum, season) => sum + season.count, 0);
@@ -835,6 +845,7 @@ R.film = () => {
     if (block && stage) stage.after(block);
   }
   if (f.st === 'want') root.querySelectorAll('#frate, .frev').forEach(node => { node.hidden = true; });
+  if (f.s) (root.querySelector('.fser2') || root.querySelector('#fst'))?.insertAdjacentHTML('afterend', dubBlock(f.record));
   const score = root.querySelector('#rnum');
   if (score && !f.r) score.textContent = '';
   const review = root.querySelector('#frev');
@@ -964,6 +975,28 @@ bindFilm = screen => {
       }
     }
     return result;
+  };
+  const dubButtons = $$('[data-dub]', screen);
+  for (const button of dubButtons) button.onclick = async () => {
+    dubButtons.forEach(b => { b.disabled = true; });
+    const id = button.dataset.dub;
+    const enable = button.getAttribute('aria-pressed') !== 'true';
+    try {
+      const ok = await update(target => {
+        const rest = enabledDubs(target).filter(s => s !== id);
+        target.dubStudios = enable ? [...rest,id] : rest;
+      }, false);
+      if (!ok) toast('Не удалось сохранить подписку');
+    } catch { toast('Не удалось сохранить подписку'); 
+    } finally {
+      const latest = filmById(f.id)?.record || f.record;
+      for (const b of dubButtons) {
+        const on = enabledDubs(latest).includes(b.dataset.dub);
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', String(on));
+        b.disabled = false;
+      }
+    }
   };
   const play = $('[data-fplay]', screen);
   // «Смотреть» — на reyoho.ru по номеру Кинопоиска (/film/N, сериалы сайт переадресует сам);
