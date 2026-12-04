@@ -48,10 +48,7 @@ export function adoptMovies(snapshot) {
   FILMS.splice(0, FILMS.length, ...(snapshot?.saved.movies || []).filter(row => !row.skipped).map(record => {
     const row = record;
     const c = catalogueItem(row);
-    const seasons = Array.isArray(row.episodes) ? row.episodes.filter(season => Number.isInteger(season.count) && season.count > 0) : [];
-    const series = seasons.length ? { seasons,
-      cur: Math.min(seasons.length - 1, seasonSelection.get(record.id) || 0),
-      eps: seasons.map(season => season.count), seen: seasons.map(season => season.seen?.length || 0) } : null;
+    const series = watchGrid(record);
     return { ...c, id: rowId(record.id), st: phase[row.status] || 'want', k: kindOf(c), p: palette,
       sh: 'ring', bm: !!row.pinned, r: Math.min(10, Math.max(0, Number(row.rating) || 0)), rev: row.review || '',
       desc: row.plot || row.hook || row.description, d: row.minutes > 0 ? Number(row.minutes) + ' мин' : '', series, record };
@@ -373,12 +370,52 @@ const releaseDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow',
 const releaseLong = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
 const releaseShort = new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 
-function releaseSchedule(f) {
-  const cached = scheduleCache.get(f.record.id);
-  const source = cached?.schedule ?? (f.record.nextEpisode ? [f.record.nextEpisode] : []);
-  const episodes = source.filter(ep => ep && Number.isInteger(ep.season) && ep.season > 0 &&
+function releaseEpisodes(record) {
+  const cached = scheduleCache.get(record.id);
+  const source = cached?.schedule ?? (record.nextEpisode ? [record.nextEpisode] : []);
+  return source.filter(ep => ep && Number.isInteger(ep.season) && ep.season > 0 &&
     Number.isInteger(ep.episode) && ep.episode > 0 && (!ep.date ||
       /^\d{4}-\d{2}-\d{2}$/.test(ep.date) && Number.isFinite(Date.parse(ep.date))));
+}
+
+function isReleased(ep, today, dubbed) {
+  return (ep.date && ep.date <= today) || dubbed.has(ep.season + ':' + ep.episode);
+}
+
+function watchGrid(record) {
+  if (record.kind !== 'series') return null;
+  const progress = record.episodes || [];
+  const catalog = scheduleCache.get(record.id);
+  const today = releaseDay.format(new Date());
+  const dubbed = new Set((catalog?.dubs || []).map(ep => ep.season + ':' + ep.episode));
+  const rows = new Map();
+  function add(n, episode, released) {
+    if (!rows.has(n)) rows.set(n, new Map());
+    rows.get(n).set(episode, released);
+  }
+  if (!catalog?.schedule?.length) {
+    for (const season of progress) {
+      if (!Number.isInteger(season.count) || season.count < 1 || season.count > 200) continue;
+      const seen = new Set(season.seen || []);
+      // Пока расписание загружается, старый счётчик не подтверждает выход каждой серии внутри диапазона.
+      for (let i=1; i<=season.count; i++) add(season.n, i, seen.has(i) || !!catalog?.error);
+    }
+  }
+  for (const ep of releaseEpisodes(record)) add(ep.season, ep.episode, isReleased(ep, today, dubbed));
+  const seasons = [...rows].sort(([a],[b]) => a-b).map(([n, entries]) => {
+    const numbers = [...entries.keys()].sort((a,b) => a-b);
+    const available = numbers.filter(i => entries.get(i));
+    const seen = (progress.find(season => season.n === n)?.seen || []).filter(i => entries.get(i));
+    return { n, count:numbers.length, numbers, available, seen };
+  });
+  if (!seasons.length) return null;
+  const cur = Math.max(0, seasons.findIndex(s => s.n === seasonSelection.get(record.id)));
+  return { seasons, cur, eps:seasons.map(s => s.count), seen:seasons.map(s => s.seen.length) };
+}
+
+function releaseSchedule(f) {
+  const cached = scheduleCache.get(f.record.id);
+  const episodes = releaseEpisodes(f.record);
   const today = releaseDay.format(new Date());
   const heading = '<h2>График выхода</h2>';
   if (!episodes.length) {
@@ -398,20 +435,20 @@ function releaseSchedule(f) {
     seasons.get(ep.season).push(ep);
   }
   const numbers = [...seasons.keys()].sort((a,b) => b-a);
-  const isReleased = ep => (ep.date && ep.date <= today) || studios.has(ep.season + ':' + ep.episode);
-  const next = episodes.filter(ep => ep.date && !isReleased(ep)).sort((a,b) => a.date.localeCompare(b.date) || a.season-b.season || a.episode-b.episode)[0];
+  const released = ep => isReleased(ep, today, studios);
+  const next = episodes.filter(ep => ep.date && !released(ep)).sort((a,b) => a.date.localeCompare(b.date) || a.season-b.season || a.episode-b.episode)[0];
   const season = next?.season ?? numbers[0];
   const ordered = n => seasons.get(n).slice().sort((a,b) => a.episode-b.episode);
   const current = ordered(season);
-  const aired = current.filter(isReleased);
-  const others = current.filter(ep => !isReleased(ep));
+  const aired = current.filter(released);
+  const others = current.filter(ep => !released(ep));
   const chevron = '<i class="er-chev" aria-hidden="true"></i>';
   const fmt = (date, formatter) => formatter.format(new Date(date+'T12:00:00Z'));
   const row = ep => {
     const dubs = studios.get(ep.season+':'+ep.episode);
     const detail = [ep === next ? 'Следующая серия' : '', dubs?.length ? 'Озвучка · '+dubs.join(', ') : ''].filter(Boolean).join(' · ');
     const confirmedEarly = dubs && (!ep.date || ep.date > today);
-    return `<div class="er-row${isReleased(ep) ? ' er-pastrow' : ep === next ? ' er-next' : ''}"><span class="er-num">${String(ep.episode).padStart(2,'0')}</span>
+    return `<div class="er-row${released(ep) ? ' er-pastrow' : ep === next ? ' er-next' : ''}"><span class="er-num">${String(ep.episode).padStart(2,'0')}</span>
       <div class="er-name">${esc2(ep.title || 'Серия '+ep.episode)}${detail ? '<small class="er-sub">'+esc2(detail)+'</small>' : ''}</div>
       <span class="er-when">${confirmedEarly ? 'Вышла' : ep.date ? '<time datetime="'+ep.date+'">'+fmt(ep.date,releaseShort)+'</time>' : 'Без даты'}</span></div>`;
   };
@@ -420,7 +457,7 @@ function releaseSchedule(f) {
       <h3>${esc2(next.title || 'Серия '+next.episode)}</h3><p class="er-date">${fmt(next.date,releaseLong)}</p></div>
       ${days ? '<div class="er-count"><b>'+days+'</b><small>'+filmPlural(days,'день','дня','дней')+' до выхода</small></div>' : ''}</div>` : '<p class="er-date">Дата следующей серии пока неизвестна.</p>';
   const last = current.at(-1);
-  const lastDate = last.date && !isReleased(last) && last !== next ? '<span>До '+fmt(last.date,releaseShort)+'</span>' : '';
+  const lastDate = last.date && !released(last) && last !== next ? '<span>До '+fmt(last.date,releaseShort)+'</span>' : '';
   const progress = cached?.schedule ? `<div class="er-progress"><i style="width:${100*aired.length/current.length}%"></i></div><div class="er-facts"><span>Вышло ${aired.length} из ${current.length}</span>${lastDate}</div>` : '';
   const earlier = aired.slice(0,-1);
   return `<section class="film-release"><header class="er-heading">${heading}<span class="er-season">Сезон ${season}</span></header>
@@ -731,6 +768,7 @@ filmCardStyle.textContent = `
   .fsall{padding:6px 10px;border:0;border-radius:12px;background:rgba(255,255,255,.06);color:var(--text);font:600 12.5px Manrope,sans-serif}
   .fser2 .eps{margin-top:10px}
   .fser2 .ep{height:42px}
+  .fser2 .ep:disabled,.fser2 [data-season-toggle]:disabled{opacity:.4;cursor:default;box-shadow:none}
   /* Единый язык карточки: подписи блоков одинаковые, актёры — имена, действия — текстом */
   .finfo .frow small,.flabel{flex:none;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
   .fserh>span:first-child{align-items:center}
@@ -829,6 +867,13 @@ const rawFilm = R.film;
 // Сведения о фильме с сервера (режиссёр, актёры, описание, страны, длительность): movie_card один раз за открытие.
 const filmCards = new Map();
 const seriesFilled = new Map();
+let seriesRefreshTimer;
+function refreshOpenSeries() {
+  if (document.hidden || curId() !== 'film') return;
+  const f = filmById(S.film);
+  if (f?.s) fillSeries(f);
+}
+document.addEventListener('visibilitychange', refreshOpenSeries);
 function filmCard(f) { return filmCards.get(f.record.id); }
 function loadFilmCard(f) {
   const id = f.record.id;
@@ -844,8 +889,15 @@ function loadFilmCard(f) {
 // а то, что успели отметить за время запроса, накладывается сверху.
 function fillSeries(f) {
   const id = f.record.id;
-  if (f.record.kind !== 'series' || (seriesFilled.get(id) || 0) > Date.now()) return;
-  seriesFilled.set(id, Date.now() + 3600000);
+  if (f.record.kind !== 'series') return;
+  const now = Date.now();
+  const expires = seriesFilled.get(id) || 0;
+  const midnight = Date.parse(releaseDay.format(new Date(now)) + 'T00:00:00+03:00') + 86400000;
+  const refreshAt = expires > now ? expires : Math.min(midnight, now + 3600000);
+  clearTimeout(seriesRefreshTimer);
+  seriesRefreshTimer = setTimeout(refreshOpenSeries, refreshAt - now + 50);
+  if (expires > now) return;
+  seriesFilled.set(id, refreshAt);
   const lease = libraryLease();
   const baseline = new Map((f.record.episodes || []).map(season => [season.n, new Set(season.seen || [])]));
   movieCall('series_fill', { id }).then(answer => {
@@ -856,6 +908,8 @@ function fillSeries(f) {
       seriesFilled.set(id, Date.now() + 60000);
     }
     refreshReleaseSchedule(f);
+    const active = filmScreen(f);
+    if (active) renderSeries(active, f.id, id);
     if (!Array.isArray(answer?.episodes) || !answer.episodes.length) return;
     const record = records('movies').find(row => row.id === id);
     if (!record) return;
@@ -879,6 +933,8 @@ function fillSeries(f) {
     if (!scheduleCache.get(id)?.schedule) scheduleCache.set(id, {error:true});
     seriesFilled.set(id, Date.now() + 60000);
     refreshReleaseSchedule(f);
+    const active = filmScreen(f);
+    if (active) renderSeries(active, f.id, id);
   });
 }
 const filmPlural = (n, one, few, many) => { const a = n % 100, b = n % 10; return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many; };
@@ -896,14 +952,15 @@ function seriesBlock(f) {
   const total = s.seasons.reduce((sum, season) => sum + season.count, 0);
   const seen = s.seasons.reduce((sum, season) => sum + (season.seen?.length || 0), 0);
   const season = s.seasons[s.cur];
-  const offer = f.st === 'done' && seen < total;
+  const offer = f.st === 'done' && s.seasons.some(row => row.seen.length < row.available.length);
+  const caughtUp = season.available.length > 0 && season.seen.length === season.available.length;
   return `<div class="glass fser fser2">
     <div class="fserh"><span><small class="flabel">Серии</small><small>${seen} из ${total}</small></span>
       <span class="lbar2 fserbar"><i style="--v:${total ? seen / total : 0}"></i></span></div>
     ${offer ? `<button type="button" class="btn glass fserall" data-series-all>${ic.check}Отметить всё просмотренным</button>` : ''}
     <div class="sesc">${s.seasons.map((row, i) => `<button class="chip fsc${i === s.cur ? ' on' : ''}${seasonDone(row) ? ' done' : ''}" data-season="${i}">${seasonDone(row) ? ic.check : ''}Сезон ${row.n}<small>${row.seen?.length || 0}/${row.count}</small></button>`).join('')}</div>
     <div class="eps" id="eps">${epsHTML(s)}</div>
-    <button type="button" class="fmore fsall" data-season-toggle>${seasonDone(season) ? 'Снять отметки сезона' : 'Отметить весь сезон'}</button></div>`;
+    <button type="button" class="fmore fsall" data-season-toggle ${season.available.length ? '' : 'disabled'}>${caughtUp ? 'Снять отметки сезона' : season.available.length < season.count ? 'Отметить вышедшие серии' : 'Отметить весь сезон'}</button></div>`;
 }
 function peopleBlock(f) {
   const card = filmCard(f);
@@ -925,6 +982,7 @@ R.film = () => {
   const f = filmById(S.film);
   if (!f) return '<div class="glass empty">Фильм недоступен</div>';
   loadFilmCard(f);
+  f.series = watchGrid(f.record);
   fillSeries(f);
   const view = document.createElement('template');
   view.innerHTML = rawFilm();
@@ -1041,9 +1099,10 @@ epsHTML = s => {
   if (!s.seasons) return rawEpisodes(s);
   const season = s.seasons[s.cur];
   const seen = new Set(season.seen || []);
-  const next = Array.from({ length: season.count }, (_, i) => i + 1).find(i => !seen.has(i));
-  return Array.from({ length: season.count }, (_, i) => i + 1).map(i =>
-    `<button class="ep${seen.has(i) ? ' on' : i === next ? ' next' : ''}" data-ep="${i}" aria-label="Серия ${i}" aria-pressed="${seen.has(i)}">${i}</button>`).join('');
+  const next = season.available.find(i => !seen.has(i));
+  const available = new Set(season.available);
+  return season.numbers.map(i =>
+    `<button type="button" class="ep${seen.has(i) ? ' on' : i === next ? ' next' : ''}" data-ep="${i}" aria-label="Серия ${i}${available.has(i) ? '' : ' · ещё не вышла'}" aria-pressed="${seen.has(i)}" ${available.has(i) ? '' : 'disabled'}>${i}</button>`).join('');
 };
 const prototypeFilm = bindFilm;
 bindFilm = screen => {
@@ -1178,12 +1237,14 @@ bindFilm = screen => {
 function renderSeries(screen, filmKey, filmId, animateEpisodes = false) {
   const fresh = filmById(filmKey);
   const block = $('.fser2', screen);
-  if (!fresh?.series || !block) return;
+  if (!fresh?.s || filmScreen(fresh) !== screen) return;
+  fresh.series = watchGrid(fresh.record);
+  if (!fresh.series) { block?.remove(); return; }
   const next = document.createElement('template');
   next.innerHTML = seriesBlock(fresh);
   const node = next.content.firstElementChild;
-  const bar = $('.fserbar i', block)?.style.getPropertyValue('--v');
-  block.replaceWith(node);
+  const bar = block?.querySelector('.fserbar i')?.style.getPropertyValue('--v');
+  if (block) block.replaceWith(node); else $('#fst', screen)?.after(node);
   if (bar != null) {
     const target = node.querySelector('.fserbar i');
     const to = target.style.getPropertyValue('--v');
@@ -1207,29 +1268,33 @@ function bindSeries(screen, filmKey, filmId) {
     button.onclick = () => {
       if (f.series.cur === index) return;
       f.series.cur = index;
-      seasonSelection.set(filmId, index);
+      seasonSelection.set(filmId, f.series.seasons[index].n);
       renderSeries(screen, filmKey, filmId, true);
       $('.fsc.on', screen)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
     };
   });
   $('[data-season-toggle]', screen)?.addEventListener('click', () => {
     const season = f.series.seasons[f.series.cur];
-    const eps = $$('.ep', screen);
-    const all = eps.length && eps.every(ep => ep.classList.contains('on')) ? [] : Array.from({ length: season.count }, (_, i) => i + 1);
-    $$('.ep', screen).forEach((ep, index) => { ep.classList.toggle('on', !!all.length); ep.animate([{ transform: 'scale(.9)' }, { transform: 'none' }], { duration: 240, delay: index * 12, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
+    const eps = $$('.ep:not(:disabled)', screen);
+    if (!eps.length) return;
+    const clear = eps.every(ep => ep.classList.contains('on'));
+    eps.forEach(ep => ep.classList.toggle('on', !clear));
     void save(target => {
       const found = target.episodes?.find(row => row.n === season.n);
-      if (found) found.seen = all;
+      if (found) found.seen = clear ? [] : [...season.available];
     });
   });
   $('[data-series-all]', screen)?.addEventListener('click', () => {
     void save(target => {
-      for (const row of target.episodes || []) if (Number.isInteger(row.count) && row.count > 0) row.seen = Array.from({ length: row.count }, (_, i) => i + 1);
+      for (const row of target.episodes || []) {
+        const season = f.series.seasons.find(s => s.n === row.n);
+        if (season) row.seen = [...season.available];
+      }
     });
   });
   $('#eps', screen).onclick = event => {
     const button = event.target.closest('[data-ep]');
-    if (!button) return;
+    if (!button || button.disabled) return;
     const episode = Number(button.dataset.ep);
     const season = f.series.seasons[f.series.cur];
     // Сразу на экране; в запись идёт только эта серия — поверх актуальных отметок, а не старой копии.
