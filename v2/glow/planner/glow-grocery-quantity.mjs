@@ -19,7 +19,7 @@ export function quantity(spec, fallback) {
   const base = large ? (unit === 'кг' ? 'г' : 'мл') : unit;
   const measured = base === 'г' || base === 'мл';
   const value = match ? Math.round(Number(match[1].replace(',', '.')) * (large ? 1000 : 1)) : large ? 1000 : measured ? 100 : 1;
-  return { value, base, coarseStep: measured ? 100 : 10, note: match ? spec.slice(match[0].length) : spec };
+  return { value, base, note: match ? spec.slice(match[0].length) : spec };
 }
 export function quantityLabel(value, base) {
   const large = value >= 1000 && (base === 'г' || base === 'мл');
@@ -28,16 +28,16 @@ export function quantityLabel(value, base) {
 
 // Move just one column. An old entry such as 2 kg 345 g keeps its precision
 // until the gram column moves; the first detent in either direction is on the 100 g grid.
-export function turnWeight(value, kilos, ticks) {
+export function turnMetric(value, major, ticks) {
   if (!ticks) return value;
-  const kg = Math.floor(value / 1000);
-  const grams = value % 1000;
-  if (kilos) {
-    if (kg > 100 && ticks > 0) return value;
-    const nextKg = Math.max(0, Math.min(100, Math.min(kg, 101) + ticks));
-    return nextKg * 1000 + grams;
+  const whole = Math.floor(value / 1000);
+  const remainder = value % 1000;
+  if (major) {
+    if (whole > 100 && ticks > 0) return value;
+    const nextWhole = Math.max(0, Math.min(100, Math.min(whole, 101) + ticks));
+    return nextWhole * 1000 + remainder;
   }
-  const start = ticks > 0 ? Math.floor(grams / 100) : Math.ceil(grams / 100);
+  const start = ticks > 0 ? Math.floor(remainder / 100) : Math.ceil(remainder / 100);
   const slot = ((start + ticks) % 10 + 10) % 10;
-  return kg * 1000 + slot * 100;
+  return whole * 1000 + slot * 100;
 }

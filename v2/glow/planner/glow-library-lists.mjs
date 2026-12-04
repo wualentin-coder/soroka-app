@@ -6,7 +6,7 @@ import { imageLoading, imageShown } from './glow-images.mjs';
 import { confirmMore } from './glow-more-ui.mjs';
 import { bindQuantityGesture } from './glow-grocery-gesture.mjs';
 import { quantity, quantityLabel } from './glow-grocery-quantity.mjs';
-import { bindCatalogFade, buyGrid, groceryUnitOf, itemQuantityText, pictureOf, tidyBuy } from './glow-library-kinds.mjs';
+import { bindCatalogFade, recordGroceryAdds, buyGrid, groceryUnitOf, itemQuantityText, pictureOf, tidyBuy } from './glow-library-kinds.mjs';
 import { generatePacking, groceryBody, groceryCatOf, groupKey, groupOrder, groupShell, isGroceryTitle, openNewList, openPackingMemory,
   openTripSheet, packingTail, paintCounts, rowHTML, rowsBody, showCatalog, tileHTML } from './glow-library-kinds.mjs';
 
@@ -575,12 +575,14 @@ function repaintTile(screen, id, move, catalogAnchor, fromBuy = false) {
   } else if (move) flipAround(body, apply, tile, catalogAnchor);
   else apply();
 }
-function toggleGrocery(id, catalogAnchor, fromBuy = false) {
+async function toggleGrocery(id, catalogAnchor, fromBuy = false) {
   const L = listById(S.list);
   const x = L?.items.find(item => item.id === id);
   if (!x) return Promise.resolve(false);
   const done = !x.done, doneAt = Date.now();
-  return changeItem(L, x, target => { target.done = done; if (done) target.doneAt = doneAt; }, false, 0, screen => repaintTile(screen, id, true, catalogAnchor, fromBuy));
+  const saved = await changeItem(L, x, target => { target.done = done; if (done) target.doneAt = doneAt; }, false, 0, screen => repaintTile(screen, id, true, catalogAnchor, fromBuy));
+  if (saved && !done) recordGroceryAdds([x.t]);
+  return saved;
 }
 async function groceryAdd(value, catalogAnchor, spec = '') {
   const L = listById(S.list);
@@ -594,7 +596,7 @@ async function groceryAdd(value, catalogAnchor, spec = '') {
   }
   if (known) return toggleGrocery(known.id, catalogAnchor);
   const id = crypto.randomUUID();
-  return changeList(L, items => { if (!items.some(item => item.id === id)) items.push({ id, text: spec ? `${name} — ${spec}` : name, done: false }); }, null, null, 0, screen => {
+  const saved = await changeList(L, items => { if (!items.some(item => item.id === id)) items.push({ id, text: spec ? `${name} — ${spec}` : name, done: false }); }, null, null, 0, screen => {
     const fresh = listById(S.list);
     const x = fresh?.items.find(item => item.id === rowId(id));
     const body = $('#lbody', screen);
@@ -605,6 +607,8 @@ async function groceryAdd(value, catalogAnchor, spec = '') {
     // A catalog tap keeps the shelf under the finger.
     if (!catalogAnchor && document.activeElement === $('#lin')) revealAboveKb(tile, 30);
   });
+  if (saved) recordGroceryAdds([name]);
+  return saved;
 }
 function openSpec(id) {
   const L = listById(S.list);
@@ -672,15 +676,16 @@ function bindGrocery(screen, body) {
     };
     return { ...quantity(item?.spec || '', groceryUnitOf(name)), name, tile, item, catalog, valid };
   }
-  function commit(c, value) {
+  async function commit(c, value) {
     const label = quantityLabel(value, c.base);
     const spec = c.note ? label + ', ' + c.note : label;
     if (!c.item) { void groceryAdd(c.name, c.tile, spec); return; }
     const restore = !!c.catalog && c.item.done;
-    void changeItem(listById(S.list), c.item, target => {
+    const saved = await changeItem(listById(S.list), c.item, target => {
       target.text = c.name + ' — ' + spec;
       if (restore) target.done = false;
     }, false, 0, current => repaintTile(current, c.item.id, restore, c.catalog ? c.tile : null));
+    if (saved && restore) recordGroceryAdds([c.name]);
   }
   const chips = $('.gchips', body);
   const stopFade = chips && bindCatalogFade(chips);
@@ -883,7 +888,7 @@ bindRecipe = screen => {
         const existing = items.find(item => item.unit === unit && norm(item.title) === norm(title));
         const amount = quantity === null ? 0 : Math.round(quantity * factor * 100) / 100;
         if (existing) existing.amount += amount;
-        else items.push({ id: matching?.item.id || crypto.randomUUID(), title, unit, amount: (matching?.q || 0) + amount });
+        else items.push({ id: matching?.item.id || crypto.randomUUID(), title, unit, added: !matching, amount: (matching?.q || 0) + amount });
       }
       shoppingDraft = { recipe: recipe.id, listId: list ? list.record.id : newId(), create: !list, items };
     }
@@ -900,7 +905,11 @@ bindRecipe = screen => {
       }
     }, { create: draft.create });
     button.disabled = false;
-    if (ok) { shoppingDraft = null; toast('Добавлено в «Продукты»'); }
+    if (ok) {
+      recordGroceryAdds(draft.items.filter(item => item.added).map(item => item.title));
+      shoppingDraft = null;
+      toast('Добавлено в «Продукты»');
+    }
   };
 };
 

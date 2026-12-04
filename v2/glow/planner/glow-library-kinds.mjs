@@ -131,26 +131,13 @@ style.textContent = `
     background:rgba(255,255,255,.09);box-shadow:inset 0 1px rgba(255,255,255,.14),inset 0 -1px rgba(255,255,255,.09)}
   .gq-wheel>*{position:absolute;top:calc(50% - 15px);left:0;width:100%;height:30px;
     font-family:inherit;font-size:21px;line-height:30px;font-weight:650;font-style:normal;white-space:nowrap}
-  .gq-gears{position:relative;isolation:isolate;display:flex;align-items:center;height:29px;padding:2px;border-radius:10px;
-    background:rgba(0,0,0,.25);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
-  .gq-gears::before{content:'';position:absolute;z-index:-1;left:2px;top:2px;bottom:2px;width:calc(50% - 2px);border-radius:8px;
-    background:linear-gradient(155deg,rgba(255,255,255,.22),rgba(255,255,255,.10));box-shadow:inset 0 1px rgba(255,255,255,.32);
-    transition:transform .14s ease-out}
-  .gq-gears b{flex:1;font-size:15px;line-height:1;color:var(--muted);font-variant-numeric:tabular-nums}
-  [data-side=right]>.gq-gears{flex-direction:row-reverse}
-  [data-side=left][data-mode=coarse]>.gq-gears::before,[data-side=right][data-mode=fine]>.gq-gears::before{transform:translateX(100%)}
-  [data-mode=fine]>.gq-gears b:first-child{color:var(--fg)}
-  [data-mode=coarse]>.gq-gears b:last-child{color:#18131a}
-  [data-mode=coarse]>.gq-gears::before{background:linear-gradient(120deg,var(--a4),var(--a3));box-shadow:0 0 9px color-mix(in srgb,var(--a3) 35%,transparent)}
-  [data-mode=coarse]>.gq-wheel::before{background:color-mix(in srgb,var(--a4) 14%,transparent)}
-  .grocery-quantity small{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
-  .gq-weight{display:grid;grid-template-columns:1fr 1fr;gap:4px}
-  .gq-weight b{display:block;font-size:12px;color:var(--muted)}
-  [data-column=kg] .gq-kg b,[data-column=g] .gq-grams b{color:var(--a4)}
-  [data-column=kg] .gq-kg .gq-wheel::before,[data-column=g] .gq-grams .gq-wheel::before{
+  .gq-pair{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+  .gq-pair b{display:block;font-size:12px;color:var(--muted)}
+  [data-column=major] .gq-major b,[data-column=minor] .gq-minor b{color:var(--a4)}
+  [data-column=major] .gq-major .gq-wheel::before,[data-column=minor] .gq-minor .gq-wheel::before{
     background:color-mix(in srgb,var(--a4) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a4) 40%,transparent)}
   .gq-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .gq-calm .gq-gears::before{transition:none}
+  [data-grid="catalog"] .gt.g-frequent:not(:focus-visible){outline:1px solid color-mix(in srgb,var(--a4) 62%,transparent);outline-offset:-2px}
   #lbody .gt small[hidden]{display:none}
   #lbody .gt{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
   .grocery-panel .gt{transition:color .16s,opacity .16s}
@@ -242,14 +229,59 @@ document.head.append(style);
 /* ── «Продукты»: плитки ── */
 const chevron = LI('<path d="m6 9 6 6 6-6"/>');
 export const itemQuantityText = x => x.spec || defaultQuantity(x.t);
-const quantityHelp = 'Удерживайте и ведите вверх или вниз. Для веса слева килограммы, справа граммы. Для других единиц на середине экрана меняется шаг. Стрелки меняют граммы или единицы, с Shift — килограммы или крупный шаг.';
+const quantityHelp = 'Удерживайте и ведите вверх или вниз. Для веса и объёма слева кг или л, справа г или мл с шагом 100. Стрелки меняют правую колонку, с Shift — левую. Для штучных товаров шаг всегда один.';
+const frequencyKey = 'flow.grocery.frequency.v1';
+let sessionCounts = {};
+let storageAvailable = true;
+function purchaseCounts() {
+  if (storageAvailable) {
+    try {
+      const stored = JSON.parse(localStorage.getItem(frequencyKey));
+      if (stored && typeof stored === 'object' && !Array.isArray(stored)) return stored;
+    } catch {}
+  }
+  return sessionCounts;
+}
+function rankedSection(cat, counts) {
+  return CATALOG.filter(entry => entry[1] === cat)
+    .sort(([a], [b]) => (counts[b] || 0) - (counts[a] || 0));
+}
+function frequentNames(entries, counts) {
+  return new Set(entries.slice(0, 3).map(([name]) => name).filter(name => counts[name] >= 3));
+}
+export function recordGroceryAdds(names) {
+  const products = new Set(names.map(name => entriesByStem.get(stem(name))?.[0]).filter(Boolean));
+  if (!products.size) return;
+  function update() {
+    const counts = purchaseCounts();
+    for (const name of products) counts[name] = (Number(counts[name]) || 0) + 1;
+    sessionCounts = counts;
+    try { localStorage.setItem(frequencyKey, JSON.stringify(counts)); }
+    catch { storageAvailable = false; }
+    const grid = document.querySelector('.screen.on [data-grid="catalog"]');
+    if (!grid) return;
+    const frequent = frequentNames(rankedSection(catalogSection, counts), counts);
+    for (const tile of grid.querySelectorAll('[data-gc]')) {
+      const on = frequent.has(tile.dataset.gc);
+      if (tile.classList.contains('g-frequent') === on) continue;
+      tile.classList.toggle('g-frequent', on);
+      tile.setAttribute('aria-description', frequentDescription(on));
+    }
+  }
+  if (navigator.locks) void navigator.locks.request(frequencyKey, update);
+  else update();
+}
+const frequentDescription = frequent => (frequent ? 'Часто покупаете. ' : '') + quantityHelp;
 export const tileHTML = x => `<button class="gt ${x.done ? 'off' : 'on'}" data-gi="${x.id}" aria-description="${quantityHelp}" aria-label="${x.done ? 'Снова купить' : 'Куплено'}: ${esc2(x.t)}${x.spec ? ', ' + esc2(x.spec) : ''}">${pictureOf(x.t, x.cat)}<b>${esc2(x.t)}</b><small>${esc2(itemQuantityText(x))}</small></button>`;
-const catTile = (name, cat, item) => `<button class="gt${item ? ' on' : ''}" data-gc="${esc2(name)}" aria-label="${esc2(name)}" aria-description="${quantityHelp}" aria-pressed="${!!item}">${pictureOf(name, cat)}<b>${esc2(name)}</b><small${item ? '' : ' hidden'}>${item ? esc2(itemQuantityText(item)) : ''}</small></button>`;
+const catTile = (name, cat, item, frequent) => `<button class="gt${frequent ? ' g-frequent' : ''}${item ? ' on' : ''}" data-gc="${esc2(name)}" aria-label="${esc2(name)}" aria-description="${frequentDescription(frequent)}" aria-pressed="${!!item}">${pictureOf(name, cat)}<b>${esc2(name)}</b><small${item ? '' : ' hidden'}>${item ? esc2(itemQuantityText(item)) : ''}</small></button>`;
 let catalogSection = 'veg';
 export const recentOrder = items => items.filter(x => x.done).sort((a, b) => (b.item.doneAt || 0) - (a.item.doneAt || 0));
 export const catalogTiles = (L, cat = catalogSection) => {
   const has = new Map(L.items.filter(x => !x.done).map(x => [norm(x.t), x]));
-  return CATALOG.filter(([, c]) => c === cat).map(([n]) => catTile(n, cat, has.get(norm(n)))).join('');
+  const counts = purchaseCounts();
+  const ranked = rankedSection(cat, counts);
+  const frequent = frequentNames(ranked, counts);
+  return ranked.map(([name]) => catTile(name, cat, has.get(norm(name)), frequent.has(name))).join('');
 };
 
 // Отделы идут в порядке обхода магазина: овощи у входа, бытовое и аптека в конце.

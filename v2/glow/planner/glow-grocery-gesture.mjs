@@ -1,7 +1,7 @@
-import { quantityLabel, turnWeight } from './glow-grocery-quantity.mjs';
+import { quantityLabel, turnMetric } from './glow-grocery-quantity.mjs';
 
 const wheel = '<div class="gq-wheel" aria-hidden="true"><i></i><i></i><strong></strong><i></i><i></i></div>';
-const weightNumber = (value, kilos) => String(kilos ? Math.floor(value / 1000) : value % 1000);
+const columnNumber = (value, major) => String(major ? Math.floor(value / 1000) : value % 1000);
 
 // A swipe before the hold belongs to the scrolling list. After the hold,
 // only the floating readout changes until the finger is released.
@@ -28,22 +28,19 @@ export function bindQuantityGesture(body, describe, commit, details) {
   function resetWheel(c, y) {
     c.anchorY = y;
     c.anchorValue = c.value;
-    if (c.weight) {
+    if (c.paired) {
       const kg = Math.floor(c.value / 1000);
       c.lower = c.coarse ? -Math.min(kg, 101) : -Infinity;
       c.upper = c.coarse ? Math.max(0, 100 - kg) : Infinity;
-      c.hud.dataset.column = c.coarse ? 'kg' : 'g';
-      c.rows = c.coarse ? c.kgRows : c.gramRows;
-      paintRows(c.coarse ? c.gramRows : c.kgRows, 0, c.calm, i => {
+      c.hud.dataset.column = c.coarse ? 'major' : 'minor';
+      c.rows = c.coarse ? c.majorRows : c.minorRows;
+      paintRows(c.coarse ? c.minorRows : c.majorRows, 0, c.calm, i => {
         if (!c.coarse && (i < -Math.min(kg, 101) || i > Math.max(0, 100 - kg))) return '';
-        return weightNumber(turnWeight(c.value, !c.coarse, i), !c.coarse);
+        return columnNumber(turnMetric(c.value, !c.coarse, i), !c.coarse);
       });
     } else {
-      c.stride = c.coarse ? c.item.coarseStep : 1;
-      c.lower = Math.ceil((1 - c.value) / c.stride);
-      c.upper = Math.floor((9999999 - c.value) / c.stride);
-      c.hud.dataset.mode = c.coarse ? 'coarse' : 'fine';
-      c.stepLabel.textContent = 'Шаг ' + quantityLabel(c.stride, c.item.base);
+      c.lower = 1 - c.value;
+      c.upper = 9999999 - c.value;
     }
     drawWheel(c, 0);
   }
@@ -64,18 +61,18 @@ export function bindQuantityGesture(body, describe, commit, details) {
   }
   function drawWheel(c, position) {
     const selected = Math.round(position);
-    if (c.weight && !c.coarse && selected && c.anchorValue % 100) {
+    if (c.paired && !c.coarse && selected && c.anchorValue % 100) {
       // After leaving a legacy value between detents, reversing also follows the 100 g grid.
-      c.anchorValue = turnWeight(turnWeight(c.anchorValue, false, selected), false, -selected);
+      c.anchorValue = turnMetric(turnMetric(c.anchorValue, false, selected), false, -selected);
     }
-    const valueAt = i => c.weight ? turnWeight(c.anchorValue, c.coarse, i) : c.anchorValue + i * c.stride;
+    const valueAt = i => c.paired ? turnMetric(c.anchorValue, c.coarse, i) : c.anchorValue + i;
     c.value = valueAt(selected);
     paintRows(c.rows, position, c.calm, i => {
       if (i < c.lower || i > c.upper) return '';
-      return c.weight ? weightNumber(valueAt(i), c.coarse) : quantityLabel(valueAt(i), c.item.base);
+      return c.paired ? columnNumber(valueAt(i), c.coarse) : quantityLabel(valueAt(i), c.item.base);
     });
-    const spoken = c.weight ? Math.floor(c.value / 1000) + ' кг ' + c.value % 1000 + ' г, ' + (c.coarse ? 'килограммы' : 'граммы')
-      : quantityLabel(c.value, c.item.base) + ', ' + c.stepLabel.textContent;
+    const spoken = c.paired ? Math.floor(c.value / 1000) + ' ' + c.largeUnit + ' ' + c.value % 1000 + ' ' + c.item.base + ', ' + (c.coarse ? c.largeUnit : c.item.base)
+      : quantityLabel(c.value, c.item.base);
     if (c.status.textContent !== spoken) c.status.textContent = spoken;
   }
   function start(tile, x, y, pointer) {
@@ -85,7 +82,7 @@ export function bindQuantityGesture(body, describe, commit, details) {
     const frame = tile.closest('#phone') || document.documentElement;
     const bounds = frame.getBoundingClientRect();
     const centerX = bounds.left + bounds.width / 2;
-    const c = contact = { tile, x, y, centerX, sign: x <= centerX ? 1 : -1,
+    const c = contact = { tile, x, y, centerX,
       coarse: false, moved: false, pointer, watch: new AbortController() };
     const cancel = () => finish();
     const watch = { signal: c.watch.signal };
@@ -104,34 +101,29 @@ export function bindQuantityGesture(body, describe, commit, details) {
       c.watch.signal.addEventListener('abort', () => observer.disconnect(), { once: true });
       c.item = item;
       c.value = item.value;
-      c.weight = item.base === 'г';
+      c.paired = item.base === 'г' || item.base === 'мл';
+      c.largeUnit = item.base === 'мл' ? 'л' : 'кг';
       if (pointer != null && tile.isConnected) tile.setPointerCapture(pointer);
       const hud = c.hud = document.createElement('div');
       hud.className = 'glass grocery-quantity';
-      const controls = c.weight
-        ? '<div class="gq-weight"><div class="gq-kg"><b>кг</b>' + wheel + '</div><div class="gq-grams"><b>г</b>' + wheel + '</div></div>'
-        : wheel + '<div class="gq-gears" aria-hidden="true"><b></b><b></b></div><small></small>';
+      const controls = c.paired
+        ? '<div class="gq-pair"><div class="gq-major"><b>' + c.largeUnit + '</b>' + wheel + '</div><div class="gq-minor"><b>' + item.base + '</b>' + wheel + '</div></div>'
+        : wheel;
       hud.innerHTML = '<div class="gq-name"></div>' + controls + '<div class="gq-status" role="status"></div>';
       hud.firstChild.textContent = item.name;
-      if (c.weight) {
+      if (c.paired) {
         c.coarse = x < centerX;
-        c.kgRows = hud.querySelector('.gq-kg .gq-wheel').children;
-        c.gramRows = hud.querySelector('.gq-grams .gq-wheel').children;
+        c.majorRows = hud.querySelector('.gq-major .gq-wheel').children;
+        c.minorRows = hud.querySelector('.gq-minor .gq-wheel').children;
       } else {
-        const gears = hud.querySelector('.gq-gears');
-        gears.firstElementChild.textContent = quantityLabel(1, item.base);
-        gears.lastElementChild.textContent = quantityLabel(item.coarseStep, item.base);
-        hud.dataset.side = c.sign > 0 ? 'left' : 'right';
         c.rows = hud.querySelector('.gq-wheel').children;
-        c.stepLabel = hud.querySelector('small');
       }
       c.status = hud.querySelector('.gq-status');
       c.calm = reduce || matchMedia('(prefers-reduced-motion: reduce)').matches;
-      hud.classList.toggle('gq-calm', c.calm);
       frame.append(hud);
       resetWheel(c, y);
       buzz(9);
-      const center = hud.querySelector(c.weight ? '.gq-wheel' : '.gq-gears').getBoundingClientRect();
+      const center = hud.querySelector('.gq-wheel').getBoundingClientRect();
       const offset = center.top - hud.getBoundingClientRect().top + center.height / 2;
       hud.style.top = 'calc(50% - ' + offset + 'px)';
     }, 400);
@@ -144,8 +136,7 @@ export function bindQuantityGesture(body, describe, commit, details) {
       return;
     }
     if (!c.item.valid()) return finish();
-    const across = (x - c.centerX) * c.sign;
-    const coarse = c.weight ? x < c.centerX : across > 0 || (across === 0 && (c.x !== c.centerX || c.coarse));
+    const coarse = c.paired && x < c.centerX;
     if (coarse !== c.coarse) {
       c.coarse = coarse;
       c.moved = true;
@@ -202,13 +193,12 @@ export function bindQuantityGesture(body, describe, commit, details) {
     if (!item?.valid()) return;
     e.preventDefault();
     const direction = e.key === 'ArrowUp' ? 1 : -1;
-    if (item.base === 'г') {
-      const next = turnWeight(item.value, e.shiftKey, direction);
+    if (item.base === 'г' || item.base === 'мл') {
+      const next = turnMetric(item.value, e.shiftKey, direction);
       if (next !== item.value) commit(item, next);
       return;
     }
-    const delta = (e.shiftKey ? item.coarseStep : 1) * direction;
-    const next = item.value + delta;
+    const next = item.value + direction;
     if (next >= 1 && next <= 9999999) commit(item, next);
   }, options);
   body.addEventListener('click', e => {
