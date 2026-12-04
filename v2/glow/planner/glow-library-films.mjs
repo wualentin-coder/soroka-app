@@ -622,10 +622,10 @@ filmCardStyle.textContent = `
     background-size:200% 100%;animation:finfo-shine 1.2s linear infinite}
   .finfo.loading i:nth-child(1){width:55%}.finfo.loading i:nth-child(3){width:80%}
   @keyframes finfo-shine{to{background-position:-200% 0}}
-  .fser2{padding:14px}
-  .fdubs{margin-top:12px;padding:14px}
-  .fdubs .sesc{display:flex;flex-wrap:wrap;gap:8px}
-  .fdubs .chip{min-height:44px}
+  .fser2,.fdubs{padding:14px}
+  .fdubs{margin-top:12px}
+  .fdubs .dub-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .fdubs .chip{min-width:0;min-height:44px;padding-inline:6px;justify-content:center;text-align:center}
   .fserh{display:grid;gap:8px;margin-bottom:12px}
   .fserh>span:first-child{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
   .fserh b{font-size:16px;font-weight:800}.fserh small{font-size:13px;color:var(--muted)}
@@ -779,11 +779,12 @@ function fillSeries(f) {
 }
 const filmPlural = (n, one, few, many) => { const a = n % 100, b = n % 10; return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many; };
 function seasonDone(season) { return season.count > 0 && (season.seen?.length || 0) >= season.count; }
-const dubStudios = [['lostfilm','LostFilm'],['hdrezka','HDRezka Studio']];
+const dubStudios = [['lostfilm','LostFilm'],['hdrezka','HDRezka Studio'],['rhs','RHS'],['kubik','Кубик в Кубе']];
 const enabledDubs = record => record.dubStudios ?? dubStudios.map(([id]) => id);
 function dubBlock(record) {
   const selected = enabledDubs(record);
-  return '<section class="glass fdubs" aria-label="Уведомления об озвучке"><b>Уведомления об озвучке</b><div class="sesc">' +
+  return `<section class="glass fdubs" aria-label="Уведомления об озвучке">
+    <header class="fserh"><small class="flabel">Уведомления об озвучке</small></header><div class="dub-options">` +
     dubStudios.map(([key,name]) => `<button type="button" class="chip fsc${selected.includes(key) ? ' on' : ''}" data-dub="${key}" aria-pressed="${selected.includes(key)}">${name}</button>`).join('') + '</div></section>';
 }
 function seriesBlock(f) {
@@ -985,6 +986,7 @@ bindFilm = screen => {
       const ok = await update(target => {
         const rest = enabledDubs(target).filter(s => s !== id);
         target.dubStudios = enable ? [...rest,id] : rest;
+        target.dubStudiosVersion = 2;
       }, false);
       if (!ok) toast('Не удалось сохранить подписку');
     } catch { toast('Не удалось сохранить подписку'); 
