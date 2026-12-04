@@ -284,10 +284,13 @@ bindProd = screen => {
   open.disabled = !safeURL(record.url);
   open.onclick = () => openExternal(record.url);
   const track = $('[data-pstore]', screen);
-  track.disabled = !safeURL(record.url) || window.SOROKA_PRICE_CHECKS_ENABLED !== true;
+  track.disabled = !safeURL(record.url) || !(record.priceChecksEnabled ?? window.SOROKA_PRICE_CHECKS_ENABLED);
   if (track.disabled && safeURL(record.url)) track.title = 'Проверка цен приостановлена';
   track.onclick = async () => {
-    if (await saveRecord('products', record.id, target => { target.tracked = !record.tracked; })) refreshLibraryScreen('prod');
+    track.disabled = true;
+    try {
+      if (await saveRecord('products', record.id, target => { target.tracked = !record.tracked; })) refreshLibraryScreen('prod');
+    } finally { track.disabled = false; }
   };
   $('[data-pbought]', screen).onclick = async () => {
     if (await saveRecord('products', record.id, target => { target.viewed = !record.viewed; })) refreshLibraryScreen('prod');
