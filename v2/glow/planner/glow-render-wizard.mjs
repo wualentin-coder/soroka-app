@@ -104,6 +104,7 @@ export function makeRenderWizard(view, perform) {
     const targets = chosen(owner), target = targets[0], f = owner.form, ae = owner.scene.app === 'ae';
     const template = formatOf(target, f);
     const info = media(target, f, owner.scene, template);
+    const pad = (owner.benchmark || template === '@flow:mp4') && info.width && info.height && (info.width%2 || info.height%2);
     let frames = 0;
     try { frames = targets.reduce((sum, t) => sum + rmFrameSummary(targets.length === 1 ? f.frames : t.frames).count, 0); } catch {}
     const est = targets.length === 1 ? estimate(view().jobs, owner.scene, target, frames) : { elapsed: 'Оценка по одной цели', memory: '' };
@@ -112,7 +113,7 @@ export function makeRenderWizard(view, perform) {
     const outputFormats = formats.filter(([id]) => id !== 'dxv' || targets.every(t => (t.audit?.templates || []).some(n => /DXV/i.test(n))));
     return heading(owner.benchmark ? 'Тест скорости' : 'Параметры', 2, base(owner.scene.path))
       + '<div class="glass nrsum"><div class="nwnames">' + targets.map(t => '<span>' + esc2(t.target) + '</span>').join('')
-      + '</div><div class="nrsd"><span><b>' + esc2(info.width ? info.width + '×' + info.height : 'Как в сцене') + '</b><small>'
+      + '</div><div class="nrsd"><span><b>' + esc2(pad ? (info.width+info.width%2)+'×'+(info.height+info.height%2) : info.width ? info.width + '×' + info.height : 'Как в сцене') + '</b><small>'
       + esc2(target.audit?.fps ? target.audit.fps + ' к/с' : '') + '</small></span><span><b>' + fmt(frames)
       + '</b><small>кадров</small></span><span><b>' + esc2(est.elapsed) + '</b><small>' + esc2(est.memory) + '</small></span></div></div>'
       + (targets.length === 1 ? '<div class="sylab">' + (owner.benchmark ? 'Проба · 2–120 кадров' : 'Кадры') + '</div>'
@@ -256,7 +257,6 @@ export function makeRenderWizard(view, perform) {
         if (!owner.benchmark && f.out === 'custom' && !/^[a-z]:\\.+/i.test(f.dir)) throw Error('Укажите полный путь папки');
         if (!owner.benchmark && f.out === 'scene' && !target.output) throw Error('В сцене не указан путь вывода');
         if (ae && template.startsWith('@flow:') && f.backend === 'cep') throw Error('Для выбранного формата нужен фоновый рендер');
-        if (template === '@flow:mp4' && effective.width && (effective.width % 2 || effective.height % 2)) throw Error('MP4 H.264 требует чётные размеры');
         if (owner.benchmark && (count < 2 || count > 120 || !frameBounds(target.frames))) throw Error('Выберите от 2 до 120 кадров внутри композиции');
         const backend = template.startsWith('@flow:') ? 'background' : f.backend;
         return { target: target.target, frames, output: target.output || '', scene_stamp: target.scene_stamp,

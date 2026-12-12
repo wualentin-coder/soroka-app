@@ -1,6 +1,7 @@
 import { getModuleHost } from './runtime-session.js';
 import { createGlowRenderOwner, renderProgress, renderSnapshot } from './glow-render-owner.mjs';
 import { makeRenderWizard } from './glow-render-wizard.mjs';
+import { rmFrameSummary } from './render-formats.mjs';
 
 const styles = document.createElement('style');
 styles.textContent = `
@@ -459,24 +460,31 @@ async function share(job, control) {
 
 function patchSheet(job) {
   const [first, last] = range(job);
-  let a = first, b = last, mode = 'rr', scanned = false;
+  let a = first, b = last, mode = 'rr', scanned = false, picked = [];
   const input = (id, label) => '<label class="glass"><small>' + label + '</small><input id="' + id + '" inputmode="numeric" aria-label="' + label + '"></label>';
   openSy('<div class="syh">Перерендер участка<small>' + esc2(job.name) + '</small></div>'
     + sseg('pm', [['rr', 'По маркерам RR'], ['man', 'Вручную']], mode)
     + '<div class="prtl" id="ptl"><div class="ptlf"></div><div class="ptls" id="ptls"><i class="prh" data-ph="a"></i><i class="prh" data-ph="b"></i></div><div class="ptlr" id="ptlr"></div></div>'
     + '<div class="ptsc"><span>' + first + '</span><span>' + last + '</span></div><div class="pfr">' + input('pA', 'С кадра') + input('pB', 'По кадр') + '</div>'
-    + '<p class="synote" id="pNote" role="status">Маркеры RR в сохранённом проекте AE</p>'
+    + '<div id="pChoices" style="max-height:22vh;overflow:auto"></div><p class="synote" id="pNote" role="status">Маркеры RR в сохранённом проекте AE</p>'
     + '<button class="btn glass sygo" type="button" id="pRead">Прочитать RR</button><button class="btn main sygo" type="button" id="pGo">Перерендерить участок</button>', root => {
     const strip = $('#ptl', root), selection = $('#ptls', root), marks = $('#ptlr', root), note = $('#pNote', root);
     const inputs = [$('#pA', root), $('#pB', root)], run = $('#pGo', root), read = $('#pRead', root);
     const active = () => run.isConnected && root.classList.contains('on');
     const pos = frame => (frame - first) * 100 / Math.max(1, last - first);
+    const choices = $('#pChoices',root);
+    const spec = () => picked.map(([x,y])=> x===y ? String(x) : x+'-'+y).join(',');
     const sync = () => {
+      choices.hidden = mode !== 'rr';
+      if (mode === 'rr' && picked.length) [a,b] = picked[0];
+      marks.innerHTML = mode === 'rr' ? picked.map(([x,y]) => '<i style="left:'+pos(x)+'%;width:'+Math.max(.7,pos(y)-pos(x))+'%"></i>').join('') : '';
       inputs.forEach((field, i) => { field.value = i ? b : a; field.readOnly = mode === 'rr'; });
       selection.style.left = pos(a) + '%';
       selection.style.width = Math.max(.6, pos(b) - pos(a)) + '%';
-      run.textContent = 'Перерендерить участок · ' + (b - a + 1) + ' ' + fnPl(b - a + 1, 'кадр', 'кадра', 'кадров');
-      run.disabled = mode === 'rr' && !scanned;
+      const n = mode === 'rr' ? picked.length ? rmFrameSummary(spec()).count : 0 : b-a+1;
+      run.textContent = 'Перерендерить участок · ' + n + ' ' + fnPl(n, 'кадр', 'кадра', 'кадров');
+      run.disabled = !n || n >= last-first+1 || mode === 'rr' && (!scanned || spec().length > 200);
+      if (mode === 'rr' && spec().length > 200) note.textContent='Выберите меньше участков за один запуск';
       read.hidden = mode !== 'rr';
     };
     bindSyBits(root, null, (_key, value) => {
@@ -504,21 +512,36 @@ function patchSheet(job) {
     }
     read.onclick = async () => {
       if (pending) return;
-      scanned = false; sync(); note.textContent = 'Читаю маркеры RR…'; selection.classList.add('scan');
+      scanned = false; picked = []; choices.replaceChildren(); sync(); note.textContent = 'Читаю маркеры RR…'; selection.classList.add('scan');
       const ok = await perform('rm_markers', { id: job.id }, read, result => {
         if (!active() || mode !== 'rr') return;
         const ranges = (Array.isArray(result.ranges) ? result.ranges : []).filter(pair => Array.isArray(pair)
           && pair.length === 2 && pair.every(Number.isSafeInteger) && pair[0] <= pair[1] && pair[0] >= first && pair[1] <= last);
         if (!ranges.length) { note.textContent = 'В пределах ролика маркеры RR не найдены'; return; }
-        a = Math.min(...ranges.map(pair => pair[0])); b = Math.max(...ranges.map(pair => pair[1]));
-        marks.innerHTML = ranges.flat().map(frame => '<i style="left:' + pos(frame) + '%"></i>').join('');
-        scanned = true; note.textContent = 'Маркеры RR: ' + a + '–' + b;
+        ranges.sort((x,y)=>x[0]-y[0] || x[1]-y[1]);
+        const selected = new Set(ranges.map((_,i)=>i));
+        const draw = () => {
+          picked = ranges.filter((_,i)=>selected.has(i));
+          choices.innerHTML = ranges.length > 1 ? '<button type="button" class="btn sm glass" data-rr="first">Только первый</button> <button type="button" class="btn sm glass" data-rr="all">Все</button> '+
+            ranges.map(([x,y],i)=>'<button type="button" class="btn sm '+(selected.has(i)?'main':'glass')+'" data-rr="'+i+'" aria-pressed="'+selected.has(i)+'">'+x+'–'+y+'</button>').join(' ') : '';
+          note.textContent = picked.length ? 'Маркеры RR · ' + spec() : 'Выберите участок';
+          sync();
+        };
+        choices.onclick = event => {
+          const id=event.target.closest('[data-rr]')?.dataset.rr;
+          if (!id || pending) return;
+          if (id==='first') {selected.clear();selected.add(0);}
+          else if (id==='all') ranges.forEach((_,i)=>selected.add(i));
+          else if (selected.has(+id)) selected.delete(+id); else selected.add(+id);
+          draw();
+        };
+        scanned = true; draw();
       }, false);
       if (active()) { selection.classList.remove('scan'); if (!ok) note.textContent = 'Не удалось прочитать маркеры RR'; sync(); }
     };
     run.onclick = async () => {
       if (!active() || mode === 'rr' && !scanned) return;
-      const frames = a === b ? String(a) : a + '-' + b;
+      const frames = mode === 'rr' ? spec() : a === b ? String(a) : a + '-' + b;
       const ok = await perform('rm_patch', { id: job.id, frames }, run);
       if (ok && active()) { closeSy(); root.classList.remove('pman'); $('[data-rt="queue"]', section())?.click(); }
     };
