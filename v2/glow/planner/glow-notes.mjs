@@ -1,4 +1,5 @@
 import './note-ink.js';
+import { confirmMore } from './glow-more-ui.mjs';
 import { noteEditableHtml, noteSerialize } from './note-format.mjs';
 
 const noteInk = window.flowNoteInk;
@@ -17,7 +18,9 @@ let draft = null;
 let writeNote;
 let canonicalId;
 
-export function connectNoteWrites(write, resolveId) {
+let startup;
+export function connectNoteWrites(write, resolveId, status) {
+  startup = status;
   writeNote = write;
   canonicalId = resolveId;
 }
@@ -37,7 +40,12 @@ function noteRow(record) {
   const stamp = new Date(record.updated ?? record.created ?? NaN);
   return { id: encodeURIComponent(record.id), t: record.title || '', sec: esc2(record.topic || 'Без папки'),
     topic: record.topic || '', pin: Boolean(record.pinned),
-    upd: Number.isFinite(+stamp) ? updateLabel.format(stamp) : '', html: renderedBody(record.description) };
+    upd: Number.isFinite(+stamp) ? updateLabel.format(stamp) : '',
+    get html() {
+      const value = renderedBody(record.description);
+      Object.defineProperty(this, 'html', { value, writable:true, enumerable:true, configurable:true });
+      return value;
+    } };
 }
 
 export function adoptNotes(snapshot) {
@@ -61,9 +69,10 @@ export function adoptNotes(snapshot) {
 }
 
 notesGrid = () => {
+  if (startup?.loading()) return '<div class="glass empty in" role="status" data-notes-loading style="column-span:all">Загружаем заметки…</div>';
   const query = S.nq.trim().toLocaleLowerCase('ru');
   const rows = NOTES.filter(note => !note.unsaved && (filter === null || note.topic === filter) &&
-    `${note.t} ${noteText(note.html)}`.toLocaleLowerCase('ru').includes(query));
+    (!query || `${note.t} ${noteText(note.html)}`.toLocaleLowerCase('ru').includes(query)));
   rows.sort((a, b) => Number(b.pin) - Number(a.pin));
   return rows.length ? rows.map(noteCard).join('') : '<div class="glass empty in" style="column-span:all">Ничего не нашлось</div>';
 };
@@ -86,7 +95,7 @@ notesList = () => {
 
 bindNotes = screen => {
   const grid = $('#ngrid', screen);
-  let shown = notesGrid();
+  let shown = grid.innerHTML;
   const refresh = () => {
     const next = notesGrid();
     if (next === shown) return;
@@ -129,7 +138,7 @@ export function openSavedNote(id, description = '') {
   prototypeGo('note');
   if (!existing) setTimeout(() => {
     if (draft === opened && curId() === 'note' && !opened.title.closest('.note-ed').contains(document.activeElement)) kbFocus(opened.title);
-  }, 620);
+  }, 120);
   return true;
 }
 
@@ -184,7 +193,22 @@ function setPen(opened, active) {
   button.setAttribute('aria-pressed', String(active));
 }
 
-async function saveDraft(opened, pinned) {
+// A note may have been opened before the refresh finished. Keep the remote
+// version intact and offer a separate copy when both edited the same field.
+function offerCopy(opened, pinned, navigate) {
+  confirmMore('Заметка изменилась', 'Сохранить твой текст отдельно, оставив версию с сервера?', 'Сохранить копию', async () => {
+    if (draft !== opened) return;
+    if (!opened.isNew) {
+      opened.record = { ...opened.record, id: crypto.randomUUID() };
+      opened.isNew = true;
+    }
+    const saved = await saveDraft(opened, pinned);
+    if (saved && navigate) finishLeaving(opened, navigate);
+    return saved;
+  });
+}
+
+async function saveDraft(opened, pinned, navigate) {
   if (!opened?.body || opened.pending || !records) return false;
   const normalized = serialize(opened.body);
   const description = normalized === opened.serialized ? opened.record.description || '' : normalized;
@@ -211,7 +235,20 @@ async function saveDraft(opened, pinned) {
   const toolbar = $('#ntool');
   opened.pending = true;
   editor.inert = toolbar.inert = true;
+  const saving = setTimeout(() => {
+    if (draft === opened) toast('Сохраняем заметку…');
+  }, 400);
   try {
+    const refresh = startup?.refresh();
+    if (refresh) await refresh.catch(() => {});
+    if (draft !== opened || !records) return false;
+    const latest = records.get(String(id));
+    if (!opened.isNew && (!latest || ['title','description','topic'].some(field =>
+      Object.hasOwn(patch, field) && (latest[field] || '') !== (opened.record[field] || '') &&
+      (latest[field] || '') !== patch[field]))) {
+      offerCopy(opened, pinned, navigate);
+      return false;
+    }
     const ok = await writeNote(next => {
       const current = next.notes.find(note => String(note.id) === String(id));
       if (current) Object.assign(current, patch);
@@ -230,6 +267,7 @@ async function saveDraft(opened, pinned) {
     toast(pinned === undefined ? 'Заметка сохранена' : pinned ? 'Заметка закреплена' : 'Заметка откреплена');
     return true;
   } finally {
+    clearTimeout(saving);
     opened.pending = false;
     editor.inert = toolbar.inert = false;
   }
@@ -238,7 +276,11 @@ async function saveDraft(opened, pinned) {
 async function leaveNote(navigate) {
   const opened = draft;
   if (!opened) { navigate(); return; }
-  if (!await saveDraft(opened) || draft !== opened) return;
+  if (!await saveDraft(opened, undefined, navigate) || draft !== opened) return;
+  finishLeaving(opened, navigate);
+}
+
+function finishLeaving(opened, navigate) {
   setPen(opened, false);
   const blank = NOTES.findIndex(note => note.unsaved && note.id === S.note);
   if (blank >= 0) NOTES.splice(blank, 1);

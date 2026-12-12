@@ -123,22 +123,14 @@
     if (document.body) document.body.append(status);
     else document.addEventListener('DOMContentLoaded', () => document.body.append(status), { once: true });
   }
-  /* Приложение впервые рисует весь экран под ещё непрозрачной заставкой. Улёт звезды начинается после двух кадров,
-     но не позже чем через 250 мс по обычному таймеру — заставка не зависит от того, приходят ли кадры. */
-  function steady() {
-    return new Promise(resolve => {
-      setTimeout(resolve, 250);
-      requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 60)));
-    });
-  }
-  /* Звезда заставки улетает в звезду нижней панели, фон растворяется, экран поднимается, панель выезжает снизу. */
+  // Keep the first interactive frame stationary, including the dock hit targets.
   function reveal() {
     status.classList.add('leaving');
     const mark = status.querySelector('.glow-boot-mark');
     const target = document.querySelector('#dock #star svg');
     const from = mark?.getBoundingClientRect(), to = target?.getBoundingClientRect();
-    const fly = 'cubic-bezier(.55,0,.18,1)', rise = 'cubic-bezier(.19,1,.22,1)';
-    const flight = 680;
+    const fly = 'cubic-bezier(.55,0,.18,1)';
+    const flight = 270;
     const parts = [];
     if (from?.width && to?.width) {
       const scale = (to.width * .96) / (from.width * .42);
@@ -152,16 +144,10 @@
     for (const layer of status.querySelectorAll('.glow-boot-blob, .glow-boot-disk, .glow-boot-halo, .glow-boot-ring, .glow-boot-word')) {
       const opacity = getComputedStyle(layer).opacity;
       layer.getAnimations().forEach(animation => animation.cancel());
-      // Фон гаснет с небольшой задержкой: первый кадр приложения успевает отрисоваться, тёмного провала нет.
-      parts.push(layer.animate([{ opacity }, { opacity: 0 }], { duration: 460, delay: 150, easing: 'ease-out', fill: 'both' }));
+      parts.push(layer.animate([{ opacity }, { opacity: 0 }], { duration: 130, easing: 'ease-out', fill: 'both' }));
     }
     parts.push(status.animate([{ backgroundColor: getComputedStyle(status).backgroundColor }, { backgroundColor: 'transparent' }],
-      { duration: 520, delay: 170, easing: 'ease-out', fill: 'both' }));
-    const screen = document.querySelector('#phone main > .screen.on');
-    screen?.animate([{ opacity: 0, transform: 'translateY(28px) scale(.985)' }, { opacity: 1, transform: 'none' }],
-      { duration: 760, delay: 150, easing: rise, fill: 'backwards' });
-    document.querySelector('#dock')?.animate([{ opacity: 0, transform: 'translateY(46px)' }, { opacity: 1, transform: 'none' }],
-      { duration: 720, delay: 110, easing: rise, fill: 'backwards' });
+      { duration: 140, easing: 'ease-out', fill: 'both' }));
     Promise.allSettled(parts.map(animation => animation.finished)).then(() => status.remove());
   }
   document.addEventListener('DOMContentLoaded', () => {
@@ -169,6 +155,7 @@
       root.dataset.glowPlan = 'error';
       window.toast?.('Не удалось открыть План');
     }).then(() => {
+      window.dispatchEvent(new Event('flow:booted'));
       if (!status) return;
       if (root.dataset.glowPlan === 'ready') {
         status.inert = true;
@@ -176,7 +163,7 @@
         const calm = status.dataset.motion === 'calm' || matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (calm || document.hidden) status.remove();
         else {
-          steady().then(reveal);
+          reveal();
           // Страховка: заставка ни при каких условиях не закрывает готовое приложение дольше 2,5 с.
           setTimeout(() => status.remove(), 2500);
         }

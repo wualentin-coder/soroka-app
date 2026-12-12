@@ -2643,6 +2643,14 @@
   window.sorokaPlannerSession=Object.freeze({
     owner(){const token=observePlannerOwner();return document.hidden||nativeSuspended?null:token;},
     isCurrent:currentPlannerOwner,
+    async snapshotKey(token) {
+      if (!currentPlannerOwner(token)) throw Error('planner_owner_changed');
+      const { initData, device } = plannerOwners.get(token);
+      const bytes = new TextEncoder().encode(JSON.stringify(['flow-start-key-v1', initData, device]));
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      if (!currentPlannerOwner(token)) throw Error('planner_owner_changed');
+      return crypto.subtle.importKey('raw', digest, 'AES-GCM', false, ['encrypt', 'decrypt']);
+    },
     async snapshotOwner(token) {
       if (!currentPlannerOwner(token)) throw Error('planner_owner_changed');
       const { initData, device } = plannerOwners.get(token);

@@ -91,6 +91,8 @@
     .phone.glow-transitioning:not(.calm) .screen.on { filter: url(#mbx); }
     .phone:not(.calm) .glow-motion-card { filter: url(#glow-card-smear); }
     html[data-glow-android] #phone:not(.calm) .glow-motion-card { filter: url(#glow-card-smear) !important; }
+    .phone .screen.glow-leaving { visibility: visible; pointer-events: none; z-index: 1; }
+    .phone .screen.on.glow-sliding { z-index: 2; }
     /* Телефон: бесконечные анимации грани (--ang), блика (--sx) и ореола пересчитывали стили
        каждого стекла каждый кадр, а зерно поверх экрана (mix-blend) заставляло заново размывать
        все стёкла — в покое основной поток был занят ~60% времени, и нажатия ждали. Анимации
@@ -157,28 +159,51 @@
     return cards;
   }
 
-  function slideContent(surface, direction, { screen = false } = {}) {
+  function slideContent(surface, direction, { screen = false, outgoing = null } = {}) {
     contentSlide?.cancel();
     if (calm() || !direction) return null;
     const radius = document.getElementById('glow-card-radius');
     const deck = android ? surface.querySelector('#deck') : null;
+    const outgoingDeck = android && outgoing ? outgoing.querySelector('#deck') : null;
     // Без размытия карточек: SVG-фильтр на стекле отключал его backdrop-filter, и после
     // перехода грани и блики появлялись рывком; к тому же перед переходом мерились все блоки.
-    const cards = !stableMotion && mbK && radius && (!android || screen)
-      ? movingCards(surface, android ? 4 : 24, deck) : [];
+    const canBlur = !stableMotion && mbK && radius && (!android || screen);
+    const leavingCards = canBlur && outgoing ? movingCards(outgoing, android ? 2 : 12, outgoingDeck) : [];
+    const cards = canBlur
+      ? [...leavingCards, ...movingCards(surface, (android ? 4 : 24) - leavingCards.length, deck)] : [];
     const peak = android ? Math.min(9, mbK * 6) : Math.min(16, mbK * 9);
-    const blurDuration = android ? 185 : 250;
-    const distance = android ? 78 : 46;
-    const options = { duration: android ? 440 : 370,
+    const blurDuration = outgoing ? 520 : android ? 185 : 250;
+    const distance = outgoing ? 42 : android ? 78 : 46;
+    const options = outgoing ? { duration: 240, easing: 'cubic-bezier(.19,1,.22,1)' } : { duration: android ? 440 : 370,
       easing: android ? 'cubic-bezier(.22,.65,.26,1)' : 'cubic-bezier(.16,.76,.24,1)' };
-    // Translating the scroll surface around a nested 3D deck can drop its layer in WebView.
-    const parts = deck ? [...surface.children].filter(child => !child.contains(deck)) : [surface];
-    const animations = parts.map(part => part.animate(
-      [{ transform: `translateX(${distance * direction}px)` }, { transform: 'none' }], options));
-    if (deck) for (const card of deck.children) animations.push(card.animate(
-      [{ translate: `${direction * 52}px 0` }, { translate: '0 0' }], options));
+
+    function animateScreen(region, regionDeck, from, to, startOpacity, endOpacity, timing) {
+      // Move the 3D cards independently and keep their own transforms.
+      const parts = regionDeck ? [...region.children].filter(child => !child.contains(regionDeck)) : [region];
+      const frames = (property, start, end) => startOpacity == null
+        ? [{ [property]: start }, { [property]: end }]
+        : [{ [property]: start, opacity: startOpacity }, { [property]: end, opacity: endOpacity }];
+      const animations = parts.map(part => part.animate(frames('transform',
+        from ? `translateX(${from}px)` : 'none', to ? `translateX(${to}px)` : 'none'), timing));
+      if (regionDeck) for (const card of regionDeck.children) animations.push(card.animate(frames('translate',
+        `${Math.sign(from) * Math.min(Math.abs(from), 52)}px 0`,
+        `${Math.sign(to) * Math.min(Math.abs(to), 52)}px 0`), timing));
+      return animations;
+    }
+
+    // Keep the new screen visible if the previous 3D deck has not composited yet.
+    const startOpacity = outgoing ? (android ? .55 : 0) : null;
+    const incoming = animateScreen(surface, deck, direction * distance, 0, startOpacity, 1, options);
+    const leaving = outgoing ? animateScreen(outgoing, outgoingDeck, 0, -70 * direction, 1, 0,
+      { duration: 155, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }) : [];
+    const animations = [...incoming, ...leaving];
     const slidingScreen = screen ? surface.closest('.screen') ?? surface : surface;
     let frame = 0;
+    function hideOutgoing() {
+      if (!outgoing) return;
+      outgoing.classList.remove('glow-leaving');
+      leaving.forEach(animation => animation.cancel());
+    }
     function clearBlur() {
       cancelAnimationFrame(frame);
       for (const card of cards) card.classList.remove('glow-motion-card');
@@ -188,22 +213,29 @@
       if (contentSlide !== run) return;
       contentSlide = null;
       clearBlur();
+      hideOutgoing();
       slidingScreen.classList.remove('glow-sliding');
     }
     const run = { cancel() { finish(); animations.forEach(animation => animation.cancel()); } };
     contentSlide = run;
     slidingScreen.classList.add('glow-sliding');
-    if (cards.length) {
+    if (outgoing) {
+      outgoing.classList.add('glow-leaving');
+      Promise.allSettled(leaving.map(animation => animation.finished)).then(() => {
+        if (contentSlide === run) hideOutgoing();
+      });
+    }
+    if (cards.length && incoming.length) {
       for (const card of cards) card.classList.add('glow-motion-card');
       const update = () => {
-        const progress = Math.min(1, Number(animations[0].currentTime) / blurDuration);
+        const progress = Math.min(1, Number(incoming[0].currentTime) / blurDuration);
         if (progress >= 1 || calm() || !mbK) { clearBlur(); return; }
-        radius.setAttribute('stdDeviation', `${(peak * (1 - progress) ** 1.5).toFixed(2)} 0`);
+        radius.setAttribute('stdDeviation', `${(peak * (1 - progress) ** (outgoing ? 2 : 1.5)).toFixed(2)} 0`);
         frame = requestAnimationFrame(update);
       };
       update();
     }
-    Promise.all(animations.map(animation => animation.finished)).then(finish, finish);
+    Promise.allSettled(animations.map(animation => animation.finished)).then(finish);
     return run;
   }
 
@@ -224,10 +256,10 @@
         (id === 'savedCat' && S.cat === 'movies') || (fromId === 'savedCat' && from?.querySelector('#deck'));
       const to = paint(id);
       to.scrollTop = 0;
-      setHead(id, 0);
+      setHead(id, filmPage || calm() ? 0 : direction);
       for (const screen of screens()) if (screen !== to) screen.classList.remove('on');
       to.classList.add('on');
-      if (!filmPage && from !== to) slideContent(to, direction, { screen: true });
+      if (!filmPage && from !== to) slideContent(to, direction, { screen: true, outgoing: from });
       return;
     }
     if (practiceRoute(fromId) || practiceRoute(id)) {

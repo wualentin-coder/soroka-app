@@ -39,6 +39,7 @@ let agendaTimer = 0;
 let pendingWriteKey = null;
 let booting = root.dataset.glowRelease === 'true';
 let showingCachedPlan = false;
+let showingStartData = false;
 let firstLoad = Promise.resolve();
 const practiceRoutes = new Set(['practice', 'sport', 'english', 'piano']);
 
@@ -135,9 +136,15 @@ function adopt(snapshot) {
   const wasCached = showingCachedPlan;
   showingCachedPlan = !!snapshot && runtime?.usingOfflineSnapshot === true;
   const selectedDate = dateKey(S.sel);
+  const newDay = snapshot && updateClock(snapshot.timezone, !previous);
+  const refreshingStart = showingStartData;
+  showingStartData = !!snapshot && runtime?.refreshing && runtime.hasStartData;
+  const same = previous && snapshot && !newDay && showingCachedPlan === wasCached &&
+    !document.querySelector('.screen.on [data-notes-loading]') && JSON.stringify(previous) === JSON.stringify(snapshot);
+  // A matching confirmation needs no second rebuild of the entire library.
+  if (refreshingStart && same) return;
   clearTimeout(agendaTimer);
   state = snapshot;
-  const newDay = state && updateClock(state.timezone, !previous);
   indexPlan();
   schedulePlanClock();
   if (!state) {
@@ -155,7 +162,7 @@ function adopt(snapshot) {
   adoptSaved(state, dateDistance, validTime, clock);
   adoptFinance(state);
   if (!booting) root.dataset.glowPlan = 'ready';
-  if (previous && !newDay && showingCachedPlan === wasCached && JSON.stringify(previous) === JSON.stringify(state)) return;
+  if (same) return;
   if (previous && curId() === 'savedCat' && S.cat === 'movies') {
     const shelf = $('.screen[data-s="savedCat"]');
     if (shelf.refreshMovieShelf) {
@@ -516,8 +523,10 @@ async function write(change, key = null, groceryId = null) {
     const fallback = setTimeout(resolve, 70);
     requestAnimationFrame(() => setTimeout(() => { clearTimeout(fallback); resolve(); }, 0));
   }) : null;
+  const epoch = runtime.generation;
   const run = writeQueue.then(async () => {
     if (ready) await ready;
+    if (runtime.generation !== epoch) return false;
     return writeNow(change, key, groceryId);
   });
   writeQueue = run.catch(() => false);
@@ -819,12 +828,15 @@ try {
   let navigationSequence = 0;
   go = id => {
     const request = ++navigationSequence;
-    // Пока после быстрого запуска догружаются свежие данные, разделы кроме Плана открываются по их приходу:
-    // в кэше телефона только дела, события, проекты и билеты.
-    if (runtime.refreshing && id !== 'plan' && id !== 'tasks') {
+    // Older installations only have a Plan. The library shell and a blank
+    // editor are usable even on that first upgrade, before notes arrive.
+    const localRoute = id === 'plan' || id === 'tasks' || id === 'saved' || id === 'note' ||
+      (id === 'savedCat' && S.cat === 'notes');
+    if (runtime.refreshing && !runtime.hasStartData && !localRoute) {
+      toast('Загружаем раздел…');
       return firstLoad.then(() => { if (request === navigationSequence) go(id); }, () => {});
     }
-    if (showingCachedPlan && id !== 'plan' && id !== 'tasks') { toast('Раздел доступен при подключении'); return; }
+    if (showingCachedPlan && !(runtime.hasStartData && localRoute) && id !== 'plan' && id !== 'tasks') { toast('Раздел доступен при подключении'); return; }
     if (booting === false && root.dataset.glowRelease === 'true' && practiceRoutes.has(id) && !practiceReady) {
       return loadOnlineModules().then(() => {
         if (request !== navigationSequence || showingCachedPlan) return;
@@ -834,7 +846,10 @@ try {
     }
     return navigate(id);
   };
-  connectNoteWrites(write, id => runtime.resolveId(id));
+  connectNoteWrites(write, id => runtime.resolveId(id), {
+    loading: () => runtime.refreshing && !runtime.hasStartData,
+    refresh: () => runtime.refreshing ? firstLoad : null,
+  });
   connectLibrary(write, id => runtime.resolveId(id));
   connectFinance(write, (ids, apply) => runtime.incomeSplit(ids, apply), id => runtime.resolveId(id), () => runtime.hasPendingFinance);
   openMetric = connectMetrics(() => state, write, () => dateKey(TODAY));
@@ -939,14 +954,21 @@ try {
     void openAndroidShare();
   }
   if (params.get('assistant') === '1') await assistantReady;
-  // Ссылка на запись или раздел (виджет, уведомление, бот) открывается по свежим данным, а не по кэшу Плана.
-  if (runtime.refreshing && (params.get('page') || params.get('rid') || params.get('tgWebAppStartParam')
-    || window.Telegram?.WebApp?.initDataUnsafe?.start_param)) await firstLoad.catch(() => {});
+  // Notes already present on this device can open from the widget during refresh.
+  const page = params.get('page');
+  const start = params.get('tgWebAppStartParam') || window.Telegram?.WebApp?.initDataUnsafe?.start_param;
+  const noteRef = page === 'notes' && params.get('rid') ? 'note:' + params.get('rid')
+    : /^note_\d+$/.test(start || '') ? 'note:' + start.slice(5) : params.get('open');
+  const quickNote = noteRef?.startsWith('note:') && state.notes.some(note => note.id === noteRef && !note.packing);
+  const localPage = !noteRef && !start && !params.get('rid') && ['notes','saved','tasks','plan'].includes(page);
+  if (runtime.refreshing && !quickNote && !localPage && (page || params.get('rid') || start || noteRef)) {
+    await firstLoad.catch(() => {});
+  }
   openInitialRoute();
   booting = false;
   root.dataset.glowPlan = 'ready';
   void assistantReady?.then(() => assistant?.ready());
-  if (!showingCachedPlan) void loadOnlineModules();
+  if (!showingCachedPlan) setTimeout(() => { if (!showingCachedPlan) void loadOnlineModules(); }, 600);
 } catch (error) {
   root.dataset.glowPlan = 'error';
   if (window.SorokaAndroid?.assistantPopup?.() !== true) {

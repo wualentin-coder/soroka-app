@@ -17,8 +17,40 @@ export function createPlannerOfflineCache(storage) {
     }
   }
 
+  // Only authenticated, online starts can use the private snapshot. The existing
+  // offline Plan stays independent of CacheStorage and contains no note bodies.
+  const slot = new URL('./planner-start.bin', import.meta.url).href;
+  const open = () => caches.open('soroka-start-v1');
+  let revision = 0;
+  let writing = Promise.resolve();
   return {
     read,
+    async readStart(secret) {
+      if (!secret) return null;
+      try {
+        const response = await (await open()).match(slot);
+        if (!response) return null;
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        const raw = await crypto.subtle.decrypt({ name:'AES-GCM', iv:bytes.subarray(0,12) }, secret, bytes.subarray(12));
+        const { at, snapshot } = JSON.parse(new TextDecoder().decode(raw));
+        if (!Number.isFinite(at) || at > Date.now() || Date.now() - at > 86400000) return null;
+        validateFullPlannerSnapshot(snapshot);
+        return snapshot;
+      } catch { return null; }
+    },
+    writeStart(secret, snapshot) {
+      if (!secret) return;
+      const version = ++revision;
+      writing = writing.then(async () => {
+        if (version !== revision) return;
+        const cache = await open();
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const bytes = new TextEncoder().encode(JSON.stringify({ at:Date.now(), snapshot }));
+        const encrypted = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, secret, bytes);
+        if (version === revision) await cache.put(slot, new Response(new Blob([iv, encrypted])));
+      }).catch(() => {});
+      return writing;
+    },
     write(owner, canonical) {
       if (!owner) return;
       const snapshot = {
@@ -33,6 +65,8 @@ export function createPlannerOfflineCache(storage) {
       try { storage.setItem(key, JSON.stringify({ owner, at: Date.now(), snapshot })); } catch {}
     },
     clear(owner) {
+      revision++;
+      writing = writing.then(async () => (await open()).delete(slot)).catch(() => {});
       if (read(owner)) {
         try { storage.removeItem(key); } catch {}
       }

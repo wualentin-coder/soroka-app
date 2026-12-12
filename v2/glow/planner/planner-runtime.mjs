@@ -9,15 +9,17 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
   const copy=value=>structuredClone(value);
   let owner=null, generation=0, state=null, phase='idle', flight=null, pending=null, ids={},scope=null;
   let cacheOwner=null, usingOfflineSnapshot=false, cachedStart=false;
+  let secret=null, fullStart=false;
   const emit=value=>{phase=value;onPhase({phase,generation,pending:!!pending});};
   const publish=value=>{state=value;onState(value?copy(value):null);};
   const current=(lease,epoch)=>owner===lease&&generation===epoch&&host.isCurrent(lease);
-  function invalidate(){generation++;owner=null;pending=null;flight=null;ids={};scope=null;cacheOwner=null;usingOfflineSnapshot=false;cachedStart=false;try{onInvalidate();}catch{}publish(null);emit('unauthorized');}
+  function invalidate(){secret=null;fullStart=false;generation++;owner=null;pending=null;flight=null;ids={};scope=null;cacheOwner=null;usingOfflineSnapshot=false;cachedStart=false;try{onInvalidate();}catch{}publish(null);emit('unauthorized');}
   const unsubscribe=host.subscribe?.(()=>{if(owner&&!host.isCurrent(owner))invalidate();});
-  function lease(){const next=host.owner();if(!next)throw Error('planner_authorization_required');if(next!==owner){generation++;owner=next;pending=null;ids={};scope=null;cacheOwner=null;usingOfflineSnapshot=false;publish(null);}return {token:owner,epoch:generation};}
+  function lease(){const next=host.owner();if(!next)throw Error('planner_authorization_required');if(next!==owner){secret=null;fullStart=false;cachedStart=false;generation++;owner=next;pending=null;ids={};scope=null;cacheOwner=null;usingOfflineSnapshot=false;publish(null);}return {token:owner,epoch:generation};}
   function adopt(snapshot){
     const next=prepareSnapshot(snapshot,{searchHistory:state?.searchHistory||[]});
     snapshotCache?.write(cacheOwner, snapshot);
+    snapshotCache?.writeStart?.(secret, next);
     usingOfflineSnapshot=false;cachedStart=false;publish(next);return copy(next);
   }
   function restoreOfflinePlan(){
@@ -45,16 +47,40 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
         const kept=restoreOfflinePlan();
         if(kept)return kept;
       }
-      if(early&&!state){
-        const kept=snapshotCache?.read(cacheOwner);
-        if(kept){cachedStart=true;publish(prepareSnapshot(kept));emit('refreshing');try{early();}catch{}}
-      }
       // Проверка владельца и снимок идут параллельно: на телефоне это на один сетевой круг меньше.
       const verifying=outbox?host.scope(token):null;
       const snapshotRequest=host.request(token,{action:'planner_snapshot'});
-      verifying?.catch(()=>{});snapshotRequest.catch(()=>{});
-      if(outbox){const verified=await verifying;if(!current(token,epoch)||!/^[a-f0-9]{64}$/.test(verified||''))throw Error('planner_verified_scope_required');scope=verified;}
-      const snapshot=await snapshotRequest;if(!current(token,epoch))throw Error('planner_owner_changed');const result=adopt(snapshot);
+      const server = Promise.all([verifying, snapshotRequest]);
+      server.catch(()=>{});
+      if (cacheOwner && host.snapshotKey && snapshotCache?.readStart) {
+        const nextSecret = await host.snapshotKey(token).catch(()=>null);
+        if (!current(token,epoch)) throw Error('planner_owner_changed');
+        secret = nextSecret;
+      }
+      if (early && !state) {
+        // A slow disk must not hold up the server response.
+        const recent = secret && await Promise.race([
+          snapshotCache.readStart(secret),
+          server.then(()=>false,()=>false),
+          new Promise(resolve=>setTimeout(resolve,150,null)),
+        ]);
+        if (!current(token,epoch)) throw Error('planner_owner_changed');
+        const kept = recent === false ? null : recent || snapshotCache?.read(cacheOwner);
+        if (kept) {
+          fullStart = !!recent;
+          cachedStart = true;
+          publish(prepareSnapshot(kept));
+          emit('refreshing');
+          try { early(); } catch {}
+        }
+      }
+      const [verified, snapshot] = await server;
+      if (!current(token,epoch)) throw Error('planner_owner_changed');
+      if (outbox) {
+        if (!/^[a-f0-9]{64}$/.test(verified||'')) throw Error('planner_verified_scope_required');
+        scope = verified;
+      }
+      const result = adopt(snapshot);
       const kept=outbox?.read(scope);if(kept){const next=copy(state);applyPlannerChanges(next,kept.changes,{});pending={owner:token,epoch,changes:kept.changes,next,outboxId:kept.id};}
       emit(pending?'pending':'ready');return result;
     }
@@ -88,6 +114,7 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
       const nextIds={...ids};for(const [from,to] of Object.entries(answer.ids)){if(typeof to!=='string'||!to)throw Error('planner_id_map_invalid');nextIds[from]=to;}
       if(batch.outboxId)outbox.clear(scope,batch.outboxId);
       snapshotCache?.write(cacheOwner,answer.snapshot);
+      snapshotCache?.writeStart?.(secret, canonical);
       ids=nextIds;pending=null;publish(canonical);
       if(answer.errors?.length){emit('rejected');return false;}
       emit('confirmed');return true;
@@ -100,7 +127,11 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
     }finally{if(flight===operation)flight=null;}
   }
   // Запись, начатая во время чтения снимка, дожидается его (раньше сразу отклонялась).
-  const settleRead=async()=>{while(flight?.kind==='read')await flight.done;};
+  async function settleRead() {
+    const epoch = generation;
+    while (flight?.kind === 'read' && epoch === generation) await flight.done;
+    return epoch === generation;
+  }
   // A grocery edit can only change one existing saved list. Its outbox and retry
   // still receive the same wire operation and full desired state as other edits.
   function editGrocery(change, id) {
@@ -128,7 +159,7 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
     return { next, changes: plannerDiff(state, next) };
   }
   async function commit(change, groceryId = null, motionDone = null){
-    if(flight?.kind==='read')await settleRead();
+    if(flight?.kind==='read' && !await settleRead())return false;
     if(!state||usingOfflineSnapshot||flight||pending||!owner||!host.isCurrent(owner)||!canWrite())return false;
     const { changes, next } = groceryId ? editGrocery(change, groceryId) : fullEdit(change);
     if(!changes.length)return true;
@@ -138,7 +169,7 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
     return send(batch, motionDone);
   }
   async function retry(change){
-    if(flight?.kind==='read')await settleRead();
+    if(flight?.kind==='read' && !await settleRead())return false;
     if(!pending||flight||!current(pending.owner,pending.epoch)||!canWrite())return false;
     const original=pending,desired=copy(original.next);
     if(change)change(desired);
@@ -168,7 +199,7 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
     return commit(next=>Object.assign(next,merged));
   }
   async function incomeSplit(ids, apply) {
-    if(flight?.kind==='read')await settleRead();
+    if(flight?.kind==='read' && !await settleRead())return null;
     if (!state || usingOfflineSnapshot || flight || pending || !owner || !host.isCurrent(owner) || apply && !canWrite()) return null;
     const token=owner, epoch=generation, operation={kind:'income-split'};
     flight=operation;
@@ -196,6 +227,7 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
     get generation(){return generation;},get phase(){return phase;},get hasPending(){return !!pending;},
     get usingOfflineSnapshot(){return usingOfflineSnapshot;},
     get refreshing(){return cachedStart;},
+    get hasStartData(){return fullStart && (cachedStart || usingOfflineSnapshot);},
     dispose(){unsubscribe?.();invalidate();}
   });
 }
