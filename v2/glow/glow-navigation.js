@@ -246,6 +246,26 @@
     });
   }
 
+  // Writing scrollTop forces a synchronous style and layout pass of the whole app
+  // inside the tap (about 90 ms at 4x CPU, before the first frame of the slide).
+  // Scroll events report each screen's offset while layout is already clean.
+  const screenTops = new WeakMap();
+  phone.addEventListener('scroll', event => {
+    const screen = event.target;
+    if (screen.classList?.contains('screen')) screenTops.set(screen, screen.scrollTop);
+  }, { capture: true, passive: true });
+  const scrollToTop = screen => {
+    if (screenTops.get(screen) > 0) screen.scrollTop = 0;
+    screenTops.set(screen, 0);
+  };
+  window.glowScreenScrollTop = screen => screenTops.get(screen) ?? 0;
+  // A screen always opens at the top. Reset the one just left once its slide is
+  // over and the app is idle, so returning to it does not pay for that pass.
+  const idle = window.requestIdleCallback ? task => requestIdleCallback(task, { timeout: 1500 }) : task => setTimeout(task, 300);
+  const resetWhenHidden = screen => setTimeout(() => idle(() => {
+    if (!screen.classList.contains('on') && !screen.classList.contains('glow-leaving')) scrollToTop(screen);
+  }), 650);
+
   swap = (fromId, id, direction) => {
     const from = document.querySelector(`.screen[data-s="${fromId}"]`);
     const target = document.querySelector(`.screen[data-s="${id}"]`);
@@ -255,11 +275,12 @@
       const filmPage = id === 'film' || fromId === 'film' ||
         (id === 'savedCat' && S.cat === 'movies') || (fromId === 'savedCat' && from?.querySelector('#deck'));
       const to = paint(id);
-      to.scrollTop = 0;
+      scrollToTop(to);
       setHead(id, filmPage || calm() ? 0 : direction);
       for (const screen of screens()) if (screen !== to) screen.classList.remove('on');
       to.classList.add('on');
       if (!filmPage && from !== to) slideContent(to, direction, { screen: true, outgoing: from });
+      if (from && from !== to && screenTops.get(from) > 0) resetWhenHidden(from);
       return;
     }
     if (practiceRoute(fromId) || practiceRoute(id)) {
@@ -272,7 +293,7 @@
     const incomingStart = transition && target.classList.contains('on') ? currentFrame(target)
       : { opacity: 0, transform: `translateX(${90 * direction}px)` };
     const to = paint(id);
-    to.scrollTop = 0;
+    scrollToTop(to);
     setHead(id, direction);
     if (from === to) {
       to.classList.add('on');

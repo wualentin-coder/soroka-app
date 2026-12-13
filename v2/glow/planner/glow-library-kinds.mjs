@@ -335,8 +335,8 @@ export function bindCatalogFade(strip) {
   };
   const size = new ResizeObserver(measure);
   size.observe(strip);
+  // The observer's first callback measures after layout; measuring here forced a full style pass on open.
   for (const chip of strip.children) size.observe(chip);
-  measure();
   strip.addEventListener('scroll', scroll, { passive: true });
   return () => {
     size.disconnect();

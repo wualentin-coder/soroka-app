@@ -170,6 +170,18 @@ document.fonts?.addEventListener('loadingdone', () => {
   refreshCounterMotion();
 });
 
+// Measure in the next frame, together with its own layout: measuring right after
+// the list was painted forced a full style pass inside the tap.
+const pendingCounters = new Set();
+function drawCounterSoon(counter) {
+  if (!pendingCounters.size) requestAnimationFrame(() => {
+    const counters = [...pendingCounters];
+    pendingCounters.clear();
+    for (const item of counters) if (item.isConnected) drawCounterMotion(item);
+  });
+  pendingCounters.add(counter);
+}
+
 export function paintLibraryCounter(counter) {
   if (!counter) return;
   counter.classList.add('library-counter-number');
@@ -177,6 +189,6 @@ export function paintLibraryCounter(counter) {
   const value = counter.textContent;
   if (counter.dataset.count !== value || !counter.querySelector('.counter-motion')) {
     counter.dataset.count = value;
-    if (counter.isConnected) drawCounterMotion(counter);
+    if (counter.isConnected) drawCounterSoon(counter);
   }
 }

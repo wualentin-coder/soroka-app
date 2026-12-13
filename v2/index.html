@@ -7329,6 +7329,7 @@ const fmt=n=>n.toLocaleString('ru-RU').replace(/ /g,' ');
 function after(id,el){
   if(id!=='english'){phone.classList.toggle('egfocus',['enrun','endeck','enread','sprun','pnrun'].includes(id));phone.classList.toggle('egchatting',id==='enchat'||id==='spchat');if(id!=='enchat'&&CH.live!=='off')chLive(false)}
   if(id==='plan'){
+    watchDays($('#days',el));
     $$('[data-cal]',el).forEach(b=>b.onclick=()=>{if(S.cal===b.dataset.cal)return;
       const toMonth=b.dataset.cal==='month';S.cal=b.dataset.cal;
       S.anchor=toMonth?new Date(S.sel.getFullYear(),S.sel.getMonth(),1):monday(S.sel);
@@ -7422,24 +7423,34 @@ function bindDays(el){$$('#days .day',el).forEach(b=>b.onclick=()=>{
   l.classList.add('mv');blurPulse(10,500);setTimeout(()=>l.classList.remove('mv'),520);
   l.style.setProperty('--i',i%7);l.style.setProperty('--r',Math.floor(i/7));l.style.opacity=1;
   $$('#days .day',el).forEach(x=>x.classList.toggle('sel',x===b));
-  b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');
+  /* в рабочей сборке «pop» без анимации: перезапуск через offsetWidth только пересчитывал стили всего приложения */
+  if(!document.documentElement.hasAttribute('data-glow-release')){b.classList.remove('pop');void b.offsetWidth}b.classList.add('pop');
   refreshBody(el);
 })}
 function calNav(el,dir){
   S.anchor=S.cal==='week'?addD(S.anchor,7*dir):new Date(S.anchor.getFullYear(),S.anchor.getMonth()+dir,1);
   swapDays(el,'slide',dir);
 }
+/* размеры сетки дней приходят из наблюдателя после раскладки: чтение offsetHeight/offsetTop
+   в нажатии заставляло браузер заново считать стили всего приложения */
+const daysSize=new ResizeObserver(es=>{for(const e of es){const b=e.target;b._glowH=Math.round(e.borderBoxSize[0].blockSize);b._glowTop=b.querySelector('.days')?.offsetTop||0}});
+let daysSeen=null;
+function watchDays(box){if(!box||daysSeen===box)return;if(daysSeen)daysSize.unobserve(daysSeen);daysSeen=box;daysSize.observe(box)}
 function swapDays(el,kind,dir){
-  const box=$('#days',el),h0=box.offsetHeight,t=$('#calT',el);
-  for(const animation of [...box.getAnimations(),...t.getAnimations()])animation.cancel();
+  const box=$('#days',el),t=$('#calT',el),known=daysSeen===box&&box._glowH!=null,h0=known?box._glowH:box.offsetHeight;
+  watchDays(box);
+  // В рабочей сборке у сетки одна своя анимация высоты; getAnimations() тоже пересчитывает стили.
+  if(document.documentElement.hasAttribute('data-glow-release'))box._glowMotion?.cancel();
+  else for(const animation of [...box.getAnimations(),...t.getAnimations()])animation.cancel();
   box.style.removeProperty('filter');
   if(document.documentElement.hasAttribute('data-glow-release')){
     const still=reduce||matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const outgoing=box.querySelector('.days'), gridTop=outgoing?.offsetTop || 0;
+    const outgoing=box.querySelector('.days'), gridTop=known?box._glowTop:outgoing?.offsetTop || 0;
     box.classList.remove('glow-cal-moving');
     t.textContent=calTitle();box.innerHTML=daysHTML();bindDays(el);
     if(still)return;
-    const h1=box.offsetHeight,grid=box.querySelector('.days');
+    // Соседняя неделя той же высоты: новую высоту для неё мерить не нужно.
+    const h1=known&&kind==='slide'&&S.cal==='week'?h0:box.offsetHeight,grid=box.querySelector('.days');
     if(h0!==h1){
       // Retain the lower month rows in the shrinking area until the week settles.
       let tail;
@@ -7732,8 +7743,10 @@ function preloadDeck(){
   const deck=wantDeck(), start=S.deck;
   preloadFilmPosters(Array.from({length:Math.min(5,deck.length)},(_,i)=>deck[(start+i)%deck.length]));
 }
-function placeKLamp(el){const ks=$('#kseg',el),b=ks&&$('[data-kind].on',ks);if(!b)return;ks.style.setProperty('--lx',b.offsetLeft+'px');ks.style.setProperty('--lw',b.offsetWidth+'px')}
-function bindFilms(el){preloadDeck();instantImgs(el);{const ks=$('#kseg',el),l=ks&&$('.lamp',ks);if(l){l.style.transition='none';placeKLamp(el);l.offsetWidth;l.style.transition=''}}
+/* лампа сегмента скрыта (.kseg .lamp{display:none}), --lx/--lw никто не читает:
+   замер offsetLeft/offsetWidth при открытии «Фильмов» только пересчитывал стили всего приложения */
+function placeKLamp(el){}
+function bindFilms(el){preloadDeck();instantImgs(el);
   const deck=$('#deck',el),glow=$('#dglow',el);
   const deckMoving=()=>deck.matches('.flying,.shuf')||!!$('.dcard[data-k="0"][data-saving]',deck);
   const setGlow=()=>{const d=wantDeck(),f=d[S.deck%Math.max(1,d.length)];
@@ -7987,7 +8000,9 @@ function bindNote(el){
   // перо: рисуем поверх текста
   // рисунок хранится в координатах текста: ширина фиксирована, высота растёт вместе с заметкой
   const fit=()=>{const w=n.inkVB?+n.inkVB.split(' ')[2]:wrap.offsetWidth;ink.setAttribute('viewBox',`0 0 ${w} ${Math.max(wrap.offsetHeight,+(n.inkVB||'0 0 0 0').split(' ')[3])}`);
-    ink.setAttribute('preserveAspectRatio','xMinYMin meet');n.inkVB=ink.getAttribute('viewBox')};fit();
+    ink.setAttribute('preserveAspectRatio','xMinYMin meet');n.inkVB=ink.getAttribute('viewBox')};
+  /* мерить после раскладки кадра: синхронное чтение размеров при открытии заметки пересчитывало стили всего приложения */
+  requestAnimationFrame(()=>{if(wrap.isConnected)fit()});
   let path=null,pts=[];
   ink.onpointerdown=e=>{if(!phone.classList.contains('inking'))return;ink.setPointerCapture(e.pointerId);const r=wrap.getBoundingClientRect();
     pts=[[e.clientX-r.left,e.clientY-r.top]];path=document.createElementNS('http://www.w3.org/2000/svg','path');ink.append(path)};
@@ -8231,7 +8246,7 @@ $('#gr').oninput=e=>{phone.style.setProperty('--grain',e.target.value/100);$('#g
 /* старт */
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
-<script src="./glow/glow-navigation.js?v=93902e2799"></script>
-<script src="./glow/glow-appearance.js?v=2fd66d5307"></script>
+<script src="./glow/glow-navigation.js?v=17c6efe520"></script>
+<script src="./glow/glow-appearance.js?v=095170ea5e"></script>
 </body>
 </html>

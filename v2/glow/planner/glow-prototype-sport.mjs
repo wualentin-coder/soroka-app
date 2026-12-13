@@ -800,7 +800,8 @@ export function connectPrototypeSport() {
   spPaint = (dir = 0) => {
     const el = $('.screen[data-s="practice"]'), body = $('#spBody', el);
     if (!body) return;
-    const top = el.scrollTop, next = template(spBody());
+    // Reading scrollTop right after a tab tap forces a full style pass; navigation tracks it.
+    const top = window.glowScreenScrollTop ? window.glowScreenScrollTop(el) : el.scrollTop, next = template(spBody());
     const previous = new Map();
     for (const node of body.children) {
       const key = cardSource.get(node);
@@ -818,8 +819,9 @@ export function connectPrototypeSport() {
     }
     while (cursor) { const nextCard = cursor.nextElementSibling; cursor.remove(); cursor = nextCard; }
     bindSpBody(el);
-    if (dir && SPD.tab === 'today') el.scrollTop = 0;
-    else if (!dir) el.scrollTop = top;
+    // Writing scrollTop forces style and layout of the whole app; at the top there is nothing to restore.
+    if (dir && SPD.tab === 'today') { if (top) el.scrollTop = 0; }
+    else if (!dir && top) el.scrollTop = top;
   };
   bindSport = el => {
     original.sport(el);

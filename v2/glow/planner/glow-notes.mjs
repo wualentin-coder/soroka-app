@@ -286,7 +286,8 @@ function finishLeaving(opened, navigate) {
   if (blank >= 0) NOTES.splice(blank, 1);
   draft = null;
   navigate();
-  if (opened.list && curId() === 'savedCat' && S.cat === 'notes' && opened.list.query === S.nq && opened.list.folder === filter) {
+  // Navigation already put the list at the top; writing 0 again would only force a full style pass.
+  if (opened.list?.top && curId() === 'savedCat' && S.cat === 'notes' && opened.list.query === S.nq && opened.list.folder === filter) {
     $('.screen[data-s="savedCat"]').scrollTop = opened.list.top;
   }
 }

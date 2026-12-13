@@ -112,6 +112,10 @@
       pointer-events: none; background-image: var(--glow-grain-tile);
     }
     html[data-glow-release] .screen .in { animation-name: none; }
+    /* Tab marker moves on the compositor: a left transition re-laid out the whole app every frame. */
+    html[data-glow-release] .dock .glow {
+      left: -11px; transform: translateX(var(--x)); transition: transform .55s var(--ease), opacity .3s;
+    }
     html[data-glow-release] #days.glow-cal-moving { overflow: clip; }
     html[data-glow-release] #cal { --pa: 0; }
     html[data-glow-release] #cal :is(.day.pop b, .daylamp.mv) { animation: none; filter: none; }
