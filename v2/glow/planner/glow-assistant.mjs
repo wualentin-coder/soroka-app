@@ -8,6 +8,10 @@ export function connectGlowAssistant({ upcoming, openRecord, openDocument, openN
   const overlay = $('#asx'), heard = $('#asxT'), answer = $('#asxA'), actions = $('#asxC');
   const island = $('#isl'), lock = $('#asLock');
   const form = document.createElement('form');
+  const hints = document.createElement('div');
+  hints.className = 'glow-a-hints';
+  hints.setAttribute('aria-label', 'Подсказки');
+  hints.hidden = true;
   let generation = 0, capture = 'idle', opener, speech, adding = false, clearTimer;
   let attachments = [], lastSpeech = '', rest = null;
   const native = () => window.SorokaAndroid;
@@ -49,6 +53,9 @@ export function connectGlowAssistant({ upcoming, openRecord, openDocument, openN
     '.glow-assistant .asxt.think + .asxa{animation:none}',
     '.glow-assistant .asxa:not(:empty){animation:islin .55s var(--ease) both}',
     '.glow-assistant .chip{min-height:44px;height:auto;max-width:100%;text-align:left;white-space:normal}',
+    '.glow-a-hints{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%;max-width:340px;margin-top:22px}',
+    '.glow-a-hints .chip{font-size:14px;animation:islin .5s var(--ease) both;animation-delay:calc(var(--j,0) * 70ms + 250ms)}',
+    '.glow-assistant[data-composer] .glow-a-hints{margin-top:0}',
     '.glow-assistant .glow-a-form{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,44px);align-items:center;gap:4px;padding:5px;border-radius:20px}',
     '.glow-a-form input:not([type=file]){min-width:0;width:100%;font:inherit;padding:9px;color:var(--text);background:none;border:0}',
     '.glow-a-files{grid-column:1/-1}',
@@ -86,7 +93,7 @@ export function connectGlowAssistant({ upcoming, openRecord, openDocument, openN
   keyboardButton.className = 'glass ib glow-a-keyboard';
   keyboardButton.setAttribute('aria-label', 'Написать ассистенту');
   keyboardButton.innerHTML = LI('<rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7 10h.01m3.3 0h.01m3.3 0h.01m3.3 0h.01M8 14h8"/>');
-  overlay.append(keyboardButton, form);
+  overlay.append(keyboardButton, hints, form);
   form.hidden = true;
   const input = form.elements.prompt, files = $('[type=file]', form), tray = $('.glow-a-files', form);
   const mic = $('[data-assistant=voice]', form), send = $('[type=submit]', form);
@@ -115,6 +122,7 @@ export function connectGlowAssistant({ upcoming, openRecord, openDocument, openN
     ++generation;
     session.cancel();
     voice.cancel();
+    stopLive();
     stopSpeech();
     capture = 'idle';
     adding = false;
@@ -184,7 +192,100 @@ export function connectGlowAssistant({ upcoming, openRecord, openDocument, openN
     refreshExpandedVoice();
   });
 
+  /* Android: распознавание самого телефона с промежуточным текстом — слова появляются, пока говоришь,
+     как в прототипе. Без моста (старое приложение, Telegram, браузер) остаётся запись и распознавание на сервере. */
+  let liveActive = false, liveHandler = null;
+  const liveSupported = () => typeof native()?.liveVoiceStart === 'function';
+  window.addEventListener('flow:livevoice', ({ detail }) => { if (liveActive) liveHandler?.(detail || {}); });
+  function stopLive() {
+    if (!liveActive) return;
+    liveActive = false;
+    liveHandler = null;
+    native()?.liveVoiceCancel?.();
+  }
+  function livePartial(text) {
+    if (heard.hasAttribute('data-caption')) { heard.removeAttribute('data-caption'); heard.textContent = ''; }
+    heard.classList.remove('think');
+    const words = text.match(/\S+\s*/g) || [];
+    const spans = [...heard.querySelectorAll('.aw')];
+    let same = 0;
+    while (same < spans.length && same < words.length && spans[same].textContent.trim() === words[same].trim()) {
+      spans[same].textContent = words[same];
+      same++;
+    }
+    spans.slice(same).forEach(span => span.remove());
+    heard.querySelectorAll('.aw.new').forEach(span => span.classList.remove('new'));
+    for (const word of words.slice(same)) {
+      const span = document.createElement('span');
+      span.className = 'aw new';
+      span.textContent = word;
+      heard.append(span);
+    }
+    heard.classList.toggle('long', words.length > 18);
+  }
+  function startLive(token) {
+    if (!liveSupported()) return false;
+    liveHandler = detail => {
+      if (!active(token)) { stopLive(); return; }
+      if (detail.type === 'level') island.style.setProperty('--level', Math.min(.84, (Number(detail.level) || 0) * 2));
+      else if (detail.type === 'ready') { capture = 'listening'; controls(); refreshExpandedVoice(); }
+      else if (detail.type === 'partial' && typeof detail.text === 'string' && detail.text.trim()) { hints.hidden = true; livePartial(detail.text); }
+      else if (detail.type === 'done') {
+        liveActive = false; liveHandler = null; capture = 'idle';
+        island.style.removeProperty('--level');
+        const text = typeof detail.text === 'string' ? detail.text.trim() : '';
+        if (text) { if (AS.locked) reviewDictation(text); else void submit(text, true); return; }
+        caption(detail.reason === 'permission' ? 'Разреши доступ к микрофону' : 'Не расслышал');
+        AS.locked = 0;
+        asSet('compose');
+        showComposer(false);
+        islFlash('Не расслышал', true);
+      }
+    };
+    liveActive = true;
+    if (native().liveVoiceStart() !== true) { liveActive = false; liveHandler = null; return false; }
+    capture = 'requesting';
+    caption('Слушаю');
+    asSet('listen');
+    controls();
+    refreshExpandedVoice();
+    return true;
+  }
+  /* Подсказки: что умеет ассистент в этом разделе. Полная просьба отправляется сразу,
+     заготовка с «…» открывает поле ввода, чтобы дописать. */
+  const hintSets = {
+    today: ['Что у меня сегодня?', 'Найди свободный час завтра', 'Напомни завтра в 10 …'],
+    saved: ['Добавь в покупки …', 'Найди мой билет', 'Что у меня в списке покупок?'],
+    lists: ['Добавь в покупки …', 'Создай список …', 'Что у меня в списке покупок?'],
+    tasks: ['Какие дела просрочены?', 'Перенеси дела на завтра', 'Напомни …'],
+    render: ['Как идёт рендер?', 'Что в очереди рендера?', 'Что у меня сегодня?'],
+    sport: ['Что у меня сегодня?', 'Напомни про тренировку в 19:00', 'Запомни …'],
+  };
+  function showHints() {
+    const items = hintSets[view()] || ['Что у меня сегодня?', 'Напомни …', 'Добавь в покупки …'];
+    hints.replaceChildren(...items.map((title, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'glass chip';
+      button.style.setProperty('--j', index);
+      button.textContent = title;
+      button.addEventListener('click', () => {
+        hints.hidden = true;
+        if (title.endsWith('…')) {
+          showComposer();
+          input.value = title.slice(0, -1).trimEnd() + ' ';
+          controls();
+          return;
+        }
+        voice.cancel(); stopLive(); capture = 'idle';
+        void submit(title);
+      });
+      return button;
+    }));
+    hints.hidden = false;
+  }
   function clearScene() {
+    hints.hidden = true;
     attachments = [];
     lastSpeech = '';
     renderAttachments();
@@ -226,10 +327,12 @@ export function connectGlowAssistant({ upcoming, openRecord, openDocument, openN
     for (const tab of $$('.dock .tab', phone)) tab.inert = true;
     asSet('compose');
     controls();
+    showHints();
   }
   function showComposer(focus = true) {
     if (recording()) {
       voice.cancel();
+      stopLive();
       capture = 'idle';
       island.style.removeProperty('--level');
       AS.locked = 0;
@@ -266,6 +369,7 @@ export function connectGlowAssistant({ upcoming, openRecord, openDocument, openN
     actions.replaceChildren();
     overlay.classList.remove('res');
     const token = generation;
+    if (startLive(token)) return;
     void voice.start({ kind: 'assistant', active: () => active(token),
       onLevel: level => island.style.setProperty('--level', Math.min(.84, level * 2)),
       onText(text) {
@@ -285,6 +389,7 @@ export function connectGlowAssistant({ upcoming, openRecord, openDocument, openN
     if (AS.state === 'off' || AS.state === 'think' && !spoken) return;
     const token = generation;
     stopSpeech();
+    hints.hidden = true;
     asSet('think');
     heard.className = 'asxt think';
     transcript(text);
@@ -422,7 +527,7 @@ export function connectGlowAssistant({ upcoming, openRecord, openDocument, openN
     finally { if (current(token)) { adding = false; controls(); } }
   };
   function finishVoice() {
-    if (capture === 'listening') void voice.finish();
+    if (capture === 'listening') { if (liveActive) native()?.liveVoiceStop?.(); else void voice.finish(); }
     else if (capture === 'requesting') close();
   }
   mic.onclick = () => recording() ? finishVoice() : startVoice();
@@ -459,7 +564,7 @@ export function connectGlowAssistant({ upcoming, openRecord, openDocument, openN
     if (dy <= 70) return;
     AS.locked = 1;
     lock.classList.add('locked');
-    voice.extend();
+    if (liveActive) native()?.liveVoicePatient?.(true); else voice.extend();
     buzz([8,30,8]);
     sfx('tick');
     refreshExpandedVoice();

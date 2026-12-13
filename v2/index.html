@@ -2476,6 +2476,13 @@ input[type=range]{width:100%;accent-color:var(--a3)}
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:rim 6s linear infinite}
 .isl:not([data-st="idle"])::before{opacity:1}
 .isl:not([data-st="idle"]){box-shadow:0 0 0 1px rgba(255,255,255,.06),0 0 22px color-mix(in srgb,var(--a3) 35%,transparent),0 8px 24px rgba(0,0,0,.5)}
+/* рабочая сборка: в простое островок не рисуется — видна только камера телефона. Касание и удержание
+   у камеры работают, при нажатии капсула проявляется. Чёрная капсула вокруг маленькой камеры S26
+   выглядела как всегда открытый островок. */
+html[data-glow-release] .isl{transition:width .62s cubic-bezier(.32,1.18,.4,1),height .62s cubic-bezier(.32,1.18,.4,1),border-radius .5s cubic-bezier(.32,1.18,.4,1),box-shadow .6s,scale .25s,background-color .35s}
+html[data-glow-release] .isl[data-st="idle"]:not(.open,.closing,.press){background-color:transparent;box-shadow:none}
+/* Android: капсула по центру камеры, а не на 5 px ниже (камера в середине строки состояния) */
+html[data-glow-release][data-glow-android] .isl{top:clamp(2px,calc(env(safe-area-inset-top,45px) * .57 - 17px),9px)}
 .isl[data-st="error"]{box-shadow:0 0 0 1px rgba(255,107,107,.3),0 0 22px rgba(255,107,107,.35)}
 .isl[data-st="success"]{box-shadow:0 0 0 1px rgba(93,255,158,.2),0 0 22px rgba(93,255,158,.3)}
 .islc{position:absolute;left:0;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;width:max-content;min-width:112px;height:34px;padding:0 12px;white-space:nowrap;transition:opacity .16s,filter .16s}
@@ -7995,13 +8002,16 @@ if(!fakeKb&&window.visualViewport){const vv=visualViewport;
      visualViewport совпадает с окном, и разница выше всегда 0. Такую клавиатуру узнаём по просевшей высоте
      при поле в фокусе: панель прячется, а фон остаётся в прежней высоте и не сжимается. */
   let full=innerHeight,wide=innerWidth,resized=false;
+  /* В приложении Flow окно всегда сжимается под клавиатуру. Пока Android двигает окно, visualViewport
+     на кадр уже сообщает клавиатуру: панель заметки прыгала вверх и мелькали скрытые окна. Там --kb не нужен. */
+  const nativeResize=/\bSorokaAndroid\//.test(navigator.userAgent);
   const f=()=>{
     if(innerWidth!==wide){wide=innerWidth;full=innerHeight;resized=false}
     const typing=isField(document.activeElement),drop=full-innerHeight,was=resized;
     if(typing&&drop>80)resized=true;else if(drop<=80)resized=false;
     // без клавиатуры новая высота окна — настоящая (поворот, разделённый экран)
     if(!resized&&!typing||innerHeight>full)full=innerHeight;
-    const kb=Math.max(0,innerHeight-vv.height-vv.offsetTop);phone.style.setProperty('--kb',kb+'px');
+    const kb=nativeResize?0:Math.max(0,innerHeight-vv.height-vv.offsetTop);phone.style.setProperty('--kb',kb+'px');
     phone.classList.toggle('kbon',kb>80||resized&&typing);
     phone.classList.toggle('kbresize',resized);if(resized)phone.style.setProperty('--kb-frame',full+'px');
     // окно стало ниже уже после фокуса: поле снова поднимаем над клавиатурой
