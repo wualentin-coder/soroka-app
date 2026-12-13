@@ -5,6 +5,30 @@ import { rmFrameSummary } from './render-formats.mjs';
 
 const styles = document.createElement('style');
 styles.textContent = `
+  #sySheet #pChoices {max-height:34dvh;overflow:auto;overscroll-behavior:contain}
+  #sySheet:not(.pman) #ptl {height:35px;margin-top:12px}
+  #sySheet #ptlr i {border-radius:3px;box-shadow:none;background:color-mix(in srgb,var(--a3) 68%,transparent)}
+  #sySheet #pChoices .rm-picks {position:sticky;top:0;z-index:5;background:var(--bg,#17131e);border-radius:12px}
+  #sySheet #pChoices .rm-picks small {white-space:nowrap;margin-left:6px}
+  #sySheet #pChoices .rm-picks .btn {padding:0 10px;white-space:nowrap}
+  #sySheet .rm-picks {display:flex;align-items:center;gap:6px;margin:6px 0}
+  #sySheet .rm-picks small {color:var(--muted);margin-right:auto}
+  #sySheet .rm-cut {display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;margin:5px 0;
+    border-radius:14px;min-height:46px;color:inherit;text-align:left;font:inherit;font-size:14px}
+  #sySheet .rm-cut b {font-variant-numeric:tabular-nums;white-space:nowrap}
+  #sySheet .rm-cut small {color:var(--muted);overflow-wrap:anywhere;line-height:1.35}
+  #sySheet .rm-cut[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--a3);background:color-mix(in srgb,var(--a3) 12%,transparent)}
+  #sySheet .rm-cut i {flex:none;width:17px;height:17px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--muted);text-align:center}
+  #sySheet .rm-cut[aria-pressed=true] i {background:var(--a3);color:#17111c;line-height:17px;font-weight:800;font-style:normal;box-shadow:none}
+  #sySheet #pNote,#sySheet #pSources {overflow-wrap:anywhere;white-space:pre-line;color:var(--muted);margin:7px 3px 0}
+  #sySheet #pSources summary {color:var(--a4);cursor:pointer}
+  #sySheet #pRead,#sySheet #pGo {margin-top:9px}
+  @media(max-height:710px) {
+    #sySheet #pRead,#sySheet #pGo {min-height:42px;height:42px;margin-top:6px}
+    #sySheet #pChoices {max-height:29dvh}
+    #sySheet .rm-cut {padding:7px 9px;min-height:42px;gap:7px;margin:3px 0}
+  }
+  #sySheet .pfr[hidden],#sySheet #pChoices[hidden],#sySheet #ptls[hidden] {display:none}
   #jobW :is(.rjp,.rjbar)[hidden], #pRead[hidden], .rw .mini[hidden] { display: none }
   #jobW .rjp:empty, #jobW .rjmid:has(.rjp[hidden]) .rjf:empty { display: none }
   #jobW .rjmid:has(.rjp[hidden]) { margin-top: 0 }
@@ -460,38 +484,77 @@ async function share(job, control) {
 
 function patchSheet(job) {
   const [first, last] = range(job);
-  let a = first, b = last, mode = 'rr', scanned = false, picked = [];
+  let a = first, b = last, mode = 'changes', loading = '', submitting = false;
+  const reports = {changes:null, rr:null};
   const input = (id, label) => '<label class="glass"><small>' + label + '</small><input id="' + id + '" inputmode="numeric" aria-label="' + label + '"></label>';
   openSy('<div class="syh">Перерендер участка<small>' + esc2(job.name) + '</small></div>'
-    + sseg('pm', [['rr', 'По маркерам RR'], ['man', 'Вручную']], mode)
+    + sseg('pm', [['changes', 'Правки'], ['rr', 'Метки RR'], ['man', 'Вручную']], mode)
     + '<div class="prtl" id="ptl"><div class="ptlf"></div><div class="ptls" id="ptls"><i class="prh" data-ph="a"></i><i class="prh" data-ph="b"></i></div><div class="ptlr" id="ptlr"></div></div>'
     + '<div class="ptsc"><span>' + first + '</span><span>' + last + '</span></div><div class="pfr">' + input('pA', 'С кадра') + input('pB', 'По кадр') + '</div>'
-    + '<div id="pChoices" style="max-height:22vh;overflow:auto"></div><p class="synote" id="pNote" role="status">Маркеры RR в сохранённом проекте AE</p>'
+    + '<div id="pChoices"></div><details class="synote" id="pSources" hidden><summary>Где изменились ключи</summary><span></span></details><p class="synote" id="pNote" role="status"></p>'
     + '<button class="btn glass sygo" type="button" id="pRead">Прочитать RR</button><button class="btn main sygo" type="button" id="pGo">Перерендерить участок</button>', root => {
     const strip = $('#ptl', root), selection = $('#ptls', root), marks = $('#ptlr', root), note = $('#pNote', root);
     const inputs = [$('#pA', root), $('#pB', root)], run = $('#pGo', root), read = $('#pRead', root);
     const active = () => run.isConnected && root.classList.contains('on');
     const pos = frame => (frame - first) * 100 / Math.max(1, last - first);
     const choices = $('#pChoices',root);
-    const spec = () => picked.map(([x,y])=> x===y ? String(x) : x+'-'+y).join(',');
+    const total = last-first+1;
+    const frameText = ([x,y]) => x===y ? String(x) : x+'-'+y;
+    const picked = () => mode==='man' ? [[a,b]] : reports[mode]?.ranges.filter((_,i)=>reports[mode].selected.has(i)) || [];
     const sync = () => {
-      choices.hidden = mode !== 'rr';
-      if (mode === 'rr' && picked.length) [a,b] = picked[0];
-      marks.innerHTML = mode === 'rr' ? picked.map(([x,y]) => '<i style="left:'+pos(x)+'%;width:'+Math.max(.7,pos(y)-pos(x))+'%"></i>').join('') : '';
-      inputs.forEach((field, i) => { field.value = i ? b : a; field.readOnly = mode === 'rr'; });
-      selection.style.left = pos(a) + '%';
-      selection.style.width = Math.max(.6, pos(b) - pos(a)) + '%';
-      const n = mode === 'rr' ? picked.length ? rmFrameSummary(spec()).count : 0 : b-a+1;
-      run.textContent = 'Перерендерить участок · ' + n + ' ' + fnPl(n, 'кадр', 'кадра', 'кадров');
-      run.disabled = !n || n >= last-first+1 || mode === 'rr' && (!scanned || spec().length > 200);
-      if (mode === 'rr' && spec().length > 200) note.textContent='Выберите меньше участков за один запуск';
-      read.hidden = mode !== 'rr';
+      const manual=mode==='man', report=reports[mode], full=report?.full;
+      const ranges=picked(), spec=ranges.map(frameText).join(',');
+      const n=full ? total : spec ? rmFrameSummary(spec).count : 0;
+      root.classList.toggle('pman',manual);
+      $('.pfr',root).hidden=!manual;
+      inputs.forEach((field,i)=>{field.value=i?b:a;});
+      selection.hidden=!manual && mode!==loading && !full;
+      selection.classList.toggle('scan',loading===mode);
+      selection.style.left=(full?0:pos(a))+'%';
+      selection.style.width=(full?100:Math.max(.6,pos(b)-pos(a)))+'%';
+      const all=report?.ranges||[];
+      const pad=all.length?Math.max(2,Math.ceil((all.at(-1)[1]-all[0][0]+1)/10)):0;
+      const lo=pad?Math.max(first,all[0][0]-pad):first, hi=pad?Math.min(last,all.at(-1)[1]+pad):last;
+      const unit=100/(hi-lo+1);
+      $$('.ptsc span',root).forEach((el,i)=>el.textContent=String(i?hi:lo));
+      marks.innerHTML = manual?'':ranges.map(([x,y])=>'<i style="left:'+(x-lo)*unit+'%;width:'+Math.max(.7,unit*(y-x+1))+'%"></i>').join('');
+      const sources=$('#pSources',root);
+      sources.hidden=!report?.path;
+      $('span',sources).textContent=report?.path||'';
+      choices.hidden = !report?.ranges.length;
+      const scroll=choices.scrollTop;
+      choices.innerHTML = choices.hidden ? '' :
+        (report.ranges.length>1 ? '<div class="rm-picks"><small>'+ranges.length+' из '+report.ranges.length+'</small>'
+          + '<button type="button" class="btn sm glass" data-rr="first">Только первый</button><button type="button" class="btn sm glass" data-rr="all">Все</button></div>' : '')
+        + report.ranges.map(([x,y],i)=>{
+          const caption=report.captions[x+'-'+y] || ((y-x+1)+' '+fnPl(y-x+1,'кадр','кадра','кадров'));
+          return '<button type="button" class="rm-cut glass" data-rr="'+i+'" aria-pressed="'+report.selected.has(i)+'"><i aria-hidden="true">'+(report.selected.has(i)?'✓':'')+'</i><b>'
+            + (x===y?x:x+'–'+y)+'</b><small>'+esc2(String(caption))+'</small></button>';
+        }).join('');
+      choices.scrollTop=scroll;
+      read.hidden=manual;
+      read.disabled=!!loading || submitting;
+      read.textContent=mode==='rr'?'Прочитать RR':'Обновить правки';
+      let hint=manual ? 'Потяните края участка или впишите кадры' :
+        report?.message || (mode==='rr'?'Прочитайте метки сохранённой композиции':'Сравните сохранённый проект с этим рендером');
+      if (mode===loading) hint=mode==='rr'?'Читаю маркеры RR…':'Проверяю изменения в AE…';
+      else if (report?.ranges.length && !n) hint='Выберите участок';
+      else if (spec.length>200) hint='Выберите меньше участков за один запуск';
+      else if (!full && n>=total) hint='Для частичного рендера выберите меньше кадров';
+      note.textContent=hint;
+      run.textContent=full?'Перерендерить целиком · '+total:n?'Перерендерить '+n+' из '+total:'Перерендерить участок';
+      run.disabled=!!loading || submitting || !n || !full && (n>=total || spec.length>200);
     };
-    bindSyBits(root, null, (_key, value) => {
-      mode = value; root.classList.toggle('pman', mode === 'man');
-      note.textContent = value === 'rr' ? 'Маркеры RR в сохранённом проекте AE' : 'Потяните края участка или впишите кадры';
+    bindSyBits(root,null,(_key,value)=>{mode=value;sync();});
+    choices.onclick=event=>{
+      const id=event.target.closest('[data-rr]')?.dataset.rr, report=reports[mode];
+      if (!id || !report || loading || submitting) return;
+      const {selected,ranges}=report;
+      if (id==='first') {selected.clear();selected.add(0);}
+      else if (id==='all') ranges.forEach((_,i)=>selected.add(i));
+      else if (selected.has(+id)) selected.delete(+id); else selected.add(+id);
       sync();
-    });
+    };
     inputs.forEach((field, i) => { field.onchange = () => {
       const value = /^\d+$/.test(field.value) ? Number(field.value) : i ? b : a;
       if (i) b = Math.min(last, Math.max(a, value)); else a = Math.max(first, Math.min(b, value));
@@ -511,40 +574,53 @@ function patchSheet(job) {
       handle.onpointerup = handle.onpointercancel = () => { handle.onpointermove = null; };
     }
     read.onclick = async () => {
-      if (pending) return;
-      scanned = false; picked = []; choices.replaceChildren(); sync(); note.textContent = 'Читаю маркеры RR…'; selection.classList.add('scan');
-      const ok = await perform('rm_markers', { id: job.id }, read, result => {
-        if (!active() || mode !== 'rr') return;
-        const ranges = (Array.isArray(result.ranges) ? result.ranges : []).filter(pair => Array.isArray(pair)
-          && pair.length === 2 && pair.every(Number.isSafeInteger) && pair[0] <= pair[1] && pair[0] >= first && pair[1] <= last);
-        if (!ranges.length) { note.textContent = 'В пределах ролика маркеры RR не найдены'; return; }
+      if (pending || loading || submitting || mode==='man') return;
+      const source=mode, changes=source==='changes';
+      reports[source]=null;
+      loading=source;
+      sync();
+      const ok=await perform('rm_markers',changes?{id:job.id,mode:'changes'}:{id:job.id},read,result=>{
+        if (!active()) return;
+        if (changes && result.mode!=='changes') throw Error('Обновите агент Flow на ПК');
+        const ranges=Array.isArray(result.ranges)?result.ranges.slice():[];
+        const stamp=result.scene_stamp;
+        const full=changes && result.full===true;
+        if ((ranges.length || full) && (typeof stamp!=='string' || !/^\d{1,24}:\d{1,24}$/.test(stamp)))
+          throw Error('Нет версии AEP. Обновите список на ПК');
+        if (ranges.some(pair=>!Array.isArray(pair) || pair.length!==2 || !pair.every(Number.isSafeInteger)
+            || pair[0]>pair[1] || pair[0]<first || pair[1]>last)) throw Error('Участок выходит за границы видео');
         ranges.sort((x,y)=>x[0]-y[0] || x[1]-y[1]);
-        const selected = new Set(ranges.map((_,i)=>i));
-        const draw = () => {
-          picked = ranges.filter((_,i)=>selected.has(i));
-          choices.innerHTML = ranges.length > 1 ? '<button type="button" class="btn sm glass" data-rr="first">Только первый</button> <button type="button" class="btn sm glass" data-rr="all">Все</button> '+
-            ranges.map(([x,y],i)=>'<button type="button" class="btn sm '+(selected.has(i)?'main':'glass')+'" data-rr="'+i+'" aria-pressed="'+selected.has(i)+'">'+x+'–'+y+'</button>').join(' ') : '';
-          note.textContent = picked.length ? 'Маркеры RR · ' + spec() : 'Выберите участок';
-          sync();
-        };
-        choices.onclick = event => {
-          const id=event.target.closest('[data-rr]')?.dataset.rr;
-          if (!id || pending) return;
-          if (id==='first') {selected.clear();selected.add(0);}
-          else if (id==='all') ranges.forEach((_,i)=>selected.add(i));
-          else if (selected.has(+id)) selected.delete(+id); else selected.add(+id);
-          draw();
-        };
-        scanned = true; draw();
-      }, false);
-      if (active()) { selection.classList.remove('scan'); if (!ok) note.textContent = 'Не удалось прочитать маркеры RR'; sync(); }
+        if (ranges.some(([x],i)=>i>0 && x<=ranges[i-1][1]) || full && ranges.length)
+          throw Error('Проверьте пересекающиеся участки на ПК');
+        const labels=[...(result.explicit||[]),...(result.audio||[])];
+        const path=labels.filter(t=>t.startsWith('Ключи · ')).join('\n');
+        const message=changes ? [...labels.filter(t=>!t.startsWith('Ключи · ')).slice(0,3),result.note].filter(Boolean).join('\n')
+          : result.unpaired?'Есть метка RR без пары':ranges.length?'Маркеры RR сохранённой композиции':'В пределах ролика маркеры RR не найдены';
+        reports[source]={ranges,full,stamp,message,path,captions:result.captions||{},selected:new Set(ranges.map((_,i)=>i))};
+      },false);
+      loading='';
+      if (!active()) return;
+      if (!ok) reports[source]={ranges:[],message:changes?'Проверка не удалась. Обновите правки или выберите кадры вручную.':'Не удалось прочитать маркеры RR'};
+      sync();
     };
     run.onclick = async () => {
-      if (!active() || mode === 'rr' && !scanned) return;
-      const frames = mode === 'rr' ? spec() : a === b ? String(a) : a + '-' + b;
-      const ok = await perform('rm_patch', { id: job.id, frames }, run);
-      if (ok && active()) { closeSy(); root.classList.remove('pman'); $('[data-rt="queue"]', section())?.click(); }
+      if (!active() || pending || run.disabled || submitting) return;
+      const report=reports[mode], full=report?.full;
+      const args={id:job.id};
+      if (!full) args.frames=picked().map(frameText).join(',');
+      if (report) args.scene_stamp=report.stamp;
+      submitting=true;sync();
+      const ok=await perform(full?'rm_retry':'rm_patch',args,run);
+      submitting=false;
+      if (!active()) return;
+      if (ok) { closeSy(); root.classList.remove('pman'); $('[data-rt="queue"]', section())?.click(); }
+      else {
+        reports.changes=reports.rr=null;
+        sync();
+        note.textContent='Проверьте очередь. Если проект изменился, обновите список участков.';
+      }
     };
-    root.classList.remove('pman'); sync();
+    sync();
+    void read.onclick();
   });
 }
