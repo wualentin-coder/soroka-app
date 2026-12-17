@@ -80,6 +80,19 @@ export function connectPrototypeSport() {
   let selectedWorkoutKey;
   let schedule, scheduleKey, schedulePending = false, scheduleRetryAt = 0, tipSourcesOpen = false;
   let inventorySettings, inventoryLoading, inventoryEpoch, inventoryError, inventorySaving = false;
+  // Тренировка дня (17.12): выбор фокуса, длительности и сложности; сборка идёт в фоне на сервере.
+  const DAY_FOCUS = [['upper', 'Верх'], ['shoulders', 'Плечи'], ['chest', 'Грудь'], ['back', 'Спина'], ['arms', 'Руки'],
+    ['legs', 'Ноги'], ['core', 'Корпус'], ['full', 'Всё тело'], ['mobility', 'Мобилити']];
+  const DAY_LEVELS = [['light', 'Лёгкая'], ['normal', 'Обычная'], ['hard', 'Тяжёлая']];
+  const dayChoice = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('flow.sport.day') || '{}');
+      return { focus: new Set((saved.focus || ['upper']).filter(key => DAY_FOCUS.some(([id]) => id === key))),
+        minutes: [30, 45, 60].includes(saved.minutes) ? saved.minutes : 45,
+        level: DAY_LEVELS.some(([id]) => id === saved.level) ? saved.level : 'normal' };
+    } catch { return { focus: new Set(['upper']), minutes: 45, level: 'normal' }; }
+  })();
+  let dayBuild = null, dayBuilderOpen = false, dayAvoid;
 
   // Сделанная тренировка стоит в календаре в тот день, когда её выполнили; её день в программе освобождается.
   const calendarDate = row => row.finished && row.doneDate ? row.doneDate : row.date;
@@ -123,7 +136,7 @@ export function connectPrototypeSport() {
   }
   async function refreshSchedule() {
     const plan = api.modern.activePlan(), today = api.today();
-    if (!plan?.id || !today || !navigator.onLine || schedulePending || activeKey()) return;
+    if (!plan?.id || !today || !navigator.onLine || schedulePending || activeKey() || isDayPlan()) return;
     const key = JSON.stringify([plan.id, plan.current_version, today]);
     if (key === scheduleKey && Date.now() < scheduleRetryAt) return;
     scheduleKey = key;
@@ -177,6 +190,76 @@ export function connectPrototypeSport() {
   function availability() {
     return `<div class="glass empty in" role="status">${label(api.problem() || 'Загружаем тренировки…')}
       ${api.problem() ? '<button class="btn glass" data-sport-retry>Повторить</button>' : ''}</div>`;
+  }
+  const isDayPlan = () => api.modern.activePlan()?.content?.program?.id === 'flow-day';
+  function avoided() {
+    dayAvoid ||= new Map(Object.entries(api.state()?.dayAvoid || {}).map(([id, item]) => [id, item?.name || id]));
+    return dayAvoid;
+  }
+  function dayBuilder(hasWorkout) {
+    const building = dayBuild?.status === 'queued' || dayBuild?.status === 'running';
+    const strength = !dayChoice.focus.has('mobility');
+    const avoid = [...avoided()];
+    const pressed = on => `aria-pressed="${on}"${building ? ' disabled' : ''}`;
+    return `<section class="glass sport-builder" aria-label="Тренировка дня" data-sport-builder>
+      <p><b>${hasWorkout ? 'Пересобрать тренировку' : 'Тренировка дня'}</b>${hasWorkout ? `<button type="button" class="spx" data-sport-day-close aria-label="Скрыть">${spI.x}</button>` : ''}</p>
+      <div class="sport-builder-chips" role="group" aria-label="Что тренируем">${DAY_FOCUS.map(([id, name]) =>
+        `<button type="button" class="chip" data-sport-day-focus="${id}" ${pressed(dayChoice.focus.has(id))}>${name}</button>`).join('')}</div>
+      ${strength ? `<div class="sport-builder-seg" role="group" aria-label="Длительность">${[30, 45, 60].map(min =>
+        `<button type="button" data-sport-day-min="${min}" ${pressed(dayChoice.minutes === min)}>${min} мин</button>`).join('')}</div>
+      <div class="sport-builder-seg" role="group" aria-label="Сложность">${DAY_LEVELS.map(([id, name]) =>
+        `<button type="button" data-sport-day-level="${id}" ${pressed(dayChoice.level === id)}>${name}</button>`).join('')}</div>` : ''}
+      ${avoid.length ? `<div class="sport-builder-avoid"><small>Не ставить</small>${avoid.map(([id, name]) =>
+        `<button type="button" class="chip" data-sport-day-unavoid="${label(id)}" aria-label="Вернуть ${label(name)}">${label(name)} ${spI.x}</button>`).join('')}</div>` : ''}
+      <button type="button" class="btn main" data-sport-day-build${building || !dayChoice.focus.size ? ' disabled' : ''}>${building ? 'Тренер собирает…' : 'Собрать'}</button>
+      ${dayBuild?.error ? `<p class="spnote" role="alert">${label(dayBuild.error)}</p>` : ''}
+      ${!isDayPlan() && api.modern.activePlan() ? `<p class="spnote">Программа «${label(api.modern.activePlan().title)}» уйдёт в архив, история останется</p>` : ''}
+    </section>`;
+  }
+  function pickDayFocus(id) {
+    if (id === 'mobility' || dayChoice.focus.has('mobility')) dayChoice.focus.clear();
+    else if (id === 'full') dayChoice.focus.clear();
+    else dayChoice.focus.delete('full');
+    if (dayChoice.focus.has(id)) dayChoice.focus.delete(id);
+    else if (dayChoice.focus.size < 4) dayChoice.focus.add(id);
+  }
+  function saveDayChoice() {
+    try { localStorage.setItem('flow.sport.day', JSON.stringify({ ...dayChoice, focus: [...dayChoice.focus] })); } catch { /* private mode */ }
+  }
+  async function buildDay() {
+    if (!dayChoice.focus.size || dayBuild?.status === 'queued' || dayBuild?.status === 'running') return;
+    saveDayChoice();
+    const requestId = crypto.randomUUID();
+    dayBuild = { requestId, status: 'queued' };
+    spPaint();
+    try {
+      const reply = await api.request('day_build', { requestId, focus: [...dayChoice.focus], minutes: dayChoice.minutes,
+        level: dayChoice.level, context: planPacket().context });
+      if (dayBuild?.requestId !== requestId) return;
+      dayBuild = { requestId, status: reply.status, error: reply.error };
+      const until = Date.now() + 170_000;
+      while (dayBuild?.requestId === requestId && ['queued', 'running'].includes(dayBuild.status) && Date.now() < until) {
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        const status = await api.request('day_status', { requestId }).catch(() => null);
+        if (status && dayBuild?.requestId === requestId) dayBuild = { requestId, status: status.status, error: status.error };
+      }
+      if (dayBuild?.requestId !== requestId) return;
+      if (dayBuild.status === 'ready') {
+        await api.modern.load();
+        dayBuild = null; dayBuilderOpen = false;
+        selectedDate = api.today(); selectedWorkoutKey = null;
+        sfx('tick'); buzz(12);
+        toast('Тренировка собрана');
+      } else if (dayBuild.status !== 'failed') dayBuild = { requestId, status: 'failed', error: 'Тренер не успел. Попробуй ещё раз.' };
+    } catch (error) {
+      if (dayBuild?.requestId === requestId) dayBuild = { requestId, status: 'failed', error: error.message };
+    } finally {
+      if (selected()) spPaint();
+    }
+  }
+  async function setAvoid(id, name, remove) {
+    await api.request('day_avoid', { exercise_id: id, name, ...(remove ? { remove: true } : {}) });
+    if (remove) avoided().delete(id); else avoided().set(id, name);
   }
   function renderToday() {
     if (!api.view() || !api.today()) return availability();
@@ -275,6 +358,17 @@ export function connectPrototypeSport() {
         <div role="group">${parts.map((row, index) => `<button type="button" data-sport-workout="${label(row.key)}" aria-pressed="${row.key === first?.key}"${row.finished ? ' data-done' : ''}>
           <small>Часть ${index + 1}${row.finished ? ' · сделано' : ''}</small><b>${label(String(row.title).replace(/^Мобилити · /, ''))}</b></button>`).join('')}</div></section>`);
     }
+    if (selectedDate === api.today() && !current && api.core().isSport2Enabled(api.state())) {
+      const pending = workouts.filter(row => !row.finished);
+      const built = workouts.some(row => row.raw?.kind === 'main' || row.raw?.kind === 'splits');
+      const hero = root.querySelector('.sphero');
+      if (!built || dayBuilderOpen || dayBuild) {
+        if (!built) hero?.remove();
+        root.querySelector('.spweek').insertAdjacentHTML('afterend', dayBuilder(built));
+      } else if (hero) {
+        hero.insertAdjacentHTML('beforebegin', `<button type="button" class="btn glass sport-builder-open" data-sport-day-open>${spI.spark}${pending.length ? 'Пересобрать' : 'Собрать ещё'}</button>`);
+      }
+    }
     if (api.problem()) root.querySelector('.spweek').insertAdjacentHTML('afterend', availability());
     if (first && !api.core().isSport2Enabled(api.state())) {
       disabled(root, '[data-sprun],[data-spnow]');
@@ -317,9 +411,11 @@ export function connectPrototypeSport() {
     const done = required.filter(row => row.finished).length;
     const heading = root.querySelector('.ezh1');
     heading.firstElementChild.outerHTML = ezRing(required.length ? done / required.length : 0, null, `<b>${done}</b><small>из ${required.length}</small>`);
-    setText(root, '.ezh1 .ezt small', start ? `Неделя ${Math.min(currentWeek + 1, weekCount)} из ${weekCount} · с ${dateFormat.format(dayTime(start))}` : 'Программа');
+    // План «Тренировка дня» (17.12) — журнал собранных тренировок, без недель программы.
+    const dayPlan = isDayPlan();
+    setText(root, '.ezh1 .ezt small', dayPlan ? 'Собирается на «Сегодня»' : start ? `Неделя ${Math.min(currentWeek + 1, weekCount)} из ${weekCount} · с ${dateFormat.format(dayTime(start))}` : 'Программа');
     setText(root, '.ezh1 .ezt b', plan?.title || 'Активной программы нет');
-    setText(root, '.ezh1 .ezt em', required.length ? `Тренировок в плане: ${required.length}` : 'Можно составить новую программу');
+    setText(root, '.ezh1 .ezt em', dayPlan ? `Собрано тренировок: ${required.length}` : required.length ? `Тренировок в плане: ${required.length}` : 'Можно составить новую программу');
     const strip = root.querySelector('.spwks');
     strip.innerHTML = [...weeks].map(([week, rows]) => {
       const dots = rows.filter(row => row.raw?.kind !== 'splits').map(row => `<i class="${row.finished ? 'ok' : row.date === today ? 'now' : ''}"></i>`).join('');
@@ -365,7 +461,7 @@ export function connectPrototypeSport() {
           <div class="sport-plan-mobility-parts">${parts.map((part, index) => card(part, index + 1)).join('')}</div></details>`;
       }).join('');
       return `<details class="glass list sport-plan-week" data-sport-plan-week="${label(key)}" data-current="${current}"${open ? ' open' : ''}>
-        <summary><span class="ezt"><b>Неделя ${week + 1}</b><small>${period}</small></span>
+        <summary><span class="ezt"><b>${dayPlan ? period : `Неделя ${week + 1}`}</b>${dayPlan ? '' : `<small>${period}</small>`}</span>
           <span class="sport-plan-week-count" aria-label="${count}">${strength}</span>${ic.chev}</summary>
         <div class="sport-plan-week-rows">${cards}</div></details>`;
     }).join('');
@@ -684,6 +780,7 @@ export function connectPrototypeSport() {
       !item.blocked && !present.has(item.id) && item.equipment.every(id => available.has(id)));
     openSy(`<div class="syh">Заменить упражнение<small>${label(exercise.name)}</small></div><div class="glass list">${options.map((item, at) =>
       `<button class="rw" data-sport-pick-swap="${at}"><span class="ic">${spI.swap}</span><span><b>${label(item.name)}</b><small>${label(item.why)}</small></span>${ic.chev.replace('<svg', '<svg class="chev"')}</button>`).join('') || '<div class="empty">Доступных замен для этого упражнения нет</div>'}</div>
+      ${source && options.length ? '<label class="sport-avoid-check"><input type="checkbox" data-sport-avoid checked><span>Неудобно выполнять — не ставить в следующие тренировки</span></label>' : ''}
       <p class="spnote">Замена применяется к выбранной тренировке</p>`, sheet => {
       for (const button of $$('[data-sport-pick-swap]', sheet)) button.onclick = () => report(async () => {
         const option = options[Number(button.dataset.sportPickSwap)];
@@ -693,6 +790,9 @@ export function connectPrototypeSport() {
           const result = await api.modern.request('adapt_workout', { plan_id: plan.id, expected_version: plan.current_version, workout_key: workout.key,
             ops: [{ op: 'swap', plan_exercise_id: exercise.raw.plan_exercise_id, exercise_id: option.id, why: option.why }] });
           substitutions.set(workout.key, { index, version: result.version, from: result.from_version });
+          if (source && sheet.querySelector('[data-sport-avoid]')?.checked) {
+            void setAvoid(source, exercise.name, false).catch(() => toast('Не удалось запомнить неудобное упражнение'));
+          }
           if (button.isConnected) closeSy();
           await api.modern.load();
           toast(`Замена · ${option.name}`);
@@ -970,6 +1070,20 @@ export function connectPrototypeSport() {
         if (data.sppain) { state.pain = SPD.pain = data.sppain; state.zone = SPD.zone = null; }
         if (data.spzone) state.zone = SPD.zone = data.spzone;
         readiness.set(selectedDate, state); spPaint();
+      } else if (data.sportDayFocus != null) {
+        pickDayFocus(data.sportDayFocus); sfx('tick'); buzz(6); spPaint();
+      } else if (data.sportDayMin != null) {
+        dayChoice.minutes = Number(data.sportDayMin); sfx('tick'); buzz(6); spPaint();
+      } else if (data.sportDayLevel != null) {
+        dayChoice.level = data.sportDayLevel; sfx('tick'); buzz(6); spPaint();
+      } else if (data.sportDayBuild != null) {
+        void buildDay();
+      } else if (data.sportDayOpen != null) {
+        dayBuilderOpen = true; spPaint();
+      } else if (data.sportDayClose != null) {
+        dayBuilderOpen = false; if (dayBuild?.status === 'failed') dayBuild = null; spPaint();
+      } else if (data.sportDayUnavoid != null) {
+        report(async () => { button.disabled = true; await setAvoid(data.sportDayUnavoid, '', true); spPaint(); });
       } else if (data.sportHistEx != null) {
         historyExercise = historySeries[Number(data.sportHistEx)]?.key ?? null;
         sfx('tick'); buzz(6); spPaint();
