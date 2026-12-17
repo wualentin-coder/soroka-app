@@ -180,6 +180,8 @@ export function connectPrototypeSport() {
   function coachTip(shift) {
     if (api.state()?.coachSettings?.dailyTips === false) return '';
     const workout = api.workouts().filter(row => row.date === api.today()).map(row => ({ ...row, kind: row.raw?.kind, workout: row.raw }));
+    // Тренировка дня (18.12): несобранный день — день выбора, а не отдыха; советы — о тренировке.
+    if (isDayPlan() && !workout.some(row => row.kind === 'main' || row.kind === 'splits')) workout.push({ kind: 'main', date: api.today() });
     const tip = window.SportTips.pickToday(api.state(), workout, api.today(), shift && { shifted: true, missed: shift.missed });
     if (!tip || dismissedTips.has(tip.id)) return '';
     const view = template(spTipHTML({ tp: tip.topic, t: label(tip.title), x: label(tip.text), src: tip.cites.map(source => label(source.cite)) }, tip.id, tipSourcesOpen));
@@ -204,27 +206,37 @@ export function connectPrototypeSport() {
     dayAvoid ||= new Map(Object.entries(api.state()?.dayAvoid || {}).map(([id, item]) => [id, item?.name || id]));
     return dayAvoid;
   }
+  // Мышцы типа дня для фигуры в карточке (основные, второстепенные) — как у карточки тренировки.
+  const DAY_ZONES = { upper_a: [['chest', 'back'], ['shoulders', 'arms']], upper_b: [['shoulders', 'arms'], ['chest']],
+    lower_a: [['legs'], ['glutes', 'abs']], lower_b: [['glutes'], ['legs', 'abs']], mobility: [[], ['back', 'shoulders', 'legs']] };
+  /** Builder in the language of the day card (17.12): figure, title, the same rows as «Самочувствие/Боль». */
   function dayBuilder(hasWorkout) {
     const building = dayBuild?.status === 'queued' || dayBuild?.status === 'running';
     const next = nextDayType();
-    if (!dayTypePicked) dayChoice.focus = new Set([next]);
-    const strength = !dayChoice.focus.has('mobility');
+    if (!dayTypePicked || dayChoice.focus.has('mobility')) { dayChoice.focus = new Set([next]); dayTypePicked = false; }
+    const type = [...dayChoice.focus][0];
+    const [, name, sub] = DAY_TYPES.find(([id]) => id === type) || DAY_TYPES[0];
+    const [primary, secondary] = DAY_ZONES[type] || [[], []];
+    const level = DAY_LEVELS.find(([id]) => id === dayChoice.level)?.[1].toLowerCase();
     const avoid = [...avoided()];
-    const pressed = on => `aria-pressed="${on}"${building ? ' disabled' : ''}`;
-    return `<section class="glass sport-builder" aria-label="Тренировка дня" data-sport-builder>
-      <p><b>${hasWorkout ? 'Пересобрать тренировку' : 'Тренировка дня'}</b>${hasWorkout ? `<button type="button" class="spx" data-sport-day-close aria-label="Скрыть">${spI.x}</button>` : ''}</p>
-      <div class="sport-builder-types" role="group" aria-label="Тип тренировки">${DAY_TYPES.map(([id, name, sub]) =>
-        `<button type="button" data-sport-day-focus="${id}" ${pressed(dayChoice.focus.has(id))}><b>${name}</b><small>${id === next ? 'по очереди · ' : ''}${sub}</small></button>`).join('')}</div>
-      ${strength ? `<div class="sport-builder-seg" role="group" aria-label="Длительность">${[30, 45, 60].map(min =>
-        `<button type="button" data-sport-day-min="${min}" ${pressed(dayChoice.minutes === min)}>${min} мин</button>`).join('')}</div>
-      <div class="sport-builder-seg" role="group" aria-label="Сложность">${DAY_LEVELS.map(([id, name]) =>
-        `<button type="button" data-sport-day-level="${id}" ${pressed(dayChoice.level === id)}>${name}</button>`).join('')}</div>` : ''}
-      ${avoid.length ? `<div class="sport-builder-avoid"><small>Не ставить</small>${avoid.map(([id, name]) =>
-        `<button type="button" class="chip" data-sport-day-unavoid="${label(id)}" aria-label="Вернуть ${label(name)}">${label(name)} ${spI.x}</button>`).join('')}</div>` : ''}
-      <button type="button" class="btn main" data-sport-day-build${building || !dayChoice.focus.size ? ' disabled' : ''}>${building ? 'Тренер собирает…' : 'Собрать'}</button>
-      ${dayBuild?.error ? `<p class="spnote" role="alert">${label(dayBuild.error)}</p>` : ''}
-      ${!isDayPlan() && api.modern.activePlan() ? `<p class="spnote">Программа «${label(api.modern.activePlan().title)}» уйдёт в архив, история останется</p>` : ''}
-    </section>`;
+    const off = building ? ' disabled' : '';
+    const mini = (cls, rows, current, attr) => `<div class="ezmini ${cls}">${rows.map(([id, text]) =>
+      `<button type="button" class="${String(id) === String(current) ? 'on' : ''}" ${attr}="${id}" aria-pressed="${String(id) === String(current)}"${off}>${text}</button>`).join('')}</div>`;
+    return `<div class="glass ezhero sphero sport-builder" data-sport-builder aria-label="Тренировка дня">
+      <div class="ezh1">${spFig(primary, secondary)}<span class="ezt"><small>${building ? 'Тренер собирает…' : type === next ? 'Сегодня по очереди' : 'Собрать на сегодня'}</small><b>${name}</b><em>${sub} · ≈ ${dayChoice.minutes} мин · ${level}</em></span>
+        ${hasWorkout ? `<button type="button" class="spx" data-sport-day-close aria-label="Не пересобирать"${off}>${spI.x}</button>` : ''}</div>
+      <div class="spask">
+        <span>Тип</span>${mini('sp4', DAY_TYPES.slice(0, 4).map(([id, title]) => [id, title]), type, 'data-sport-day-focus')}
+        <span>Время</span>${mini('sp3', [30, 45, 60].map(min => [min, `${min} мин`]), dayChoice.minutes, 'data-sport-day-min')}
+        <span>Нагрузка</span>${mini('sp3', DAY_LEVELS, dayChoice.level, 'data-sport-day-level')}
+      </div>
+      ${avoid.length ? `<div class="spzones sport-builder-avoid"><small>Не ставить</small>${avoid.map(([id, title]) =>
+        `<button type="button" class="chip" data-sport-day-unavoid="${label(id)}" aria-label="Вернуть ${label(title)}"${off}>${label(title)}${spI.x}</button>`).join('')}</div>` : ''}
+      ${dayBuild?.error ? `<div class="spstop" role="alert">${spI.flag}<span>${label(dayBuild.error)}</span></div>` : ''}
+      <div class="ezbtns sport-builder-go"><button type="button" class="btn main" data-sport-day-build${off}>${spI.spark}${building ? 'Собираю…' : 'Собрать'}</button>
+        <button type="button" class="btn glass" data-sport-day-mobility${off}>${spI.fire || spI.spark}Мобилити</button></div>
+      ${!isDayPlan() && api.modern.activePlan() ? `<small class="spnote">«${label(api.modern.activePlan().title)}» уйдёт в архив, история останется</small>` : ''}
+    </div>`;
   }
   function pickDayFocus(id) {
     dayChoice.focus = new Set([id]);
@@ -370,10 +382,14 @@ export function connectPrototypeSport() {
       const built = workouts.some(row => row.raw?.kind === 'main' || row.raw?.kind === 'splits');
       const hero = root.querySelector('.sphero');
       if (!built || dayBuilderOpen || dayBuild) {
-        if (!built) hero?.remove();
-        root.querySelector('.spweek').insertAdjacentHTML('afterend', dayBuilder(built));
+        if (hero) hero.outerHTML = dayBuilder(built);
+        else root.querySelector('.spweek').insertAdjacentHTML('afterend', dayBuilder(built));
       } else if (hero) {
-        hero.insertAdjacentHTML('beforebegin', `<button type="button" class="btn glass sport-builder-open" data-sport-day-open>${spI.spark}${pending.length ? 'Пересобрать' : 'Собрать ещё'}</button>`);
+        // «Пересобрать» живёт в карточке тренировки рядом с «Начать», как вторая кнопка пары.
+        const go = hero.querySelector('[data-sprun],[data-spnow]');
+        const again = `<button type="button" class="btn glass" data-sport-day-open>${spI.spark}${pending.length ? 'Пересобрать' : 'Собрать ещё'}</button>`;
+        if (go && pending.length) go.outerHTML = `<div class="ezbtns sport-day-actions">${go.outerHTML}${again}</div>`;
+        else hero.insertAdjacentHTML('beforeend', `<div class="ezbtns sport-day-actions">${again}</div>`);
       }
     }
     if (api.problem()) root.querySelector('.spweek').insertAdjacentHTML('afterend', availability());
@@ -422,13 +438,23 @@ export function connectPrototypeSport() {
     const dayPlan = isDayPlan();
     setText(root, '.ezh1 .ezt small', dayPlan ? 'Собирается на «Сегодня»' : start ? `Неделя ${Math.min(currentWeek + 1, weekCount)} из ${weekCount} · с ${dateFormat.format(dayTime(start))}` : 'Программа');
     setText(root, '.ezh1 .ezt b', plan?.title || 'Активной программы нет');
-    setText(root, '.ezh1 .ezt em', dayPlan ? `Собрано тренировок: ${required.length}` : required.length ? `Тренировок в плане: ${required.length}` : 'Можно составить новую программу');
+    if (dayPlan) {
+      // Тренировка дня (18.12): ни кольца «N из N», ни недель программы, ни версий — фигура мышц, отработанных за 7 дней.
+      const weekAgo = api.core().offsetDateKey(today, -6);
+      const recent = required.filter(row => row.finished && calendarDate(row) >= weekAgo && calendarDate(row) <= today);
+      const zones = recent.flatMap(row => row.exercises.filter(item => item.blockType !== 'posture' && item.blockType !== 'warmup')
+        .map((item, index) => prototypeExercise(item, index).z || []));
+      heading.firstElementChild.outerHTML = spFig(zones.map(z => z[0]).filter(Boolean), zones.flatMap(z => z.slice(1)));
+      setText(root, '.ezh1 .ezt em', `За 7 дней: ${recent.length} ${fnPl(recent.length, 'тренировка', 'тренировки', 'тренировок')} · всего ${required.filter(row => row.finished).length}`);
+      [...root.querySelectorAll('.sylab')].filter(node => /Версии/.test(node.textContent)).forEach(node => node.remove());
+      remove(root, '.spver,.ezbtns,.spwks');
+    } else setText(root, '.ezh1 .ezt em', required.length ? `Тренировок в плане: ${required.length}` : 'Можно составить новую программу');
     const strip = root.querySelector('.spwks');
-    strip.innerHTML = [...weeks].map(([week, rows]) => {
+    if (strip) strip.innerHTML = [...weeks].map(([week, rows]) => {
       const dots = rows.filter(row => row.raw?.kind !== 'splits').map(row => `<i class="${row.finished ? 'ok' : row.date === today ? 'now' : ''}"></i>`).join('');
       return `<span class="${week === currentWeek ? 'cur' : ''}"><small>${week + 1}</small>${dots}</span>`;
     }).join('');
-    if (!weeks.size) strip.remove();
+    if (strip && !weeks.size) strip.remove();
     remove(root, '.spdl');
     const list = root.querySelector('.sylab + .list');
     list.previousElementSibling.remove();
@@ -445,7 +471,7 @@ export function connectPrototypeSport() {
       const card = (row, part = 0) => {
         const date = dayTime(row.date);
         const status = row.finished ? (row.doneDate && row.doneDate !== row.date ? 'сделано ' + dateFormat.format(dayTime(row.doneDate)) : 'сделано')
-          : row.date === today ? 'сегодня' : 'по плану';
+          : row.date === today ? 'сегодня' : dayPlan && row.date < today ? 'не сделано' : 'по плану';
         const key = label(row.key);
         const grip = canSwap.has(row.key) ? `<button type="button" class="sport-plan-grip" data-sport-grip aria-label="Поменять местами: ${label(row.title)}">
           ${I('<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3" stroke-linecap="round"/>')}
@@ -1085,6 +1111,8 @@ export function connectPrototypeSport() {
         dayChoice.level = data.sportDayLevel; sfx('tick'); buzz(6); spPaint();
       } else if (data.sportDayBuild != null) {
         void buildDay();
+      } else if (data.sportDayMobility != null) {
+        pickDayFocus('mobility'); void buildDay();
       } else if (data.sportDayOpen != null) {
         dayBuilderOpen = true; spPaint();
       } else if (data.sportDayClose != null) {
@@ -1193,7 +1221,8 @@ export function connectPrototypeSport() {
       }
     });
   };
-  SPC.msgs.splice(0, SPC.msgs.length, { r: 'ai', t: 'Спроси о своей программе или о следующей тренировке.' });
+  const coachHello = () => isDayPlan() ? 'Спроси о тренировке дня, технике или о том, что собрать сегодня.' : 'Спроси о своей программе или о следующей тренировке.';
+  SPC.msgs.splice(0, SPC.msgs.length, { r: 'ai', t: coachHello() });
   const coachView = R.spchat;
   const bindCoach = bindSpChat;
   let failedMessage = null;
@@ -1218,7 +1247,12 @@ export function connectPrototypeSport() {
     }
     go('spchat');
   }
-  R.spchat = () => coachView() + (failedMessage
+  R.spchat = () => {
+    // План загружается позже открытия модуля: приветствие подстраивается под режим, пока диалог не начат.
+    if (SPC.msgs.length === 1 && SPC.msgs[0].r === 'ai') SPC.msgs[0].t = coachHello();
+    return chatView();
+  };
+  const chatView = () => coachView() + (failedMessage
     ? `<div class="egm ai" role="status"><div class="egbub ai">${label(failedMessage.reason)}</div>
        <button type="button" class="chip" data-coach-retry>Повторить</button></div>` : '');
   bindSpChat = el => {
@@ -1377,8 +1411,9 @@ export function connectPrototypeSport() {
     SPD.coachMode = settings?.mode === 'auto_within_limits' ? 'auto' : 'ask';
     const view = template(original.settings());
     const root = view.content;
-    setText(root, '[data-spsetp="goals"] small', [SPS.per ? `${SPS.per} в неделю` : '', SPS.dur ? `${SPS.dur} мин` : ''].filter(Boolean).join(' · ') || 'Готовность и цели');
-    setText(root, '[data-spsetp="sched"] small', 'Расписание программы');
+    // Тренировка дня (18.12): длительность выбирается в конструкторе, расписания нет.
+    setText(root, '[data-spsetp="goals"] small', [SPS.per ? `${SPS.per} в неделю` : '', SPS.dur && !isDayPlan() ? `${SPS.dur} мин` : ''].filter(Boolean).join(' · ') || 'Готовность и цели');
+    setText(root, '[data-spsetp="sched"] small', isDayPlan() ? 'Собирается в день занятия' : 'Расписание программы');
     setText(root, '[data-spsetp="prof"] small', SPS.age === '—' ? 'Анкета' : `${SPS.age} лет`);
     setText(root, '[data-spsetp="meas"] small', 'История измерений');
     setText(root, '[data-spsetp="watch"] small', 'Health Connect');
@@ -1697,14 +1732,21 @@ export function connectPrototypeSport() {
           ? `<button type="button" class="btn main sygo" data-sport-health="sync">Синхронизировать</button><button type="button" class="btn glass sygo" data-sport-health="settings">Настройки Health Connect</button><button type="button" class="btn glass sygo" data-sport-health="disconnect">Отключить</button>`
           : `<button type="button" class="btn main sygo" data-sport-health="connect">Подключить Health Connect</button>`}`).content);
     } else if (S.spp === 'sched') {
-      const realDays = new Set(api.workouts().map(row => (dayTime(row.date).getUTCDay() + 6) % 7));
+      // Тренировка дня (18.12): не дни программы, а дни, когда за 4 недели правда тренировался.
+      const since = api.core().offsetDateKey(api.today(), -27);
+      const realDays = new Set(api.workouts().filter(row => !isDayPlan() || (row.finished && calendarDate(row) >= since))
+        .map(row => (dayTime(isDayPlan() ? calendarDate(row) : row.date).getUTCDay() + 6) % 7));
       root.querySelectorAll('[data-spdayp]').forEach(button => { button.className = realDays.has(Number(button.dataset.spdayp)) ? 'on' : ''; });
       const days = root.querySelector('.spdays');
       days?.querySelectorAll('button').forEach(button => { button.tabIndex = -1; button.setAttribute('aria-disabled', 'true'); button.removeAttribute('data-spdayp'); });
       days?.classList.add('readonly');
       const count = root.querySelector('.sylab span:last-child');
-      if (count) count.textContent = `${realDays.size} в неделю`;
-      if (days) {
+      if (count) count.textContent = isDayPlan() ? 'за 4 недели' : `${realDays.size} в неделю`;
+      if (days && isDayPlan()) {
+        while (days.nextElementSibling) days.nextElementSibling.remove();
+        days.insertAdjacentHTML('afterend', `<p class="spnote">Расписания нет: тренировку собираешь в день занятия — тип, время и нагрузку выбираешь на «Сегодня». Отмечены дни недели, когда ты тренировался за последние 4 недели.</p>
+          <button type="button" class="btn glass sygo" data-sport-open-today>${spI.today || spI.play}Открыть «Сегодня»</button>`);
+      } else if (days) {
         while (days.nextElementSibling) days.nextElementSibling.remove();
         days.insertAdjacentHTML('afterend', `<p class="spnote">Дни задаёт программа. Чтобы перенести тренировку, перетащи её во вкладке «Программа».</p>
           <button type="button" class="btn glass sygo" data-sport-open-program>${spI.prog}Открыть программу</button>`);
@@ -1795,6 +1837,7 @@ export function connectPrototypeSport() {
     });
     $('[data-sport-height]', el)?.addEventListener('click', () => { S.spp = 'meas'; paint('spsetp'); });
     $('[data-sport-open-program]', el)?.addEventListener('click', () => { SPD.tab = 'prog'; pop(); pop(); });
+    $('[data-sport-open-today]', el)?.addEventListener('click', () => { SPD.tab = 'today'; selectedDate = api.today(); selectedWorkoutKey = null; pop(); pop(); });
     for (const button of $$('[data-sport-health]', el)) button.onclick = () => report(async () => {
       button.disabled = true;
       try { await window.SportHealth?.[button.dataset.sportHealth]?.(); }
