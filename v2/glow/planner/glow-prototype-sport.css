@@ -430,39 +430,23 @@ button.spval { padding: 0; border: 0; background: none; color: var(--muted); fon
 .sport-hist-pick::-webkit-scrollbar { display: none; }
 .sport-hist-pick .chip { flex: none; height: 30px; padding: 0 11px; font-size: 12px; }
 .sport-hist-pick .chip[aria-pressed="true"] { color: var(--text); background: color-mix(in srgb, var(--a3) 22%, transparent); box-shadow: inset 0 0 0 1px var(--a3); }
-/* Day workout builder (17.12): focus chips, length and difficulty, then the coach builds today. */
-.sport-builder { display: grid; gap: 12px; padding: 14px; border-radius: 22px; }
-.sport-builder > p { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 0 4px; }
-.sport-builder > p b { font-size: 17px; }
-.sport-builder > p .spx { margin: -6px -6px -6px 0; }
-.sport-builder-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.sport-builder-chips .chip, .sport-builder-avoid .chip { height: 34px; padding: 0 13px; font-size: 13px; }
-.sport-builder .chip[aria-pressed="true"] { color: var(--text); background: color-mix(in srgb, var(--a3) 22%, transparent); box-shadow: inset 0 0 0 1px var(--a3); }
-.sport-builder-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; border-radius: 14px;
-  background: color-mix(in srgb, var(--text) 6%, transparent); }
-.sport-builder-seg button { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 36px; border: 0; border-radius: 11px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer;
-  transition: background .3s var(--ease, ease), color .3s var(--ease, ease); }
-.sport-builder-seg button[aria-pressed="true"] { color: var(--text); background: color-mix(in srgb, var(--a3) 24%, transparent); }
-.sport-builder button:focus-visible { outline: 2px solid var(--a3); outline-offset: 2px; }
-.sport-builder button:disabled { opacity: .55; cursor: default; }
-.sport-builder-avoid { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.sport-builder-avoid small { color: var(--muted); font-size: 12px; margin-right: 2px; }
-.sport-builder-avoid .chip svg { width: 12px; height: 12px; margin-left: 4px; opacity: .7; }
-.sport-builder .btn.main[disabled] { animation: sport-builder-wait 1.6s var(--ease, ease) infinite; }
-@keyframes sport-builder-wait { 50% { opacity: .35; } }
-@media (prefers-reduced-motion: reduce) { .sport-builder .btn.main[disabled] { animation: none; } }
-.sport-builder .spnote { margin: 0; padding: 0 4px; }
-.sport-builder-open { width: 100%; justify-content: center; }
+/* Day workout builder (17.12, v3): the day card's own language — figure, ezt, .spask rows, .ezbtns pair. */
+.sport-builder .ezh1 { position: relative; }
+.sport-builder .ezh1 > .spx { position: absolute; top: -4px; right: -4px; }
+.sport-builder .ezt em { text-wrap: pretty; }
+.spask .sp4 { grid-template-columns: repeat(4, 1fr); }
+.spask .ezmini button { padding: 0 4px; white-space: nowrap; }
+.spask .ezmini button:disabled { opacity: .45; }
+.sport-builder-avoid { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+.sport-builder-avoid small { font-size: 12.5px; font-weight: 700; color: var(--faint); margin-right: 4px; }
+.sport-builder-avoid .chip svg { width: 11px; height: 11px; margin-left: 5px; opacity: .6; }
+.sport-builder .spstop { margin-top: 12px; }
+.sport-builder-go .btn.main, .sport-day-actions .sygo { flex: 1.7; }
+.sport-builder-go .btn:disabled { opacity: .45; }
+.sport-builder-go .btn.main:disabled { animation: sport-builder-wait 1.6s var(--ease, ease) infinite; }
+@keyframes sport-builder-wait { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .sport-builder-go .btn.main:disabled { animation: none; } }
+.sport-day-actions .sygo { width: auto; height: 46px; margin-top: 0; }
+.sport-builder > .spnote { display: block; margin-top: 10px; text-align: center; }
 .sport-avoid-check { display: flex; gap: 10px; align-items: flex-start; margin: 12px 4px 0; font-size: 13px; color: var(--muted); cursor: pointer; }
 .sport-avoid-check input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--a3); flex: none; }
-/* Builder (17.12): one of the plan's day types, A/B as in the old program. */
-.sport-builder-types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.sport-builder-types button {
-  display: grid; gap: 2px; min-height: 58px; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
-  border-radius: 16px; background: transparent; color: var(--text); text-align: left; font: inherit; cursor: pointer;
-  transition: border-color .3s var(--ease, ease), background .3s var(--ease, ease);
-}
-.sport-builder-types button:last-child { grid-column: 1 / -1; min-height: 48px; }
-.sport-builder-types button b { font-size: 15px; font-weight: 600; }
-.sport-builder-types button small { color: var(--muted); font-size: 12px; line-height: 1.3; }
-.sport-builder-types button[aria-pressed="true"] { border-color: var(--a3); background: color-mix(in srgb, var(--a3) 18%, transparent); }
