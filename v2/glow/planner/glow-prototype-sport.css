@@ -430,3 +430,28 @@ button.spval { padding: 0; border: 0; background: none; color: var(--muted); fon
 .sport-hist-pick::-webkit-scrollbar { display: none; }
 .sport-hist-pick .chip { flex: none; height: 30px; padding: 0 11px; font-size: 12px; }
 .sport-hist-pick .chip[aria-pressed="true"] { color: var(--text); background: color-mix(in srgb, var(--a3) 22%, transparent); box-shadow: inset 0 0 0 1px var(--a3); }
+/* Day workout builder (17.12): focus chips, length and difficulty, then the coach builds today. */
+.sport-builder { display: grid; gap: 12px; padding: 14px; border-radius: 22px; }
+.sport-builder > p { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 0 4px; }
+.sport-builder > p b { font-size: 17px; }
+.sport-builder > p .spx { margin: -6px -6px -6px 0; }
+.sport-builder-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sport-builder-chips .chip, .sport-builder-avoid .chip { height: 34px; padding: 0 13px; font-size: 13px; }
+.sport-builder .chip[aria-pressed="true"] { color: var(--text); background: color-mix(in srgb, var(--a3) 22%, transparent); box-shadow: inset 0 0 0 1px var(--a3); }
+.sport-builder-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; border-radius: 14px;
+  background: color-mix(in srgb, var(--text) 6%, transparent); }
+.sport-builder-seg button { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 36px; border: 0; border-radius: 11px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer;
+  transition: background .3s var(--ease, ease), color .3s var(--ease, ease); }
+.sport-builder-seg button[aria-pressed="true"] { color: var(--text); background: color-mix(in srgb, var(--a3) 24%, transparent); }
+.sport-builder button:focus-visible { outline: 2px solid var(--a3); outline-offset: 2px; }
+.sport-builder button:disabled { opacity: .55; cursor: default; }
+.sport-builder-avoid { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sport-builder-avoid small { color: var(--muted); font-size: 12px; margin-right: 2px; }
+.sport-builder-avoid .chip svg { width: 12px; height: 12px; margin-left: 4px; opacity: .7; }
+.sport-builder .btn.main[disabled] { animation: sport-builder-wait 1.6s var(--ease, ease) infinite; }
+@keyframes sport-builder-wait { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .sport-builder .btn.main[disabled] { animation: none; } }
+.sport-builder .spnote { margin: 0; padding: 0 4px; }
+.sport-builder-open { width: 100%; justify-content: center; }
+.sport-avoid-check { display: flex; gap: 10px; align-items: flex-start; margin: 12px 4px 0; font-size: 13px; color: var(--muted); cursor: pointer; }
+.sport-avoid-check input { width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--a3); flex: none; }
