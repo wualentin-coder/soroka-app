@@ -81,18 +81,26 @@ export function connectPrototypeSport() {
   let schedule, scheduleKey, schedulePending = false, scheduleRetryAt = 0, tipSourcesOpen = false;
   let inventorySettings, inventoryLoading, inventoryEpoch, inventoryError, inventorySaving = false;
   // Тренировка дня (17.12): выбор фокуса, длительности и сложности; сборка идёт в фоне на сервере.
-  const DAY_FOCUS = [['upper', 'Верх'], ['shoulders', 'Плечи'], ['chest', 'Грудь'], ['back', 'Спина'], ['arms', 'Руки'],
-    ['legs', 'Ноги'], ['core', 'Корпус'], ['full', 'Всё тело'], ['mobility', 'Мобилити']];
+  // Выбор проще (17.12): один из типов дня прежней программы — Верх/Низ А и Б — или мобилити.
+  const DAY_TYPES = [['upper_a', 'Верх А', 'грудь и спина'], ['lower_a', 'Низ А', 'квадрицепс и задняя поверхность'],
+    ['upper_b', 'Верх Б', 'плечи и руки'], ['lower_b', 'Низ Б', 'ягодицы и бицепс бедра'], ['mobility', 'Мобилити', '3 части по желанию']];
   const DAY_LEVELS = [['light', 'Лёгкая'], ['normal', 'Обычная'], ['hard', 'Тяжёлая']];
   const dayChoice = (() => {
     try {
       const saved = JSON.parse(localStorage.getItem('flow.sport.day') || '{}');
-      return { focus: new Set((saved.focus || ['upper']).filter(key => DAY_FOCUS.some(([id]) => id === key))),
-        minutes: [30, 45, 60].includes(saved.minutes) ? saved.minutes : 45,
+      return { focus: new Set(), minutes: [30, 45, 60].includes(saved.minutes) ? saved.minutes : 45,
         level: DAY_LEVELS.some(([id]) => id === saved.level) ? saved.level : 'normal' };
-    } catch { return { focus: new Set(['upper']), minutes: 45, level: 'normal' }; }
+    } catch { return { focus: new Set(), minutes: 45, level: 'normal' }; }
   })();
-  let dayBuild = null, dayBuilderOpen = false, dayAvoid;
+  let dayBuild = null, dayBuilderOpen = false, dayAvoid, dayTypePicked = false;
+  /** The strength type after the last one done, in the order Верх А → Низ А → Верх Б → Низ Б. */
+  function nextDayType() {
+    const strength = DAY_TYPES.slice(0, 4);
+    // Completed sessions come newest first.
+    const last = api.modern.sessions().map(row => strength.findIndex(([, name]) => String(row.title || '').startsWith(name)))
+      .find(index => index >= 0);
+    return strength[last == null ? 0 : (last + 1) % strength.length][0];
+  }
 
   // Сделанная тренировка стоит в календаре в тот день, когда её выполнили; её день в программе освобождается.
   const calendarDate = row => row.finished && row.doneDate ? row.doneDate : row.date;
@@ -198,13 +206,15 @@ export function connectPrototypeSport() {
   }
   function dayBuilder(hasWorkout) {
     const building = dayBuild?.status === 'queued' || dayBuild?.status === 'running';
+    const next = nextDayType();
+    if (!dayTypePicked) dayChoice.focus = new Set([next]);
     const strength = !dayChoice.focus.has('mobility');
     const avoid = [...avoided()];
     const pressed = on => `aria-pressed="${on}"${building ? ' disabled' : ''}`;
     return `<section class="glass sport-builder" aria-label="Тренировка дня" data-sport-builder>
       <p><b>${hasWorkout ? 'Пересобрать тренировку' : 'Тренировка дня'}</b>${hasWorkout ? `<button type="button" class="spx" data-sport-day-close aria-label="Скрыть">${spI.x}</button>` : ''}</p>
-      <div class="sport-builder-chips" role="group" aria-label="Что тренируем">${DAY_FOCUS.map(([id, name]) =>
-        `<button type="button" class="chip" data-sport-day-focus="${id}" ${pressed(dayChoice.focus.has(id))}>${name}</button>`).join('')}</div>
+      <div class="sport-builder-types" role="group" aria-label="Тип тренировки">${DAY_TYPES.map(([id, name, sub]) =>
+        `<button type="button" data-sport-day-focus="${id}" ${pressed(dayChoice.focus.has(id))}><b>${name}</b><small>${id === next ? 'по очереди · ' : ''}${sub}</small></button>`).join('')}</div>
       ${strength ? `<div class="sport-builder-seg" role="group" aria-label="Длительность">${[30, 45, 60].map(min =>
         `<button type="button" data-sport-day-min="${min}" ${pressed(dayChoice.minutes === min)}>${min} мин</button>`).join('')}</div>
       <div class="sport-builder-seg" role="group" aria-label="Сложность">${DAY_LEVELS.map(([id, name]) =>
@@ -217,14 +227,11 @@ export function connectPrototypeSport() {
     </section>`;
   }
   function pickDayFocus(id) {
-    if (id === 'mobility' || dayChoice.focus.has('mobility')) dayChoice.focus.clear();
-    else if (id === 'full') dayChoice.focus.clear();
-    else dayChoice.focus.delete('full');
-    if (dayChoice.focus.has(id)) dayChoice.focus.delete(id);
-    else if (dayChoice.focus.size < 4) dayChoice.focus.add(id);
+    dayChoice.focus = new Set([id]);
+    dayTypePicked = true;
   }
   function saveDayChoice() {
-    try { localStorage.setItem('flow.sport.day', JSON.stringify({ ...dayChoice, focus: [...dayChoice.focus] })); } catch { /* private mode */ }
+    try { localStorage.setItem('flow.sport.day', JSON.stringify({ minutes: dayChoice.minutes, level: dayChoice.level })); } catch { /* private mode */ }
   }
   async function buildDay() {
     if (!dayChoice.focus.size || dayBuild?.status === 'queued' || dayBuild?.status === 'running') return;
@@ -246,7 +253,7 @@ export function connectPrototypeSport() {
       if (dayBuild?.requestId !== requestId) return;
       if (dayBuild.status === 'ready') {
         await api.modern.load();
-        dayBuild = null; dayBuilderOpen = false;
+        dayBuild = null; dayBuilderOpen = false; dayTypePicked = false;
         selectedDate = api.today(); selectedWorkoutKey = null;
         sfx('tick'); buzz(12);
         toast('Тренировка собрана');
