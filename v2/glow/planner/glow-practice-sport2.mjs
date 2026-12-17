@@ -70,7 +70,8 @@ export function createGlowSport2({ source, state, today, redraw, presentation = 
         error = '';
         redraw();
         const slots = new Set(plans.flatMap(plan => plan.content.workouts.map(slotKey)));
-        const candidates = sessions.filter(row => slots.has(slotKey({ date: row.workout_date, title: row.title })));
+        // История (17.12): итоги последних 30 тренировок, в том числе из программ в архиве.
+        const candidates = sessions.filter((row, index) => index < 30 || slots.has(slotKey({ date: row.workout_date, title: row.title })));
         const previous = results;
         const matches = await Promise.all(candidates.map(async row => {
           const key = sessionKey(row);
