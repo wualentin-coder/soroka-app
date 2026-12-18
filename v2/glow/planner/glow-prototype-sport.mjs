@@ -223,7 +223,7 @@ export function connectPrototypeSport() {
     const mini = (cls, rows, current, attr) => `<div class="ezmini ${cls}">${rows.map(([id, text]) =>
       `<button type="button" class="${String(id) === String(current) ? 'on' : ''}" ${attr}="${id}" aria-pressed="${String(id) === String(current)}"${off}>${text}</button>`).join('')}</div>`;
     return `<div class="glass ezhero sphero sport-builder" data-sport-builder aria-label="Тренировка дня">
-      <div class="ezh1">${spFig(primary, secondary)}<span class="ezt"><small>${building ? 'Тренер собирает…' : type === next ? 'Сегодня по очереди' : 'Собрать на сегодня'}</small><b>${name}</b><em>${sub} · ≈ ${dayChoice.minutes} мин · ${level}</em></span>
+      <div class="ezh1">${spFig(primary, secondary)}<span class="ezt"><small>${building ? 'Тренер собирает…' : type === next ? 'Сегодня по очереди' : 'Собрать на сегодня'}</small><b>${name}</b><em>${sub} · силовая ≈ ${dayChoice.minutes} мин + растяжка · ${level}</em></span>
         ${hasWorkout ? `<button type="button" class="spx" data-sport-day-close aria-label="Не пересобирать"${off}>${spI.x}</button>` : ''}</div>
       <div class="spask">
         <span>Тип</span>${mini('sp4', DAY_TYPES.slice(0, 4).map(([id, title]) => [id, title]), type, 'data-sport-day-focus')}
@@ -345,13 +345,16 @@ export function connectPrototypeSport() {
       button.setAttribute('aria-pressed', String(index === selectedIndex));
     });
     remove(root, '.spmot,.sptip,.sprec,.spwarm,.spwarmr');
+    root.querySelectorAll('.sylab span:first-child').forEach(node => { if (/^Осанка · после основной/.test(node.textContent)) node.textContent = 'Растяжка и осанка · после силовой'; });
     if (preview) remove(root, '.spcomp .spsw');
     const earlyStart = root.querySelector('[data-spnow]');
     if (earlyStart && current === first?.key) earlyStart.innerHTML = spI.play + 'Продолжить';
     const title = root.querySelector('.sphero .ezh1 .ezt small');
     if (title) title.textContent = dateFormat.format(dayTime(selectedDate)) + (first?.finished ? ' · сделано' : '');
     const meta = root.querySelector('.sphero .ezh1 .ezt > em');
-    if (meta && first) meta.textContent = `${exerciseList.length} упр. · ${spSets(exerciseList)} подходов`;
+    // Время силовой — без растяжки (18.12): растяжка идёт после и считается отдельно.
+    const strengthMin = Math.round(mainMoves.reduce((sum, exercise) => sum + spBlockSec(exercise), 0) / 60);
+    if (meta && first) meta.textContent = `${mainMoves.length} упр. · ${spSets(mainMoves)} подходов${strengthMin ? ` · ≈ ${strengthMin} мин` : ""}${posture.length ? ` + растяжка ${spPostMin(posture)} мин` : ""}`;
     const finished = root.querySelector('.sphero .spok');
     if (first?.finished && finished) {
       finished.classList.add('glass', 'prototype-sport-complete');
