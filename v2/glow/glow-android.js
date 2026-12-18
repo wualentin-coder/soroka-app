@@ -22,6 +22,21 @@
       border-top-color: rgba(255,255,255,.16);
       border-right-color: color-mix(in srgb, var(--a3) 22%, transparent);
     }
+    #phone .isl:is(:not([data-st="idle"]), .open)::before {
+      border-color: color-mix(in srgb, var(--a3) 48%, rgba(255,255,255,.16));
+      border-top-color: rgba(255,255,255,.32);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      #phone:not(.calm, .rim-off, .kbon, .assisting) .isl:is(:not([data-st="idle"]), .open)::before {
+        border: 0;
+        padding: 1px;
+        background: conic-gradient(from var(--ang), rgba(255,255,255,.6), transparent 22%, color-mix(in srgb, var(--a3) 82%, transparent) 52%, transparent 78%, rgba(255,255,255,.48));
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0) !important;
+        mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0) !important;
+        mask-composite: exclude !important;
+        animation: rim 6s steps(144) infinite;
+      }
+    }
     /* Экран с колодой (Фильмы) едет по частям. Когда анимация заканчивается, WebView
        пересобирает их слои и на один кадр теряет «Смотреть», «+» и марафоны. Слои постоянные. */
     #phone main > .screen:has(#deck) > * { will-change: transform, opacity; }

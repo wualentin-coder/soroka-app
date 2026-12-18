@@ -97,8 +97,15 @@ export function connectMoreSettings({ snapshot, write, refresh, hasPending, retr
       + '<div class="sylab">На экране</div>' + moreList(toggle('bell', 'Уведомления бота', 'feed')
         + toggle('check', 'Сообщать, что записал', 'results')
         + checkPermission('notifyPermission', p.feed || p.results || p.renderLive || p.islandEnabled, 'Разрешить уведомления')
-        + (p.islandAvailable ? statusRow('screen', 'Островок поверх приложений', '', switchControl('Островок поверх приложений', 'island', p.islandEnabled, 'data-glow-phone'))
-          + (p.islandEnabled && !p.islandPermission ? '<div class="more-secure-actions">' + act('overlay', 'Разрешить поверх окон') + '</div>' : '') : '')
+        + (p.islandAvailable ? statusRow('screen', 'Островок поверх приложений',
+          p.islandEnabled ? (p.islandElevated === true ? 'У камеры · кликабелен во время процессов'
+            : p.islandElevated === false ? 'Сейчас ниже камеры · включите спец. возможности' : '') : '',
+          switchControl('Островок поверх приложений', 'island', p.islandEnabled, 'data-glow-phone'))
+          + (p.islandEnabled && (!p.islandPermission || p.islandElevated === false)
+            ? '<div class="more-secure-actions">'
+              + (!p.islandPermission ? act('overlay', 'Разрешить поверх окон') : '')
+              + (p.islandElevated === false ? act('islandAccessibility', 'Поднять к камере') : '')
+              + '</div>' : '') : '')
         + (p.renderLiveAvailable ? toggle('film', 'Рендер в Now Bar', 'renderLive', 'Прогресс на экране блокировки')
           + (p.renderLive ? '<div class="more-secure-actions">' + act('renderSettings', 'Живые уведомления') + '</div>' : '') : '')
         + toggle('card', 'Карты у края экрана', 'edge')
