@@ -1611,11 +1611,13 @@ html[data-glow-android] #fsscrim{background:color-mix(in srgb,var(--ink) 86%,tra
 .nstar.open svg{transform:rotate(45deg) scale(1.12)}
 .nstar.open .rays{opacity:1}
 .imenu{position:absolute;left:50%;width:252px;margin-left:-126px;bottom:calc(16px + var(--kb) + 64px + 14px);z-index:32;padding:10px 6px 6px;border-radius:26px;
+  max-height:calc(100% - var(--kb) - 112px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
   background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.03) 45%,rgba(255,255,255,.05)),rgba(18,16,24,.72);
   backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.06),0 24px 60px rgba(0,0,0,.5),0 18px 40px -20px color-mix(in srgb,var(--a3) 60%,transparent);
   transform-origin:50% calc(100% + 40px);transform:translateY(16px) scale(.4);opacity:0;pointer-events:none;
   transition:transform .5s var(--ease),opacity .25s,bottom .35s cubic-bezier(.2,.8,.2,1)}
+.imenu::-webkit-scrollbar{display:none}
 .imenu.on{transform:none;opacity:1;pointer-events:auto}
 /* свечение от звезды снизу меню */
 .imenu::after{content:"";position:absolute;left:20%;right:20%;bottom:-10px;height:30px;border-radius:50%;pointer-events:none;
@@ -1820,6 +1822,15 @@ input[type=range]{width:100%;accent-color:var(--a3)}
 .fnk svg{width:24px;height:24px}
 .fnsave{width:100%;margin-top:12px}
 .fnsave:disabled{opacity:.4;pointer-events:none}
+@media (max-height:640px){
+  .fnsheet{padding-bottom:12px}
+  .fnamt{margin:10px 0 4px}
+  .fnamt b{font-size:40px}
+  .fnsheet .chips{margin-top:6px}
+  .fnkp{gap:5px;margin-top:8px}
+  .fnk{height:42px;border-radius:13px;font-size:19px}
+  .fnsave{height:46px;margin-top:8px}
+}
 /* ── Рендер · Компьютер · Сервер · VPN · Настройки ── */
 /* стеклянный переключатель */
 .sysw{position:relative;flex:none;width:48px;height:28px;border-radius:14px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);transition:background .35s,box-shadow .35s}
@@ -3164,7 +3175,7 @@ html[data-glow-release][data-glow-android] .isl{top:clamp(2px,calc(env(safe-area
 .star .ssh{mix-blend-mode:screen}
 .phone.calm .star svg,.phone.calm .star .rays{animation:none}
 </style>
-<script src="./glow/glow-android.js?v=69975c35e9"></script>
+<script src="./glow/glow-android.js?v=6920793c73"></script>
 <script>
 if ("serviceWorker" in navigator && !document.documentElement.hasAttribute("data-flow-offline-shell")) {
   let timer;
@@ -3636,7 +3647,7 @@ const NOTES=[
 S.nsec='Все';S.nq='';
 const noteById=id=>NOTES.find(n=>n.id===id);
 function noteText(html){const d=document.createElement('div');
-  d.innerHTML=html.replace(/<\/li>/g,' · </li>').replace(/<\/(p|h2|blockquote|div|tr)>/g,' </$1>');
+  d.innerHTML=html.replace(/<\/li>/g,' · </li>').replace(/<\/(p|h[1-6]|blockquote|div|tr)>/g,' </$1>');
   return d.textContent.replace(/\s+/g,' ').replace(/(\s·\s*)+$/,'').replace(/·\s+(?=\S*$)/,'· ').trim().replace(/\s·$/,'')}
 function noteChecks(html){const d=document.createElement('div');d.innerHTML=html;const li=d.querySelectorAll('ul.checks li');return li.length?[d.querySelectorAll('ul.checks li[data-done]').length,li.length]:null}
 function noteCard(n,j){const ch=noteChecks(n.html),img=n.html.includes('class="nimg"');
@@ -4277,7 +4288,7 @@ function closeCook(){const ck=$('#cook');ck.animate([{opacity:1,transform:'none'
     const g=e.target.closest('[data-cgo]');if(g){cookGo(+g.dataset.cgo);return}
     const c=e.target.closest('[data-cing]');if(c){const r=recById(S.rec),h=S.rhave[r.id]||(S.rhave[r.id]=new Set()),j=+c.dataset.cing;h.has(j)?h.delete(j):h.add(j);c.classList.toggle('have',h.has(j));sfx(h.has(j)?'pick':'tick');buzz(5);return}
     if(e.target.closest('[data-cdone]')){closeCook();const r=recById(S.rec);r.cooked=(r.cooked||0)+1;setTimeout(()=>toast(`«${r.t}» — отмечено, что готовили`),300)}});
-  ck.addEventListener('keydown',e=>{if(e.key==='Escape')closeCook();if(e.key==='ArrowRight')cookGo(CK.i+1);if(e.key==='ArrowLeft')cookGo(CK.i-1)});
+  ck.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeCook()}if(e.key==='ArrowRight')cookGo(CK.i+1);if(e.key==='ArrowLeft')cookGo(CK.i-1)});
   // свайп по шагу: сцена слегка едет за пальцем, дальше — следующий/предыдущий шаг
   const st=$('#cstage');let x0=null,dx=0;
   st.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;x0=e.clientX;dx=0});
@@ -5018,11 +5029,11 @@ function openFn(){const s=$('#fnSheet');
         if(k==='del')FS.amt=FS.amt.slice(0,-1);else{const n=(FS.amt+k).replace(/^0+/,'');if(n.length>8)return;FS.amt=n}
         fnAmt();$('#fnAv').animate([{transform:'scale(1.06)'},{transform:'none'}],{duration:220,easing:'cubic-bezier(.2,.9,.3,1.2)'});return}
       if(t.closest('#fnSave'))fnSave()});
-    $('#fnscrim').onclick=closeFn;s.addEventListener('keydown',e=>{if(e.key==='Escape')closeFn()});
+    $('#fnscrim').onclick=closeFn;s.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeFn()}});
     let y0=null,dy=0;const g=$('#fnGrab');
     g.onpointerdown=e=>{y0=e.clientY;dy=0;g.setPointerCapture(e.pointerId);s.classList.add('drag')};
     g.onpointermove=e=>{if(y0==null)return;dy=Math.max(0,e.clientY-y0);s.style.transform=`translateY(${dy}px)`};
-    g.onpointerup=()=>{if(y0==null)return;y0=null;s.classList.remove('drag');s.style.transform='';if(dy>90)closeFn()}}
+    g.onpointerup=g.onpointercancel=e=>{if(y0==null)return;y0=null;s.classList.remove('drag');s.style.transform='';if(e.type==='pointerup'&&dy>90)closeFn()}}
   Object.assign(FS,{ty:'out',amt:'',cat:'cafe',acc:'card',to:'save'});fnSheetRender();
   s.style.transform='';s.classList.add('on');s.setAttribute('aria-hidden','false');$('#fnscrim').classList.add('on')}
 function closeFn(){const s=$('#fnSheet');s.classList.remove('on');s.setAttribute('aria-hidden','true');$('#fnscrim').classList.remove('on')}
@@ -5082,11 +5093,11 @@ const syWalk=(v,lo,hi,d=6)=>Math.max(lo,Math.min(hi,Math.round(v+(Math.random()-
 let syOnClose=null;
 function openSy(html,bind){if(!openSy.b){openSy.b=1;bindSySheet()}const s=$('#sySheet');const body=$('#syIn');body.innerHTML=html;body.scrollTop=0;s.style.transform='';s.classList.add('on');s.setAttribute('aria-hidden','false');$('#syscrim').classList.add('on');bind&&bind(s);stagger(s)}
 function closeSy(){const s=$('#sySheet');s.classList.remove('on');s.setAttribute('aria-hidden','true');$('#syscrim').classList.remove('on');document.activeElement?.blur();kbShow(false);syOnClose&&syOnClose();syOnClose=null}
-function bindSySheet(){const s=$('#sySheet');$('#syscrim').onclick=closeSy;s.addEventListener('keydown',e=>{if(e.key==='Escape')closeSy()});
+function bindSySheet(){const s=$('#sySheet');$('#syscrim').onclick=closeSy;s.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeSy()}});
   let y0=null,dy=0;const g=$('#syGrab');
   g.onpointerdown=e=>{y0=e.clientY;dy=0;g.setPointerCapture(e.pointerId);s.classList.add('drag')};
   g.onpointermove=e=>{if(y0==null)return;dy=Math.max(0,e.clientY-y0);s.style.transform=`translateY(${dy}px)`};
-  g.onpointerup=()=>{if(y0==null)return;y0=null;s.classList.remove('drag');s.style.transform='';if(dy>90)closeSy()}}
+  g.onpointerup=g.onpointercancel=e=>{if(y0==null)return;y0=null;s.classList.remove('drag');s.style.transform='';if(e.type==='pointerup'&&dy>90)closeSy()}}
 /* переключатели и сегменты внутри любых разделов */
 function bindSyBits(root,onSw,onSeg){
   $$('.sysw',root).forEach(b=>b.onclick=e=>{e.stopPropagation();const on=!b.classList.contains('on');b.classList.toggle('on',on);b.setAttribute('aria-checked',on);sfx('tick');buzz(6);onSw&&onSw(b,on)});
@@ -6168,7 +6179,7 @@ function initAssistant(){star.onclick=()=>asTap();
     if(t.closest('[data-asay]')){say(AS.sc.ans);return}
     if(AS.state==='listen'){asTap();return}
     if(AS.state==='result'||AS.state==='speak')asClose();else if(AS.state==='think'){}});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&AS.state!=='off')asClose()})}
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&AS.state!=='off'){e.preventDefault();asClose()}})}
 
 /* ═══ Спорт: Сегодня · Программа · История + подход с «Глазом тренера» ═══ */
 const spI={
@@ -7528,7 +7539,7 @@ function closeFS(){const sh=$('#fsheet');document.activeElement?.blur();kbShow(f
 (()=>{const sh=$('#fsheet'),res=$('#fsres');$('#fsBack').innerHTML=ic.back;$('#fsIco').innerHTML=ic.search;
   $('.fsmi').innerHTML=pic().star;$$('[data-fsm]').forEach(b=>b.onclick=()=>{if(S.fsm!==b.dataset.fsm)setFsMode(b.dataset.fsm)});
   let t;$('#fsq').oninput=e=>{clearTimeout(t);t=setTimeout(()=>{res.innerHTML=fsResults(e.target.value);res.scrollTop=0},120)};
-  $('#fsBack').onclick=closeFS;$('#fsscrim').onclick=closeFS;sh.addEventListener('keydown',e=>{if(e.key==='Escape')closeFS()});
+  $('#fsBack').onclick=closeFS;$('#fsscrim').onclick=closeFS;sh.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeFS()}});
   res.addEventListener('pointerdown',e=>{if(e.target.closest('.fadd'))e.preventDefault()});   // клавиатура не прячется при добавлении
   res.addEventListener('click',e=>{const a=e.target.closest('[data-addc]');
     if(a){const c=CATF.find(x=>x.i===a.dataset.addc);if(!c||inColl(c))return;const cf=catFilm(c);
@@ -7921,7 +7932,7 @@ function openAdd(){
 }
 function closeAdd(){document.activeElement?.blur();sheetA.classList.remove('on');sheetA.setAttribute('aria-hidden','true');ascrim.classList.remove('on');kbShow(false)}
 ascrim.onclick=closeAdd;
-sheetA.addEventListener('keydown',e=>{if(e.key==='Escape')closeAdd()});
+sheetA.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeAdd()}});
 aTitle.oninput=()=>aSave.disabled=!aTitle.value.trim();
 aTitle.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();kbFocus(aSub)}};
 aSub.onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();const t=aSub.value.trim();if(!t)return;A.subs.push(t);aSub.value='';aChips();
@@ -7988,7 +7999,7 @@ sheetA.addEventListener('focusin',pickToKb);sheetA.addEventListener('click',pick
 (()=>{let y0=null,dy=0;const g=$('#aGrab');
   g.onpointerdown=e=>{y0=e.clientY;dy=0;g.setPointerCapture(e.pointerId);sheetA.classList.add('drag')};
   g.onpointermove=e=>{if(y0==null)return;dy=Math.max(0,e.clientY-y0);sheetA.style.transform=`translateY(${dy}px)`};
-  g.onpointerup=()=>{if(y0==null)return;y0=null;sheetA.classList.remove('drag');sheetA.style.transform='';if(dy>90)closeAdd()};
+  g.onpointerup=g.onpointercancel=e=>{if(y0==null)return;y0=null;sheetA.classList.remove('drag');sheetA.style.transform='';if(e.type==='pointerup'&&dy>90)closeAdd()};
 })();
 
 /* ── экранная клавиатура ──
@@ -8051,19 +8062,25 @@ const kbFocus=n=>{n.focus({preventScroll:true});if(fakeKb)kbShow(true)};
 })();
 
 /* ── касание стекла: блик идёт за пальцем/курсором ── */
-let lastG=null;
+let lastG=null,lastRect=null,glassRaf=0,glassEv=null;
+function paintGlass(g,x,y,refresh){
+  if(lastG&&lastG!==g){lastG.classList.remove('touch');lastRect=null}
+  if(!g){lastG=null;lastRect=null;return}
+  if(refresh||!lastRect||lastG!==g)lastRect=g.getBoundingClientRect();
+  g.style.setProperty('--px',(x-lastRect.left)+'px');g.style.setProperty('--py',(y-lastRect.top)+'px');
+  g.classList.add('touch');lastG=g;
+}
 function glassAt(e){
   const g=e.target.closest&&e.target.closest('.glass');
-  if(lastG&&lastG!==g)lastG.classList.remove('touch');
-  if(!g){lastG=null;return}
-  const r=g.getBoundingClientRect();
-  g.style.setProperty('--px',(e.clientX-r.left)+'px');g.style.setProperty('--py',(e.clientY-r.top)+'px');
-  g.classList.add('touch');lastG=g;
+  if(e.type==='pointerdown'){cancelAnimationFrame(glassRaf);glassRaf=0;glassEv=null;paintGlass(g,e.clientX,e.clientY,true);return}
+  glassEv={g,x:e.clientX,y:e.clientY};
+  if(!glassRaf)glassRaf=requestAnimationFrame(()=>{glassRaf=0;const p=glassEv;glassEv=null;if(p)paintGlass(p.g,p.x,p.y,false)});
 }
 phone.addEventListener('pointermove',glassAt,{passive:true});
 phone.addEventListener('pointerdown',glassAt,{passive:true});
-phone.addEventListener('pointerleave',()=>{lastG&&lastG.classList.remove('touch');lastG=null});
-phone.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse'&&lastG){const g=lastG;setTimeout(()=>g.classList.remove('touch'),250)}});
+phone.addEventListener('pointerleave',()=>{cancelAnimationFrame(glassRaf);glassRaf=0;glassEv=null;lastG&&lastG.classList.remove('touch');lastG=null;lastRect=null});
+phone.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse'&&lastG){const g=lastG;setTimeout(()=>g.classList.remove('touch'),250)}lastRect=null});
+phone.addEventListener('scroll',()=>{lastRect=null},{capture:true,passive:true});
 stagger(document);
 
 /* ── панель ── */
@@ -8088,7 +8105,7 @@ $('#gr').oninput=e=>{phone.style.setProperty('--grain',e.target.value/100);$('#g
 /* старт */
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
-<script src="./glow/glow-navigation.js?v=17c6efe520"></script>
-<script src="./glow/glow-appearance.js?v=095170ea5e"></script>
+<script src="./glow/glow-navigation.js?v=7d76de0ba4"></script>
+<script src="./glow/glow-appearance.js?v=cdfe263050"></script>
 </body>
 </html>

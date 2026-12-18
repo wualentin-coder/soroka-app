@@ -28,6 +28,9 @@
     .phone .dock {
       background: linear-gradient(155deg, rgba(47,39,51,.92), rgba(18,15,24,.96) 63%, rgba(29,23,37,.94));
     }
+    .phone :is(#imenu, #lbar, #ntool, #egBar, #fsheet) {
+      background: linear-gradient(155deg, rgba(44,36,49,.94), rgba(18,15,24,.97) 63%, rgba(28,22,36,.95));
+    }
     .phone #asx::before {
       background-color: rgba(5,4,9,.86);
     }

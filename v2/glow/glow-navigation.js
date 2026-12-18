@@ -48,13 +48,19 @@
     ['#mnbar', 'marnewing'], ['#rcbar', 'recipeing'],
   ].map(([selector, mode]) => [document.querySelector(selector), mode]);
   const dock = document.querySelector('#dock');
+  const backButton = document.querySelector('#back');
+  const envEl = document.querySelector('#env');
   function syncFloatingFocus() {
-    head.inert = !head.classList.contains('sub');
+    const isSub = head.classList.contains('sub');
+    const moreHead = envEl?.dataset.tab === 'more';
+    head.inert = !isSub && !moreHead;
+    if (backButton) backButton.inert = !isSub;
     for (const [bar, mode] of floatingBars) bar.inert = !phone.classList.contains(mode);
     dock.inert = phone.matches('.coding, .cooking, .recipeing, .marnewing, .listing, .noting, .kbon, .egchatting, .egfocus');
   }
   const focusObserver = new MutationObserver(syncFloatingFocus);
   for (const element of [phone, head]) focusObserver.observe(element, { attributes: true, attributeFilter: ['class'] });
+  if (envEl) focusObserver.observe(envEl, { attributes: true, attributeFilter: ['data-tab'] });
   syncFloatingFocus();
 
   // AppActivity dispatches Escape on document and checks defaultPrevented
@@ -71,11 +77,17 @@
     imenu: () => window.imenu(false),
   };
   window.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || event.target !== document || event.defaultPrevented) return;
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
     const layer = topLayer();
     const dismiss = layer && closeNativeLayer[layer.id];
     if (dismiss) dismiss();
-    else if (S.sub) document.querySelector('#back').click();
+    else if (S.sub) {
+      if (event.target !== document) {
+        const target = event.target;
+        if (target?.isContentEditable || target?.matches?.('input, textarea, select')) return;
+      }
+      document.querySelector('#back').click();
+    }
     else return;
     event.preventDefault();
   });
@@ -83,9 +95,9 @@
   const style = document.createElement('style');
   style.textContent = `
     /* Opening a dialog and focusing its field happen in the same input event. */
-    #phone > :is([role="dialog"], #imenu):not(.on) { interactivity: inert; }
+    #phone > :is([role="dialog"]:not(#asx), #imenu):not(.on) { interactivity: inert; }
     @supports not (interactivity: inert) {
-      #phone > :is([role="dialog"], #imenu):not(.on) { visibility: hidden; }
+      #phone > :is([role="dialog"]:not(#asx), #imenu):not(.on) { visibility: hidden; }
     }
     .ev:not(.open) .more { visibility: hidden; }
     .phone.glow-transitioning:not(.calm) .screen.on { filter: url(#mbx); }

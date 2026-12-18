@@ -34,6 +34,7 @@ export function connectGlowAssistant({ upcoming, openRecord, openDocument, openN
     'html[data-glow-assistant-popup] #star{pointer-events:auto}',
     '.phone.assisting .glow-assistant.out{opacity:0;pointer-events:none}',
     '.glow-assistant[data-composer] {padding:64px 16px max(118px,calc(max(var(--glow-keyboard,0px),var(--kb,0px)) + 12px));justify-content:safe end;gap:10px}',
+    '.phone.kbon .glow-assistant[data-composer] {padding-bottom:calc(max(var(--glow-keyboard,0px),var(--kb,0px)) + 12px)}',
     '.glow-assistant [hidden],.glow-assistant :is(.asxt,.asxa,.asxc):empty{display:none!important}',
     '.glow-assistant .asxt,.glow-assistant .asxa,.glow-assistant .asxc,.glow-assistant form{width:100%;max-width:330px;overflow-wrap:anywhere}',
     '.glow-assistant .asxt.done{transform:translateY(-8px) scale(.78)}',

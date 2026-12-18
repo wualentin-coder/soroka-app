@@ -83,7 +83,16 @@ export function createPracticeVoice(onState) {
       arm(value);
       onState(kind, value.state, 'Идёт запись');
     } catch (error) {
-      end(value, 'idle', error.name === 'NotAllowedError' ? 'Разреши доступ к микрофону' : error.message || 'Не удалось включить микрофон');
+      const voiceErrors = {
+        NotAllowedError: 'Разреши доступ к микрофону',
+        PermissionDeniedError: 'Разреши доступ к микрофону',
+        NotFoundError: 'Микрофон не найден',
+        DevicesNotFoundError: 'Микрофон не найден',
+        NotReadableError: 'Микрофон занят другим приложением',
+        TrackStartError: 'Микрофон занят другим приложением',
+        SecurityError: 'Доступ к микрофону заблокирован',
+      };
+      end(value, 'idle', voiceErrors[error?.name] || (/^[А-ЯЁа-яё]/.test(error?.message || '') ? error.message : 'Не удалось включить микрофон'));
     }
   }
   async function finish() {

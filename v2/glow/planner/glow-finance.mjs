@@ -499,7 +499,7 @@ function bindKeypad(sheet) {
     sfx('tick'); buzz(4);
   };
   sheet.onkeydown = event => {
-    if (event.key === 'Escape') { close(); return; }
+    if (event.key === 'Escape') { event.preventDefault(); close(); return; }
     if (saving || pendingFinance?.() || !/^(?:[0-9]|Backspace)$/.test(event.key)) return;
     event.preventDefault();
     input(event.key === 'Backspace' ? 'del' : event.key);

@@ -15,7 +15,10 @@ const specs = /^(.*?)\s+[—–]\s+(.+)$/u;
 const mealTypes = { breakfast: 'b', lunch: 'm', dinner: 'm', salad: 's', dessert: 'd', завтрак: 'b', обед: 'm', ужин: 'm', салат: 's', десерт: 'd' };
 const displayItem = (text, quantity, unit) => quantity ? `${text} — ${String(quantity).replace('.', ',')}${unit ? ' ' + unit : ''}` : text;
 const groceryCat = groceryCatOf;
-const itemsOf = (record, packing) => packing ? record.packing.items : (record.items ||= []);
+const itemsOf = (record, packing) => packing
+  ? (record.packing && typeof record.packing === 'object'
+    ? (Array.isArray(record.packing.items) ? record.packing.items : (record.packing.items = [])) : [])
+  : (Array.isArray(record.items) ? record.items : (record.items = []));
 const capital = text => text ? text[0].toUpperCase() + text.slice(1) : text;
 const listId = L => fromRow(L.id);
 let shoppingDraft;

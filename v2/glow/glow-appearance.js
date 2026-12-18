@@ -125,9 +125,19 @@
       width: 100%; height: 100dvh; max-height: none;
       border-radius: 0; box-shadow: none; transition: none;
     }
-    html[data-glow-release] :is(.screen, #sheet) :is(button.chip, .btn.sm, .seg button, .kseg button, .ib.add, .spx, .sptsrc) { min-height: 44px; min-width: 44px; }
+    html[data-glow-release] :is(.screen, #sheet) :is(button.chip, .btn.sm, .seg button, .ib.add, .spx, .sptsrc) { min-height: 44px; min-width: 44px; }
+    html[data-glow-release] #phone .screen .kseg:not(.film-kinds) { overflow: hidden; }
+    html[data-glow-release] #phone .screen .kseg:not(.film-kinds) > button { flex: 0 1 40px; min-height: 40px; min-width: 26px; padding-inline: 2px; }
+    html[data-glow-release] #phone .screen .kseg:not(.film-kinds) > button.on { flex: 1 0 auto; min-width: max-content; padding-inline: 10px 12px; }
+    @media (max-width: 360px) {
+      html[data-glow-release] #phone .screen .kseg:not(.film-kinds) > button { min-width: 22px; padding-inline: 1px; }
+      html[data-glow-release] #phone .screen .kseg:not(.film-kinds) > button.on { padding-inline: 6px 8px; font-size: 12.5px; }
+      html[data-glow-release] #phone .screen .kseg:not(.film-kinds) > button.on .kl { margin-left: 4px; }
+    }
     html[data-glow-release] .screen :is(.st-i, .st-add, .st-in, .search input) { min-height: 44px; }
     html[data-glow-release] .screen .sbox::before { inset: -15px; }
+    html[data-glow-release] #phone :is(#nsecBtn, #lclear, .fnlc, .dp .nav) { position: relative; }
+    html[data-glow-release] #phone :is(#nsecBtn, #lclear, .fnlc, .dp .nav, .bmk)::before { content: ''; position: absolute; inset: -6px; border-radius: inherit; }
     html[data-glow-release] .days.month { --h: 44px; }
     @media (min-width: 320px) and (max-width: 375px) {
       html[data-glow-release] .spweek { margin-inline: 0; padding-inline: 2px; column-gap: 0; grid-template-columns: repeat(7, minmax(0, 1fr)); }
