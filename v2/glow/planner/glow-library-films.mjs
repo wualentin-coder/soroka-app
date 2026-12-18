@@ -1472,7 +1472,7 @@ async function universe(action, data = {}) {
   const owner = window.sorokaPlannerSession?.owner();
   if (!owner) throw Error('unauthorized');
   const answer = await window.sorokaUniverse(action, data);
-  if (lease !== libraryLease() || !window.sorokaPlannerSession.isCurrent(owner) || !answer || answer.error) throw Error('universe_unavailable');
+  if (lease !== libraryLease() || !window.sorokaPlannerSession?.isCurrent(owner) || !answer || answer.error) throw Error('universe_unavailable');
   return answer;
 }
 function makeMarathon(row) {

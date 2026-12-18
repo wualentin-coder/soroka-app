@@ -50,7 +50,9 @@
   let widgetNoteTarget=widgetLaunchNote(),widgetNoteIntent=null,widgetNoteRead=null,widgetNoteReadToken=null,warmWidgetSnapshot=null,widgetSnapshotWrites=0;
   const DELTA = new Set(["planner_snapshot", "planner_sync", "income_split"]);
   let lastFull = null;
-  function remember(full) { if (full && full.__hashes) lastFull = JSON.parse(JSON.stringify(full)); }
+  let lastFullRows = null;
+  const cloneSnapshot = (value) => typeof structuredClone === "function" ? structuredClone(value) : JSON.parse(JSON.stringify(value));
+  function remember(full) { if (full && full.__hashes) { lastFull = cloneSnapshot(full); lastFullRows = null; } }
   // Большие разделы-списки (фильмы ~300 КБ) — построчно: серверу уходят отпечатки строк,
   // в ответе неизменённые строки — «#отпечаток», их берём из своей копии. Отпечаток — тот же FNV,
   // что в supabase/functions/_shared/snapshot-delta.ts.
@@ -76,7 +78,7 @@
   function expand(answer, rowMaps = null) {
     if (!answer || !answer.__partial) return answer;
     if (!lastFull) throw new Error("server");
-    const full = JSON.parse(JSON.stringify(lastFull));
+    const full = cloneSnapshot(lastFull);
     for (let [key, value] of Object.entries(answer.parts || {})) {
       if (value && typeof value === "object" && Array.isArray(value.__rows)) {
         const map = rowMaps?.[key];
@@ -84,7 +86,7 @@
         value = value.__rows.map(row => {
           if (typeof row !== "string") return row;
           if (!row.startsWith("#") || !map.has(row.slice(1))) throw new Error("server");
-          return JSON.parse(JSON.stringify(map.get(row.slice(1))));
+          return cloneSnapshot(map.get(row.slice(1)));
         });
       }
       const dot = key.indexOf(".");
@@ -133,7 +135,7 @@
     // Снимок по частям: отпечатки того, что уже есть, — в ответ только изменившееся.
     let rowMaps = null;
     if (DELTA.has(body.action) && lastFull && lastFull.__hashes) {
-      const own = snapshotRows(lastFull);
+      const own = lastFullRows || (lastFullRows = snapshotRows(lastFull));
       rowMaps = own.maps;
       body = { ...body, have: lastFull.__hashes, ...(Object.keys(own.rows).length ? { haveRows: own.rows } : {}) };
     }
@@ -189,7 +191,14 @@
       if (DELTA.has(body.action) && json.snapshot) { json.snapshot = expand(json.snapshot, rowMaps); remember(json.snapshot); }
       return json;
     } catch (error) {
-      if(!plannerBinding&&!englishBinding?.plannerRead&&error?.message!=="note-read-cancelled"&&error?.message!=="list_image_owner_changed"&&!speechSignal?.aborted)noteFailure(body.action, error, Date.now() - started);
+      const ignoredFailure = error?.message === "note-read-cancelled"
+        || error?.message === "list_image_owner_changed"
+        || error?.message === "english_owner_changed"
+        || error?.message === "planner_owner_changed"
+        || error?.message === "app-hidden"
+        || error?.message === "english_speech_cancelled"
+        || error?.message === "assistant_speech_cancelled";
+      if(!plannerBinding&&!englishBinding?.plannerRead&&!ignoredFailure&&!speechSignal?.aborted)noteFailure(body.action, error, Date.now() - started);
       throw error;
     } finally {
       if(snapshotWrite)widgetSnapshotWrites--;
@@ -301,7 +310,7 @@
     if (!window.sorokaEnglishSession) window.sorokaEnglishSession = window.flowEnglishHost.create(englishAuthSource);
     await confirmEnglishAuth();
   }
-  for (const name of ['focus','pageshow','online']) window.addEventListener(name, () => { englishDenied=false; confirmEnglishAuth(); });
+  for (const name of ['focus','pageshow','online']) window.addEventListener(name, () => { if (name === 'online') useNative = false; englishDenied=false; confirmEnglishAuth(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) revokeEnglishAuth(); else { englishDenied=false; confirmEnglishAuth(); } });
   // End of the private English authorization adapter.
 
@@ -790,6 +799,7 @@
   };
   window.sorokaResume = (options = {}) => {
     nativeSuspended=false;
+    useNative=false;
     englishDenied=false; confirmEnglishAuth();
     if(HEADLESS){window.dispatchEvent(new CustomEvent('flow:resume',{detail:{refresh:options?.refresh!==false}}));return;}
     if(typeof resumeProductWish==='function') resumeProductWish();

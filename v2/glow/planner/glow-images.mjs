@@ -46,10 +46,17 @@ const queue = [];
 let running = 0;
 const idle = window.requestIdleCallback ? callback => requestIdleCallback(callback, { timeout: 1500 }) : callback => setTimeout(callback, 120);
 function pump() {
+  if (document.hidden) return;
   while (running < 3 && queue.length) {
     const url = queue.shift();
+    if (shown.has(url)) continue;
     running++;
     idle(() => {
+      if (document.hidden) {
+        running--;
+        queue.unshift(url);
+        return;
+      }
       const image = new Image();
       image.decoding = 'async';
       image.referrerPolicy = 'no-referrer';
@@ -62,12 +69,13 @@ function pump() {
     });
   }
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && queue.length) pump(); });
 // Фоновая подкачка: не при экономии трафика, по три файла за раз, только в свободное время.
 export function warmImages(urls) {
   if (navigator.connection?.saveData) return;
   for (const url of urls) {
     const key = url && absolute(url);
-    if (!key || queued.has(key)) continue;
+    if (!key || queued.has(key) || shown.has(key)) continue;
     queued.add(key);
     queue.push(key);
   }

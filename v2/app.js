@@ -1,4 +1,4 @@
-﻿/* Дизайн-прототип: все записи хранятся только в этом браузере. */
+/* Дизайн-прототип: все записи хранятся только в этом браузере. */
 const STORAGE_KEY = "soroka-planner-prototype-v1";
 function classicDesign() { return document.documentElement.dataset.flowDesign === "classic"; }
 /** The classic shell retains its original theme choices; Magic has three dark surfaces. */
@@ -1107,7 +1107,7 @@ document.addEventListener("touchmove", event => {
     drag.active = true;
     drag.sheet.classList.add("sheet-dragging");
   }
-  event.preventDefault();
+  if (event.cancelable) event.preventDefault();
   drag.dy = Math.max(0, dy - 10);
   drag.sheet.style.transform = `translateY(${drag.dy}px)`;
   const backdrop = drag.sheet.parentElement;

@@ -171,12 +171,12 @@ function productWishSubmit(event) {
 document.addEventListener('input',event=>{
   const item=savedItem('products',ui.sheet?.id);if (!item) return;
   const s=wishState(item);
-  if (event.target.closest('#product-wish-search')) {s.params=readWishForm(event.target.closest('form'));s.dirty=true;}
-  if (event.target.closest('#product-wish-link')) s.link=event.target.value;
+  if (event.target?.closest?.('#product-wish-search')) {s.params=readWishForm(event.target.closest('form'));s.dirty=true;}
+  if (event.target?.closest?.('#product-wish-link')) s.link=event.target.value;
 });
 document.addEventListener('change',event=>{
   const item=savedItem('products',ui.sheet?.id);if (!item) return;
   const s=wishState(item);
-  if (event.target.matches('[data-wish-sort]')) {s.sort=event.target.value;patchWish(item);}
-  if (event.target.closest('#product-wish-search')) {s.params=readWishForm(event.target.closest('form'));s.dirty=true;}
+  if (event.target?.matches?.('[data-wish-sort]')) {s.sort=event.target.value;patchWish(item);}
+  if (event.target?.closest?.('#product-wish-search')) {s.params=readWishForm(event.target.closest('form'));s.dirty=true;}
 });

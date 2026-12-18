@@ -25,6 +25,7 @@ const dateKey = date => [date.getFullYear(), date.getMonth() + 1, date.getDate()
   .map((part, i) => String(part).padStart(i === 0 ? 4 : 2, '0')).join('-');
 
 let state = null;
+let lastAdoptedJson = '';
 let openMetric;
 let runtime = null;
 let assistant = null;
@@ -139,12 +140,19 @@ function adopt(snapshot) {
   const newDay = snapshot && updateClock(snapshot.timezone, !previous);
   const refreshingStart = showingStartData;
   showingStartData = !!snapshot && runtime?.refreshing && runtime.hasStartData;
+  const nextJson = snapshot ? JSON.stringify(snapshot) : '';
   const same = previous && snapshot && !newDay && showingCachedPlan === wasCached &&
-    !document.querySelector('.screen.on [data-notes-loading]') && JSON.stringify(previous) === JSON.stringify(snapshot);
+    !document.querySelector('.screen.on [data-notes-loading]') && nextJson === lastAdoptedJson;
   // A matching confirmation needs no second rebuild of the entire library.
-  if (refreshingStart && same) return;
+  if (same) {
+    state = snapshot;
+    schedulePlanClock();
+    if (!booting) root.dataset.glowPlan = 'ready';
+    return;
+  }
   clearTimeout(agendaTimer);
   state = snapshot;
+  lastAdoptedJson = nextJson;
   indexPlan();
   schedulePlanClock();
   if (!state) {
@@ -162,7 +170,6 @@ function adopt(snapshot) {
   adoptSaved(state, dateDistance, validTime, clock);
   adoptFinance(state);
   if (!booting) root.dataset.glowPlan = 'ready';
-  if (same) return;
   if (previous && curId() === 'savedCat' && S.cat === 'movies') {
     const shelf = $('.screen[data-s="savedCat"]');
     if (shelf.refreshMovieShelf) {

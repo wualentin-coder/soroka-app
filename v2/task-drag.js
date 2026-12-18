@@ -44,7 +44,7 @@
     });
   }, { passive: true });
 
-  document.addEventListener("touchmove", event => { if (drag) event.preventDefault(); }, { passive: false });
+  document.addEventListener("touchmove", event => { if (drag && event.cancelable) event.preventDefault(); }, { passive: false });
   document.addEventListener("contextmenu", event => { if (drag || press) event.preventDefault(); });
 
   function finish() {

@@ -1509,7 +1509,7 @@ function savedChange(event) {
     event.preventDefault(); event.stopImmediatePropagation();
   }, true);
   // Пока тащим плитку или смахиваем строку — страница не прокручивается.
-  document.addEventListener("touchmove", event => { if (drag || (pin && pin.active)) event.preventDefault(); }, { passive: false });
+  document.addEventListener("touchmove", event => { if ((drag || (pin && pin.active)) && event.cancelable) event.preventDefault(); }, { passive: false });
   // Долгое нажатие не должно открывать меню «копировать».
   document.addEventListener("contextmenu", event => { if (drag || press) event.preventDefault(); });
 

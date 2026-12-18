@@ -158,7 +158,7 @@ function captureAction(action, control) {
 }
 
 function captureChange(event) {
-  if (!event.target.matches(".capture-card select[name^='type-']")) return false;
+  if (!event.target?.matches?.(".capture-card select[name^='type-']")) return false;
   const card = event.target.closest(".capture-card");
   const type = event.target.value;
   card.querySelector(".capture-card-head strong").textContent = CAPTURE_TYPES.find(([key]) => key === type)?.[1] || "Запись";

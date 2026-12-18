@@ -547,10 +547,10 @@ document.addEventListener("change", event => {
   toast(`Откладывать ${event.target.value} % — пересчитываю доли`);
 });
 document.addEventListener("input", event => {
-  const form = event.target.closest && event.target.closest("#rules-form");
+  const form = event.target?.closest?.("#rules-form");
   if (!form) return;
-  if (event.target.matches("[data-rules-total]")) rulesSliders(form, "total");
-  else if (event.target.matches("[data-rule-range]")) rulesSliders(form, Number(event.target.dataset.ruleRange));
+  if (event.target.matches?.("[data-rules-total]")) rulesSliders(form, "total");
+  else if (event.target.matches?.("[data-rule-range]")) rulesSliders(form, Number(event.target.dataset.ruleRange));
 });
 /*
  * Сумма: поле ввода и кнопки «+1000 +100 +10 +1». Ползунок был неудобен для

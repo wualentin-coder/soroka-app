@@ -352,12 +352,12 @@
 
   let sportSwipe=null,sportSuppress=0;
   function shiftSport(direction){const expanded=!!spState().monthOpen;sportAction(expanded?'sp-weeks':'sp-week-shift',{dataset:{d:String(direction)}});window.flowDigital?.feedback('tap');}
-  document.addEventListener('pointerdown',event=>{const cal=event.target.closest('.lv-sport-calendar');if(!cal||event.button>0||event.isPrimary===false||sportSwipe||event.target.closest('.lv-period-switch,[data-action=sp-today]'))return;event.stopPropagation();sportSwipe={id:event.pointerId,x:event.clientX,y:event.clientY,cal};},true);
+  document.addEventListener('pointerdown',event=>{const cal=event.target?.closest?.('.lv-sport-calendar');if(!cal||event.button>0||event.isPrimary===false||sportSwipe||event.target.closest('.lv-period-switch,[data-action=sp-today]'))return;event.stopPropagation();sportSwipe={id:event.pointerId,x:event.clientX,y:event.clientY,cal};},true);
   document.addEventListener('pointermove',event=>{const g=sportSwipe;if(!g||g.id!==event.pointerId)return;if(!g.cal.isConnected||ui.page!=='sport'){sportSwipe=null;return;}const x=event.clientX-g.x,y=event.clientY-g.y;if(Math.abs(x)>12&&Math.abs(x)>Math.abs(y)*1.4){try{g.cal.setPointerCapture(event.pointerId);}catch{}if(event.cancelable)event.preventDefault();event.stopPropagation();}},{capture:true,passive:false});
   function finishSport(event,cancelled=false){const g=sportSwipe;if(!g||g.id!==event.pointerId)return;sportSwipe=null;if(!g.cal.isConnected||ui.page!=='sport')return;event.stopPropagation();const x=event.clientX-g.x,y=event.clientY-g.y;if(!cancelled&&Math.abs(x)>50&&Math.abs(x)>Math.abs(y)*1.4){sportSuppress=Date.now()+450;event.preventDefault();shiftSport(x<0?1:-1);}}
   document.addEventListener('pointerup',e=>finishSport(e),true);document.addEventListener('pointercancel',e=>finishSport(e,true),true);
-  document.addEventListener('click',event=>{if(Date.now()<sportSuppress&&event.target.closest('.lv-sport-calendar')){event.preventDefault();event.stopImmediatePropagation();}},true);
-  document.addEventListener('keydown',event=>{if(event.target.matches('.lv-sport-calendar')&&['PageUp','PageDown'].includes(event.key)){event.preventDefault();shiftSport(event.key==='PageDown'?1:-1);}});
+  document.addEventListener('click',event=>{if(Date.now()<sportSuppress&&event.target?.closest?.('.lv-sport-calendar')){event.preventDefault();event.stopImmediatePropagation();}},true);
+  document.addEventListener('keydown',event=>{if(event.target?.matches?.('.lv-sport-calendar')&&['PageUp','PageDown'].includes(event.key)){event.preventDefault();shiftSport(event.key==='PageDown'?1:-1);}});
   window.addEventListener('blur',()=>{sportSwipe=null;});document.addEventListener('visibilitychange',()=>{if(document.hidden)sportSwipe=null;});
   window.addEventListener('resize',scheduleMeasure); window.visualViewport?.addEventListener('resize',scheduleMeasure); window.visualViewport?.addEventListener('scroll',scheduleMeasure);
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&measureFrame){cancelAnimationFrame(measureFrame);measureFrame=0;}else scheduleMeasure();});

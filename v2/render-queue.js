@@ -1279,7 +1279,7 @@ document.addEventListener("click", event => {
       el.style.transform = shift ? `translateY(${shift}px)` : "";
     });
   }, { passive: true });
-  document.addEventListener("touchmove", event => { if (drag) event.preventDefault(); }, { passive: false });
+  document.addEventListener("touchmove", event => { if (drag && event.cancelable) event.preventDefault(); }, { passive: false });
   function finish() {
     if (!drag) return;
     const { row, rows, from, to } = drag;

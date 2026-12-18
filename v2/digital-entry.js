@@ -35,7 +35,7 @@
  };
  function sizeTitle(){const field=document.querySelector('.df-entry-sheet #entry-form [name=title]');if(!field||field.tagName!=='TEXTAREA')return;field.style.height='auto';const ceiling=Math.max(88,Math.min(innerHeight*.5,(visualViewport?.height||innerHeight)*.5));field.style.height=Math.max(48,Math.min(field.scrollHeight,ceiling))+'px';field.style.overflowY=field.scrollHeight>ceiling+1?'auto':'hidden';}
  const renderNative=window.render;window.render=function(...args){const result=renderNative.apply(this,args);sizeTitle();if(discard&&sheetOwner(activeSheet())!==discardOwner)cancelDiscard?.();return result;};
- document.addEventListener('input',event=>{if(event.target.matches('.df-entry-sheet [name=title]'))sizeTitle();});window.addEventListener('resize',sizeTitle);window.visualViewport?.addEventListener('resize',sizeTitle);
+ document.addEventListener('input',event=>{if(event.target?.matches?.('.df-entry-sheet [name=title]'))sizeTitle();});window.addEventListener('resize',sizeTitle);window.visualViewport?.addEventListener('resize',sizeTitle);
  let discard=null,cancelDiscard=null,discardOwner=null;
  window.addEventListener('keydown',event=>{if(!discard)return;if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();cancelDiscard?.();}else if(event.key==='Tab'){const buttons=[...discard.querySelectorAll('button')],index=buttons.indexOf(document.activeElement);event.preventDefault();event.stopImmediatePropagation();buttons[(index+(event.shiftKey?-1:1)+buttons.length)%buttons.length]?.focus();}},true);
  const confirmNative=window.confirmSheetDiscard;

@@ -56,8 +56,8 @@
   event.preventDefault();event.stopImmediatePropagation();
   if(action==='calendar-expand')mode(!ui.calendarExpanded);else if(action==='calendar-mode')mode(control.dataset.mode==='month');else if(action==='month-prev'||action==='month-next')period(action==='month-prev'?-1:1);else change(()=>{ui.selected=action==='calendar-today'?todayIso():control.dataset.date;ui.calendarAnchor=ui.selected;ui.month=ui.selected.slice(0,7)+'-01';render();},{kind:'select',cue:true});
  },true);
- document.addEventListener('keydown',event=>{if(event.target.matches('.dm-calendar-surface')&&['PageUp','PageDown'].includes(event.key)){event.preventDefault();period(event.key==='PageDown'?1:-1);}});
- document.addEventListener('pointerdown',event=>{const current=event.target.closest('.dm-calendar-surface');if(!current||event.button>0||event.target.closest('.calendar-controls,.calendar-toolbar'))return;start={id:event.pointerId,x:event.clientX,y:event.clientY,from:!!ui.calendarExpanded,handle:!!event.target.closest('.calendar-handle'),touch:event.pointerType==='touch'};},true);
+ document.addEventListener('keydown',event=>{if(event.target?.matches?.('.dm-calendar-surface')&&['PageUp','PageDown'].includes(event.key)){event.preventDefault();period(event.key==='PageDown'?1:-1);}});
+ document.addEventListener('pointerdown',event=>{const current=event.target?.closest?.('.dm-calendar-surface');if(!current||event.button>0||event.target.closest('.calendar-controls,.calendar-toolbar'))return;start={id:event.pointerId,x:event.clientX,y:event.clientY,from:!!ui.calendarExpanded,handle:!!event.target.closest('.calendar-handle'),touch:event.pointerType==='touch'};},true);
  document.addEventListener('pointermove',event=>{
   if(!start||start.id!==event.pointerId)return;const dx=event.clientX-start.x,dy=event.clientY-start.y;
   if(!drag&&Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.4){try{card()?.setPointerCapture(event.pointerId);}catch{}if(event.cancelable)event.preventDefault();return;}

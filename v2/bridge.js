@@ -13,7 +13,7 @@
 (function () {
   "use strict";
   const API = "https://flow.woosport.ru/functions/v1/soroka-app";
-  const SCRIPTS = [{"src":"./design-mode.js?v=773e8e1fa5","integrity":null},{"src":"https://unpkg.com/leaflet@1.9.4/dist/leaflet.js","integrity":"sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="},{"src":"./movie-player.js?v=0fda78d56a","integrity":null},{"src":"./saved.js?v=94c79e54e3","integrity":null},{"src":"./movie-series.js?v=c3b2324a21","integrity":null},{"src":"./movie-universes.js?v=6e01e0ad17","integrity":null},{"src":"./movie-universe-status.js?v=57999d157e","integrity":null},{"src":"./movie-universe-episodes.js?v=b491d832d1","integrity":null},{"src":"./movie-marathon-cards.js?v=fc0fd565b4","integrity":null},{"src":"./loop-deck.js?v=f80f96b70c","integrity":null},{"src":"./movie-carousel.js?v=d80c7642d1","integrity":null},{"src":"./movies.js?v=f4e511e1f2","integrity":null},{"src":"./recipes.js?v=a35bb7a125","integrity":null},{"src":"./goods.js?v=fbd22b0a88","integrity":null},{"src":"./product-wishes.js?v=b6015f6bb5","integrity":null},{"src":"./birthdays.js?v=7e4240e22b","integrity":null},{"src":"./sites.js?v=4b1ceed7a2","integrity":null},{"src":"./vpn.js?v=67f482c70e","integrity":null},{"src":"./server.js?v=e9537e8f86","integrity":null},{"src":"./pc.js?v=899d76d018","integrity":null},{"src":"./english-host.js?v=a7b54aed4e","integrity":null},{"src":"./english-sync.js?v=16d750199e","integrity":null},{"src":"./english-music-import.js?v=ab39abb2f5","integrity":null},{"src":"./english-music-media.js?v=2e1427ccc6","integrity":null},{"src":"./english-music-remote.js?v=d8fa5c03fe","integrity":null},{"src":"./english-music-quiz.js?v=5d825081b6","integrity":null},{"src":"./english-music.js?v=358535dff8","integrity":null},{"src":"./english-browser.js?v=82c8aa2b1f","integrity":null},{"src":"./english.js?v=3eb3e39583","integrity":null},{"src":"./sport-core.js?v=75ea56b79b","integrity":null},{"src":"./sport.js?v=ed0311e76b","integrity":null},{"src":"./sport-train.js?v=a4808140c6","integrity":null},{"src":"./sport-catalog-core.js?v=fceec12f29","integrity":null},{"src":"./sport-catalog.js?v=286432f99c","integrity":null},{"src":"./sport-plan.js?v=a09ba173df","integrity":null},{"src":"./sport-more.js?v=b408ed8931","integrity":null},{"src":"./sport-e8.js?v=08b295968b","integrity":null},{"src":"./sport-extra-core.js?v=e807928b25","integrity":null},{"src":"./sport-extra.js?v=12e743316f","integrity":null},{"src":"./sport-health.js?v=63dcfb9e77","integrity":null},{"src":"./sport-fingers.js?v=583a827080","integrity":null},{"src":"./sport-ai.js?v=e71074b322","integrity":null},{"src":"./sport-assistant.js?v=72a3106f65","integrity":null},{"src":"./sport-session-auto.js?v=dbf2c617b9","integrity":null},{"src":"./sport-session.js?v=28817c8812","integrity":null},{"src":"./sport-session-magic.js?v=33c526efae","integrity":null},{"src":"./sport-session-runtime.js?v=6464f538f9","integrity":null},{"src":"./sport-inline-core.js?v=c7ffa32871","integrity":null},{"src":"./sport-run.js?v=0eff6c3b5e","integrity":null},{"src":"./sport-history.js?v=0fab4473d1","integrity":null},{"src":"./sport-coach.js?v=9855ea413d","integrity":null},{"src":"./sport-tips.js?v=9452fef3a5","integrity":null},{"src":"./sport-native-clock.js?v=1357ec562e","integrity":null},{"src":"./render-queue.js?v=26c1e4610b","integrity":null},{"src":"./card-logos.js?v=52040d6e58","integrity":null},{"src":"./cards.js?v=66ad767710","integrity":null},{"src":"./card-swipe.js?v=1c084bc4c0","integrity":null},{"src":"./address-map.js?v=48c2939ebf","integrity":null},{"src":"./finance.js?v=a8ece5cfb9","integrity":null},{"src":"./vault-crypto.js?v=44894fa796","integrity":null},{"src":"./docs.js?v=8ecc60432e","integrity":null},{"src":"./more.js?v=6508313a43","integrity":null},{"src":"./capture.js?v=a841fbe2e4","integrity":null},{"src":"./holidays.js?v=707e8c4040","integrity":null},{"src":"./today-cards.js?v=659041b4d7","integrity":null},{"src":"./sections.js?v=154596c21e","integrity":null},{"src":"./packing-core.js?v=42d1c55510","integrity":null},{"src":"./packing.js?v=30074c8e0c","integrity":null},{"src":"./sheet-state.js?v=c1f2813322","integrity":null},{"src":"./task-repeat.js?v=fb04dd4907","integrity":null},{"src":"./piano/vendor/tone-midi.js?v=9165a2b3de","integrity":null},{"src":"./piano-voices.js?v=f570f34d18","integrity":null},{"src":"./piano.js?v=aa99973c44","integrity":null},{"src":"./glow-templates.js?v=4a03e3a54d","integrity":null},{"src":"./app.js?v=2e745bcde4","integrity":null},{"src":"./english-practice-core.js?v=cd3dd3b8b8","integrity":null},{"src":"./english-media-practice-core.js?v=972c83f48d","integrity":null},{"src":"./english-lyrics-practice-core.js?v=d2a35d64d9","integrity":null},{"src":"./english-lyrics-practice.js?v=34cfae11ec","integrity":null},{"src":"./english-practice.js?v=4b27961f45","integrity":null},{"src":"./english-media-practice.js?v=a8ffeafccf","integrity":null},{"src":"./english-render.js?v=4f378739e8","integrity":null},{"src":"./english-session.js?v=e0bdd2bd2e","integrity":null},{"src":"./notes.js?v=56b28a58fe","integrity":null},{"src":"./note-ink.js?v=cb15b0542c","integrity":null},{"src":"./note-editor.js?v=58ebb3cfc9","integrity":null},{"src":"./voice.js?v=5f362b7a88","integrity":null},{"src":"./task-drag.js?v=d7ce68af9e","integrity":null},{"src":"./native-window.js?v=83d2f075fe","integrity":null},{"src":"./motion.js?v=a7efad2b0b","integrity":null},{"src":"./calendar-drag.js?v=246035af96","integrity":null},{"src":"./digital-island.js?v=9f29f914e5","integrity":null},{"src":"./camera-island.js?v=06516d354d","integrity":null},{"src":"./activity-island.js?v=39e00b1b6c","integrity":null},{"src":"./nearby-card-island.js?v=1a66622019","integrity":null},{"src":"./digital-sound.js?v=3c27d0feab","integrity":null},{"src":"./digital-icons.js?v=a0f9371442","integrity":null},{"src":"./digital-pages.js?v=1b910ec7d9","integrity":null},{"src":"./digital-collections.js?v=c4a73db58b","integrity":null},{"src":"./digital-directory.js?v=eeae6874cc","integrity":null},{"src":"./digital-services.js?v=2613a0e587","integrity":null},{"src":"./digital-workspaces.js?v=1409e7ff79","integrity":null},{"src":"./digital-learning.js?v=d0f369f539","integrity":null},{"src":"./english-presentation.js?v=3661411c43","integrity":null},{"src":"./english-presentation-install.js?v=e10a978901","integrity":null},{"src":"./digital-runtime.js?v=8d83eb8b8e","integrity":null},{"src":"./digital-brand.js?v=04dbf9134c","integrity":null},{"src":"./assistant-commands.js?v=9f1c6e9e87","integrity":null},{"src":"./digital-assistant.js?v=cf1c615ae9","integrity":null},{"src":"./digital-assistant-visual.js?v=355f1a42e0","integrity":null},{"src":"./digital-controls.js?v=1815e251e8","integrity":null},{"src":"./digital-effects.js?v=2e67b24ff8","integrity":null},{"src":"./digital-ecosystem.js?v=49d12e4792","integrity":null},{"src":"./native-island.js?v=867a903460","integrity":null},{"src":"./digital-plan.js?v=443c8f5d01","integrity":null},{"src":"./digital-films.js?v=620f175873","integrity":null},{"src":"./digital-entry.js?v=b29c750388","integrity":null},{"src":"./digital-pickers.js?v=469a7f5c5a","integrity":null},{"src":"./glow-plan.js?v=da79bac2ec","integrity":null},{"src":"./glow-saved.js?v=48714d73de","integrity":null},{"src":"./glow-saved-cats.js?v=588f4e3fdc","integrity":null},{"src":"./glow-saved-more.js?v=5e44d2cd75","integrity":null},{"src":"./glow-add.js?v=8c5d0b6415","integrity":null},{"src":"./glow-marnew.js?v=fe94d33c84","integrity":null},{"src":"./glow-directory.js?v=1460fdaef3","integrity":null},{"src":"./glow-settings.js?v=aca72e6cdd","integrity":null},{"src":"./glow-motion.js?v=09dfca5e90","integrity":null}];
+  const SCRIPTS = [{"src":"./design-mode.js?v=773e8e1fa5","integrity":null},{"src":"https://unpkg.com/leaflet@1.9.4/dist/leaflet.js","integrity":"sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="},{"src":"./movie-player.js?v=0fda78d56a","integrity":null},{"src":"./saved.js?v=8a5b892f94","integrity":null},{"src":"./movie-series.js?v=c3b2324a21","integrity":null},{"src":"./movie-universes.js?v=6e01e0ad17","integrity":null},{"src":"./movie-universe-status.js?v=57999d157e","integrity":null},{"src":"./movie-universe-episodes.js?v=b491d832d1","integrity":null},{"src":"./movie-marathon-cards.js?v=fc0fd565b4","integrity":null},{"src":"./loop-deck.js?v=f80f96b70c","integrity":null},{"src":"./movie-carousel.js?v=d80c7642d1","integrity":null},{"src":"./movies.js?v=f4e511e1f2","integrity":null},{"src":"./recipes.js?v=a35bb7a125","integrity":null},{"src":"./goods.js?v=fbd22b0a88","integrity":null},{"src":"./product-wishes.js?v=16106d3f7b","integrity":null},{"src":"./birthdays.js?v=7e4240e22b","integrity":null},{"src":"./sites.js?v=4b1ceed7a2","integrity":null},{"src":"./vpn.js?v=67f482c70e","integrity":null},{"src":"./server.js?v=e9537e8f86","integrity":null},{"src":"./pc.js?v=899d76d018","integrity":null},{"src":"./english-host.js?v=a7b54aed4e","integrity":null},{"src":"./english-sync.js?v=16d750199e","integrity":null},{"src":"./english-music-import.js?v=ab39abb2f5","integrity":null},{"src":"./english-music-media.js?v=2e1427ccc6","integrity":null},{"src":"./english-music-remote.js?v=d8fa5c03fe","integrity":null},{"src":"./english-music-quiz.js?v=5d825081b6","integrity":null},{"src":"./english-music.js?v=358535dff8","integrity":null},{"src":"./english-browser.js?v=82c8aa2b1f","integrity":null},{"src":"./english.js?v=3eb3e39583","integrity":null},{"src":"./sport-core.js?v=75ea56b79b","integrity":null},{"src":"./sport.js?v=ed0311e76b","integrity":null},{"src":"./sport-train.js?v=a4808140c6","integrity":null},{"src":"./sport-catalog-core.js?v=fceec12f29","integrity":null},{"src":"./sport-catalog.js?v=286432f99c","integrity":null},{"src":"./sport-plan.js?v=a09ba173df","integrity":null},{"src":"./sport-more.js?v=b408ed8931","integrity":null},{"src":"./sport-e8.js?v=08b295968b","integrity":null},{"src":"./sport-extra-core.js?v=e807928b25","integrity":null},{"src":"./sport-extra.js?v=12e743316f","integrity":null},{"src":"./sport-health.js?v=63dcfb9e77","integrity":null},{"src":"./sport-fingers.js?v=583a827080","integrity":null},{"src":"./sport-ai.js?v=e71074b322","integrity":null},{"src":"./sport-assistant.js?v=72a3106f65","integrity":null},{"src":"./sport-session-auto.js?v=dbf2c617b9","integrity":null},{"src":"./sport-session.js?v=28817c8812","integrity":null},{"src":"./sport-session-magic.js?v=33c526efae","integrity":null},{"src":"./sport-session-runtime.js?v=6464f538f9","integrity":null},{"src":"./sport-inline-core.js?v=c7ffa32871","integrity":null},{"src":"./sport-run.js?v=0eff6c3b5e","integrity":null},{"src":"./sport-history.js?v=0fab4473d1","integrity":null},{"src":"./sport-coach.js?v=9855ea413d","integrity":null},{"src":"./sport-tips.js?v=9452fef3a5","integrity":null},{"src":"./sport-native-clock.js?v=1357ec562e","integrity":null},{"src":"./render-queue.js?v=1b946a5265","integrity":null},{"src":"./card-logos.js?v=52040d6e58","integrity":null},{"src":"./cards.js?v=66ad767710","integrity":null},{"src":"./card-swipe.js?v=1c084bc4c0","integrity":null},{"src":"./address-map.js?v=48c2939ebf","integrity":null},{"src":"./finance.js?v=a2f1416c44","integrity":null},{"src":"./vault-crypto.js?v=44894fa796","integrity":null},{"src":"./docs.js?v=8ecc60432e","integrity":null},{"src":"./more.js?v=6508313a43","integrity":null},{"src":"./capture.js?v=ac3b1fdc0b","integrity":null},{"src":"./holidays.js?v=707e8c4040","integrity":null},{"src":"./today-cards.js?v=659041b4d7","integrity":null},{"src":"./sections.js?v=154596c21e","integrity":null},{"src":"./packing-core.js?v=42d1c55510","integrity":null},{"src":"./packing.js?v=30074c8e0c","integrity":null},{"src":"./sheet-state.js?v=c1f2813322","integrity":null},{"src":"./task-repeat.js?v=fb04dd4907","integrity":null},{"src":"./piano/vendor/tone-midi.js?v=9165a2b3de","integrity":null},{"src":"./piano-voices.js?v=f570f34d18","integrity":null},{"src":"./piano.js?v=aa99973c44","integrity":null},{"src":"./glow-templates.js?v=4a03e3a54d","integrity":null},{"src":"./app.js?v=8c92c58b06","integrity":null},{"src":"./english-practice-core.js?v=cd3dd3b8b8","integrity":null},{"src":"./english-media-practice-core.js?v=972c83f48d","integrity":null},{"src":"./english-lyrics-practice-core.js?v=d2a35d64d9","integrity":null},{"src":"./english-lyrics-practice.js?v=34cfae11ec","integrity":null},{"src":"./english-practice.js?v=4b27961f45","integrity":null},{"src":"./english-media-practice.js?v=a8ffeafccf","integrity":null},{"src":"./english-render.js?v=4f378739e8","integrity":null},{"src":"./english-session.js?v=e0bdd2bd2e","integrity":null},{"src":"./notes.js?v=56b28a58fe","integrity":null},{"src":"./note-ink.js?v=cb15b0542c","integrity":null},{"src":"./note-editor.js?v=58ebb3cfc9","integrity":null},{"src":"./voice.js?v=5f362b7a88","integrity":null},{"src":"./task-drag.js?v=c3746c79b1","integrity":null},{"src":"./native-window.js?v=83d2f075fe","integrity":null},{"src":"./motion.js?v=a7efad2b0b","integrity":null},{"src":"./calendar-drag.js?v=45a730f239","integrity":null},{"src":"./digital-island.js?v=9f29f914e5","integrity":null},{"src":"./camera-island.js?v=06516d354d","integrity":null},{"src":"./activity-island.js?v=39e00b1b6c","integrity":null},{"src":"./nearby-card-island.js?v=1a66622019","integrity":null},{"src":"./digital-sound.js?v=3c27d0feab","integrity":null},{"src":"./digital-icons.js?v=a0f9371442","integrity":null},{"src":"./digital-pages.js?v=1b910ec7d9","integrity":null},{"src":"./digital-collections.js?v=c4a73db58b","integrity":null},{"src":"./digital-directory.js?v=eeae6874cc","integrity":null},{"src":"./digital-services.js?v=2613a0e587","integrity":null},{"src":"./digital-workspaces.js?v=1409e7ff79","integrity":null},{"src":"./digital-learning.js?v=7917344db8","integrity":null},{"src":"./english-presentation.js?v=3661411c43","integrity":null},{"src":"./english-presentation-install.js?v=e10a978901","integrity":null},{"src":"./digital-runtime.js?v=8d83eb8b8e","integrity":null},{"src":"./digital-brand.js?v=04dbf9134c","integrity":null},{"src":"./assistant-commands.js?v=9f1c6e9e87","integrity":null},{"src":"./digital-assistant.js?v=cf1c615ae9","integrity":null},{"src":"./digital-assistant-visual.js?v=355f1a42e0","integrity":null},{"src":"./digital-controls.js?v=1815e251e8","integrity":null},{"src":"./digital-effects.js?v=2e67b24ff8","integrity":null},{"src":"./digital-ecosystem.js?v=49d12e4792","integrity":null},{"src":"./native-island.js?v=867a903460","integrity":null},{"src":"./digital-plan.js?v=443c8f5d01","integrity":null},{"src":"./digital-films.js?v=620f175873","integrity":null},{"src":"./digital-entry.js?v=f3c59aea1d","integrity":null},{"src":"./digital-pickers.js?v=469a7f5c5a","integrity":null},{"src":"./glow-plan.js?v=da79bac2ec","integrity":null},{"src":"./glow-saved.js?v=48714d73de","integrity":null},{"src":"./glow-saved-cats.js?v=588f4e3fdc","integrity":null},{"src":"./glow-saved-more.js?v=5e44d2cd75","integrity":null},{"src":"./glow-add.js?v=8c5d0b6415","integrity":null},{"src":"./glow-marnew.js?v=fe94d33c84","integrity":null},{"src":"./glow-directory.js?v=1460fdaef3","integrity":null},{"src":"./glow-settings.js?v=aca72e6cdd","integrity":null},{"src":"./glow-motion.js?v=09dfca5e90","integrity":null}];
   const HEADLESS = window.FLOW_HEADLESS_PLANNER === true;
   const tg = window.Telegram && window.Telegram.WebApp;
   const root = document.getElementById("app");
@@ -50,12 +50,45 @@
   let widgetNoteTarget=widgetLaunchNote(),widgetNoteIntent=null,widgetNoteRead=null,widgetNoteReadToken=null,warmWidgetSnapshot=null,widgetSnapshotWrites=0;
   const DELTA = new Set(["planner_snapshot", "planner_sync", "income_split"]);
   let lastFull = null;
-  function remember(full) { if (full && full.__hashes) lastFull = JSON.parse(JSON.stringify(full)); }
-  function expand(answer) {
+  let lastFullRows = null;
+  const cloneSnapshot = (value) => typeof structuredClone === "function" ? structuredClone(value) : JSON.parse(JSON.stringify(value));
+  function remember(full) { if (full && full.__hashes) { lastFull = cloneSnapshot(full); lastFullRows = null; } }
+  // Большие разделы-списки (фильмы ~300 КБ) — построчно: серверу уходят отпечатки строк,
+  // в ответе неизменённые строки — «#отпечаток», их берём из своей копии. Отпечаток — тот же FNV,
+  // что в supabase/functions/_shared/snapshot-delta.ts.
+  function rowFingerprint(text) {
+    let h1 = 0x811c9dc5, h2 = 0x01000193;
+    for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822519); }
+    return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + text.length.toString(36);
+  }
+  function snapshotRows(full) {
+    const rows = {}, maps = {};
+    for (const [top, value] of Object.entries(full || {})) {
+      const entries = (top === "saved" || top === "finance") && value && typeof value === "object" && !Array.isArray(value)
+        ? Object.entries(value).map(([sub, inner]) => [`${top}.${sub}`, inner]) : [[top, value]];
+      for (const [key, list] of entries) {
+        if (!Array.isArray(list) || list.length < 40 || list.length > 5000) continue;
+        const map = new Map();
+        for (const row of list) map.set(rowFingerprint(JSON.stringify(row ?? null)), row);
+        rows[key] = [...map.keys()]; maps[key] = map;
+      }
+    }
+    return { rows, maps };
+  }
+  function expand(answer, rowMaps = null) {
     if (!answer || !answer.__partial) return answer;
     if (!lastFull) throw new Error("server");
-    const full = JSON.parse(JSON.stringify(lastFull));
-    for (const [key, value] of Object.entries(answer.parts || {})) {
+    const full = cloneSnapshot(lastFull);
+    for (let [key, value] of Object.entries(answer.parts || {})) {
+      if (value && typeof value === "object" && Array.isArray(value.__rows)) {
+        const map = rowMaps?.[key];
+        if (!map) throw new Error("server");
+        value = value.__rows.map(row => {
+          if (typeof row !== "string") return row;
+          if (!row.startsWith("#") || !map.has(row.slice(1))) throw new Error("server");
+          return cloneSnapshot(map.get(row.slice(1)));
+        });
+      }
       const dot = key.indexOf(".");
       if (dot > 0) { const top = key.slice(0, dot); full[top] = full[top] || {}; full[top][key.slice(dot + 1)] = value; }
       else full[key] = value;
@@ -100,7 +133,12 @@
     const noteHint=["planner_snapshot","planner_sync"].includes(body.action)?widgetNoteTarget:null;
     if(noteHint)body={...body,noteId:noteHint};
     // Снимок по частям: отпечатки того, что уже есть, — в ответ только изменившееся.
-    if (DELTA.has(body.action) && lastFull && lastFull.__hashes) body = { ...body, have: lastFull.__hashes };
+    let rowMaps = null;
+    if (DELTA.has(body.action) && lastFull && lastFull.__hashes) {
+      const own = lastFullRows || (lastFullRows = snapshotRows(lastFull));
+      rowMaps = own.maps;
+      body = { ...body, have: lastFull.__hashes, ...(Object.keys(own.rows).length ? { haveRows: own.rows } : {}) };
+    }
     const payload = JSON.stringify(init ? { initData: init, ...body } : { device, ...body });
     const snapshotWrite=DELTA.has(body.action)&&body.action!=="planner_snapshot";
     if(snapshotWrite)widgetSnapshotWrites++;
@@ -115,7 +153,12 @@
         assertEnglishBinding();
         // PC queue commands have no request receipt. A second transport could
         // enqueue the same shutdown/render operation after a lost first reply.
-        if(plannerBinding?.module==='pc'&&body.op==='send'||plannerBinding?.module==='vault2_save'&&body.id==null){const uncertain=new Error(body.action==='pc'?'pc_delivery_unconfirmed':'vault_delivery_unconfirmed');uncertain.uncertain=true;throw uncertain;}
+        const scopedAction=plannerBinding?.module;
+        const unconfirmed=scopedAction==='pc'&&body.op==='send'?'pc_delivery_unconfirmed'
+          :['vault2_save','docs_save'].includes(scopedAction)&&body.id==null?'vault_delivery_unconfirmed'
+          :scopedAction==='vpn'&&['restart','server-action'].includes(body.op)?'server_delivery_unconfirmed'
+          :scopedAction==='english'&&body.op==='browserpair'?'browser_pairing_unconfirmed':'';
+        if(unconfirmed){const uncertain=new Error(unconfirmed);uncertain.uncertain=true;throw uncertain;}
         // Сеть окна не пускает (а уведомления с телефона доходят) — повторяем
         // запрос сетью Android-приложения и дальше ходим так же.
         if (canNative) {
@@ -144,11 +187,18 @@
         const current=await call({action:"planner_snapshot"},timeout,noteRefreshes+1,widgetRead);
         return current;
       }
-      if (body.action === "planner_snapshot") { const full = expand(json); remember(full); return full; }
-      if (DELTA.has(body.action) && json.snapshot) { json.snapshot = expand(json.snapshot); remember(json.snapshot); }
+      if (body.action === "planner_snapshot") { const full = expand(json, rowMaps); remember(full); return full; }
+      if (DELTA.has(body.action) && json.snapshot) { json.snapshot = expand(json.snapshot, rowMaps); remember(json.snapshot); }
       return json;
     } catch (error) {
-      if(!plannerBinding&&!englishBinding?.plannerRead&&error?.message!=="note-read-cancelled"&&error?.message!=="list_image_owner_changed"&&!speechSignal?.aborted)noteFailure(body.action, error, Date.now() - started);
+      const ignoredFailure = error?.message === "note-read-cancelled"
+        || error?.message === "list_image_owner_changed"
+        || error?.message === "english_owner_changed"
+        || error?.message === "planner_owner_changed"
+        || error?.message === "app-hidden"
+        || error?.message === "english_speech_cancelled"
+        || error?.message === "assistant_speech_cancelled";
+      if(!plannerBinding&&!englishBinding?.plannerRead&&!ignoredFailure&&!speechSignal?.aborted)noteFailure(body.action, error, Date.now() - started);
       throw error;
     } finally {
       if(snapshotWrite)widgetSnapshotWrites--;
@@ -260,7 +310,7 @@
     if (!window.sorokaEnglishSession) window.sorokaEnglishSession = window.flowEnglishHost.create(englishAuthSource);
     await confirmEnglishAuth();
   }
-  for (const name of ['focus','pageshow','online']) window.addEventListener(name, () => { englishDenied=false; confirmEnglishAuth(); });
+  for (const name of ['focus','pageshow','online']) window.addEventListener(name, () => { if (name === 'online') useNative = false; englishDenied=false; confirmEnglishAuth(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) revokeEnglishAuth(); else { englishDenied=false; confirmEnglishAuth(); } });
   // End of the private English authorization adapter.
 
@@ -298,6 +348,7 @@
       if (!answer.text) throw new Error("no_answer");
       return answer.text;
     });
+  window.sorokaSummarizeMaterial = (ref) => call({ action: "material_summary", ref }, 75000);
   window.sorokaPackingGenerate = (config, existingItems) =>
     call({ action: "packing_generate", config, existingItems }, 70000);
   window.sorokaPackingMemory = (op = "list", id) => call({ action: "packing_memory", op, id });
@@ -748,6 +799,7 @@
   };
   window.sorokaResume = (options = {}) => {
     nativeSuspended=false;
+    useNative=false;
     englishDenied=false; confirmEnglishAuth();
     if(HEADLESS){window.dispatchEvent(new CustomEvent('flow:resume',{detail:{refresh:options?.refresh!==false}}));return;}
     if(typeof resumeProductWish==='function') resumeProductWish();
@@ -989,13 +1041,13 @@
     biometricPending.delete(id); clearTimeout(pending.timer);
     if (ok) pending.resolve(value); else pending.reject(new Error(value === "cancel" ? "biometric_cancel" : "biometric_unavailable"));
   };
-  function biometricRequest(master) {
+  function biometricRequest(master, binding = biometricBinding()) {
     return new Promise((resolve, reject) => {
       if (biometricPending.size) { reject(new Error("biometric_busy")); return; }
       const id = crypto.randomUUID().replaceAll("-", "");
       const timer = setTimeout(() => { biometricPending.delete(id); reject(new Error("biometric_unavailable")); }, 90000);
       biometricPending.set(id, { resolve, reject, timer });
-      try { window.SorokaNative.vaultBiometric(id, biometricBinding(), master || "", master !== undefined); }
+      try { window.SorokaNative.vaultBiometric(id, binding, master || "", master !== undefined); }
       catch { window.__flowBiometric(id, false, "unavailable"); }
     });
   }
@@ -1090,6 +1142,7 @@
   }
 
   window.sorokaOpenFile = (item) => openFile(item);
+  window.sorokaSendSavedFile = (ref) => call({ action: "planner_send", ref });
   window.sorokaMovieSeries = ref => call({ action: "movie_series", ref }, 35000);
   window.sorokaUniverse = (action, fields = {}) => call({ ...fields, action: `universe_${action}` }, action === "order" ? 85000 : action === "hook" ? 60000 : 50000);
   window.sorokaMovieFind = query => call({ action: "movie_find", query }, 65000);
@@ -2600,6 +2653,22 @@
   window.sorokaPlannerSession=Object.freeze({
     owner(){const token=observePlannerOwner();return document.hidden||nativeSuspended?null:token;},
     isCurrent:currentPlannerOwner,
+    async snapshotKey(token) {
+      if (!currentPlannerOwner(token)) throw Error('planner_owner_changed');
+      const { initData, device } = plannerOwners.get(token);
+      const bytes = new TextEncoder().encode(JSON.stringify(['flow-start-key-v1', initData, device]));
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      if (!currentPlannerOwner(token)) throw Error('planner_owner_changed');
+      return crypto.subtle.importKey('raw', digest, 'AES-GCM', false, ['encrypt', 'decrypt']);
+    },
+    async snapshotOwner(token) {
+      if (!currentPlannerOwner(token)) throw Error('planner_owner_changed');
+      const { initData, device } = plannerOwners.get(token);
+      const bytes = new TextEncoder().encode(JSON.stringify(['flow-plan-offline-v1', initData, device]));
+      const hash = await crypto.subtle.digest('SHA-256', bytes);
+      if (!currentPlannerOwner(token)) throw Error('planner_owner_changed');
+      return Array.from(new Uint8Array(hash), value => value.toString(16).padStart(2, '0')).join('');
+    },
     subscribe(listener){plannerListeners.add(listener);return()=>plannerListeners.delete(listener);},
     async englishSession(token){
       if(!currentPlannerOwner(token))throw Error('planner_owner_changed');
@@ -2608,7 +2677,7 @@
       return window.sorokaEnglishSession;
     },
     async moduleSession(token,module){
-      const operations={assistant:['turn','dial','confirm_delete','speech','apply_operations','command_status'],piano:['progress_load','progress_save','composition_list','composition_get','composition_import'],sport:['load','patch','import'],pc:['state','send','result'],vpn:['summary','links','create','disable','enable','delete','rename','exceptions','restart','server','server-action','server-settings','service-route'],vault:['state','setup','rewrap','list','get','save','delete'],movies:['movie_find','movie_reco_get','movie_recommend','movie_similar','movie_card','movie_facts']};
+      const operations={assistant:['turn','dial','confirm_delete','speech','apply_operations','command_status'],piano:['progress_load','progress_save','composition_list','composition_get','composition_import','status','review','reply','speak','transcribe'],sport:['load','patch','import','consult','generate','generation','cancel_generation','activate_generation','read_session_plans','read_session','list_sessions','start_session','apply_session_events','complete_session','edit_set_results','session_feedback','analysis_settings','analysis_status','analysis_confirm','analysis_retry','analysis_revert','health_session','health_link','schedule_status','schedule_shift','schedule_swap','adapt_workout','restore_workout','day_build','day_status','day_avoid'],englishVoice:['transcribe'],pc:['state','send','result'],vpn:['summary','links','create','disable','enable','delete','rename','exceptions','restart','server','server-action','server-settings','service-route'],vault:['state','setup','rewrap','list','get','save','delete'],docs:['list','get','save','delete'],browser:['browserdevices','browserpair','browserrevoke'],movies:['movie_find','movie_reco_get','movie_recommend','movie_similar','movie_card','movie_facts','series_fill'],render_share:['create'],packing:['generate','memory']};
       if(!Object.hasOwn(operations,module)||!currentPlannerOwner(token))throw Error('planner_owner_changed');
       const scope=await window.sorokaPlannerSession.scope(token),credentials=plannerOwners.get(token);
       if(!currentPlannerOwner(token))throw Error('planner_owner_changed');
@@ -2637,19 +2706,41 @@
         })();
         vaultCleanupJob=job;void job.finally(()=>{if(vaultCleanupJob===job)vaultCleanupJob=null;}).catch(()=>{});return job;
       };
-      return Object.freeze({owner,isCurrent:()=>currentPlannerOwner(token),subscribe(listener){if(typeof listener!=='function')throw Error('provider_listener_required');plannerListeners.add(listener);return()=>plannerListeners.delete(listener);},...(module==='vault'?{clearDeviceAccess}:{}),async request(op,args={},options={}){
+      const biometric = async (op, master) => {
+        const native=window.SorokaNative,binding=vaultBinding(vaultLastState);
+        const check=()=>{if(!currentPlannerOwner(token)||native!==window.SorokaNative||binding!==vaultBinding(vaultLastState))throw Error('planner_owner_changed');};
+        check();
+        if(!binding||typeof native?.vaultBiometricState!=='function')return {available:false,enrolled:false};
+        const state=()=>JSON.parse(native.vaultBiometricState(binding)||'{}');
+        if(op==='state')return state();
+        if(op==='clear'){native.vaultBiometricClear();check();return state();}
+        if(op==='read'&&state().enrolled!==true||op==='save'&&typeof master!=='string'||!['read','save'].includes(op))throw Error('biometric_unavailable');
+        const answer=await biometricRequest(op==='save'?master:undefined,binding);check();
+        return op==='save'?state():answer;
+      };
+      return Object.freeze({owner,isCurrent:()=>currentPlannerOwner(token),subscribe(listener){if(typeof listener!=='function')throw Error('provider_listener_required');plannerListeners.add(listener);return()=>plannerListeners.delete(listener);},...(module==='vault'?{clearDeviceAccess,biometric}:{}),async request(op,args={},options={}){
         if(options.signal&&(module!=='assistant'||op!=='speech'))throw Error('speech_abort_read_only');
         if(!currentPlannerOwner(token))throw Error('planner_owner_changed');
         if(!operations[module].includes(op)||!args||typeof args!=='object'||Array.isArray(args))throw Error('provider_operation_unavailable');
-        const action=module==='vault'?'vault2_'+op:module==='movies'?op:module,binding={...credentials,module:action,isCurrent:()=>currentPlannerOwner(token),...(options.signal?{signal:options.signal}:{})};
+        const action=module==='vault'?'vault2_'+op:module==='docs'?'docs_'+op:module==='packing'?'packing_'+op:module==='browser'?'english':module==='movies'?op:module==='englishVoice'?'voice_text':module,binding={...credentials,module:action,isCurrent:()=>currentPlannerOwner(token),...(options.signal?{signal:options.signal}:{})};
+        if(module==='browser'&&op==='browserrevoke'&&!/^[0-9a-f-]{36}$/i.test(args.id||''))throw Error('provider_operation_unavailable');
         let command=module==='pc'?{action:'pc',op,...(op==='send'?{cmd:args.cmd,args:structuredClone(args.args||{})}:op==='result'?{id:args.id}:{})}:{action:module,op,args:structuredClone(args)};
-        if(module==='vault'||module==='movies'){const fields=module==='vault'?{state:[],list:[],get:['id'],delete:['id'],save:['id','service','envelope'],setup:['publicKey','wrappedKey','salt','iterations'],rewrap:['wrappedKey','salt','iterations']}[op]:['query','ref','title','original_title','year','kind','genre'];command={action};for(const name of fields)if(Object.hasOwn(args,name))command[name]=structuredClone(args[name]);}
+        if(module==='englishVoice'){
+          if(typeof args.audio!=='string'||args.audio.length>1_350_000||!/^UklGR[A-Za-z0-9+/]+={0,2}$/.test(args.audio))throw Error('english_voice_audio_invalid');
+          command={action,audio:args.audio,format:'wav'};
+        }
+        if(module==='packing')command=op==='generate'?{action,config:structuredClone(args.config),existingItems:structuredClone(args.existingItems||[])}:{action,op:args.op==='forget'?'forget':'list',...(args.op==='forget'?{id:String(args.id||'')}:{})};
+        if(module==='render_share')command={action,args:{op,jobId:args.jobId,requestId:args.requestId,label:args.label}};
+        if(module==='browser')command={action,op,args:op==='browserrevoke'?{id:args.id}:{},englishOwnerProtocol:2,englishOwnerScope:owner.scope};
+        if(module==='vault'||module==='movies'){const fields=module==='vault'?{state:[],list:[],get:['id'],delete:['id'],save:['id','service','envelope'],setup:['publicKey','wrappedKey','salt','iterations'],rewrap:['wrappedKey','salt','iterations']}[op]:['query','ref','id','title','original_title','year','kind','genre'];command={action};for(const name of fields)if(Object.hasOwn(args,name))command[name]=structuredClone(args[name]);}
+        if(module==='docs'){const fields={list:[],get:['id'],delete:['id'],save:['id','kind','title','envelope','if_updated_at','import_ids']}[op];command={action};for(const name of fields)if(Object.hasOwn(args,name))command[name]=structuredClone(args[name]);}
         if(module==='vault'&&op==='rewrap'){
           const oldBinding=vaultBinding(vaultLastState);if(!oldBinding||oldBinding.length>2000)throw Error('vault_cleanup_state_required');
           vaultRewrap={oldBinding,publicX:vaultLastState.publicKey.x,publicY:vaultLastState.publicKey.y,wrappedKey:command.wrappedKey,salt:command.salt,iterations:command.iterations,readback:false};
         }
         const cleanupAttempt=vaultRewrap;
-        const answer=await call(command,module==='assistant'?35000:module==='movies'?(op==='movie_find'?65000:op==='movie_similar'?75000:30000):module==='pc'||module==='vpn'||module==='sport'&&op==='import'?30000:20000,0,null,null,null,binding);
+        const longPiano=module==='piano'&&['review','reply','speak','transcribe'].includes(op);
+        const answer=await call(command,module==='englishVoice'||module==='packing'&&op==='generate'?70000:module==='docs'||longPiano||module==='sport'&&op==='consult'?60000:module==='assistant'?35000:module==='movies'?(op==='movie_find'?65000:op==='movie_similar'?75000:30000):module==='pc'||module==='vpn'||module==='sport'&&op==='import'?30000:20000,0,null,null,null,binding);
         if(module==='assistant'&&(answer?.created?.length||answer?.deleted?.length||answer?.updated?.length)&&currentPlannerOwner(token)&&base&&!flying&&!refreshing&&!diff(base,data).length){
           const prior=base;const assistantRefresh=call({action:'planner_snapshot'},60000,0,null,null,null,{...credentials,isCurrent:()=>currentPlannerOwner(token)}).then(snapshot=>{if(currentPlannerOwner(token)&&base===prior&&!flying&&!diff(base,data).length)adopt(snapshot,{},[]);}).catch(()=>{});if(answer.actions?.some(action=>action.kind==='open_record'))await assistantRefresh;
         }
@@ -2675,6 +2766,12 @@
       const credentials=plannerOwners.get(token),binding={...credentials,isCurrent:()=>currentPlannerOwner(token)};
       const command=body.action==='planner_sync'?{action:'planner_sync',changes:structuredClone(body.changes)}:{action:'planner_snapshot'};
       return call(command,60000,0,null,null,null,binding);
+    },
+    async incomeSplit(token,ids,apply){
+      if(!currentPlannerOwner(token))throw Error('planner_owner_changed');
+      if(!Array.isArray(ids)||ids.length!==1||!/^tx:[1-9]\d*$/.test(ids[0]))throw Error('planner_income_required');
+      const credentials=plannerOwners.get(token),binding={...credentials,module:'income_split',isCurrent:()=>currentPlannerOwner(token)};
+      return call({action:'income_split',ids:[ids[0]],apply:apply===true},30000,0,null,null,null,binding);
     }
   });
   for(const event of ['focus','pageshow','flow:resume'])window.addEventListener(event,observePlannerOwner);
