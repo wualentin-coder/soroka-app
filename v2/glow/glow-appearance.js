@@ -220,11 +220,14 @@
   let clipFailed = false;
   let motionSheet;
   let frame = 0;
+  let lastBlurDraw = 0;
   let suspended = false;
+  const isAndroid = document.documentElement.hasAttribute('data-glow-android');
   const hasVideoCallback = typeof video.requestVideoFrameCallback === 'function';
   const motionAllowed = () => !document.hidden && !suspended && !phone.classList.contains('calm')
+    && !phone.classList.contains('kbon') && !phone.classList.contains('assisting')
     && (document.documentElement.dataset.motion === 'on' || !reducedMotion.matches);
-  const videoCanvasWidth = document.documentElement.hasAttribute('data-glow-android') ? 164 : 280;
+  const videoCanvasWidth = isAndroid ? 164 : 280;
 
   function displayFrame(next) {
     if (layer.dataset.frame !== next) layer.dataset.frame = next;
@@ -264,7 +267,15 @@
       frame = 0;
     }
     if (shouldDraw && !frame) {
-      const draw = () => { frame = 0; paintBackground(); followVideo(); };
+      const draw = now => {
+        frame = 0;
+        const ts = typeof now === 'number' ? now : performance.now();
+        if (!isAndroid || ts - lastBlurDraw >= 64) {
+          lastBlurDraw = ts;
+          paintBackground();
+        }
+        followVideo();
+      };
       frame = hasVideoCallback ? video.requestVideoFrameCallback(draw) : requestAnimationFrame(draw);
     }
   }

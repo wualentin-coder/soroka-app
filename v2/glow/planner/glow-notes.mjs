@@ -382,11 +382,13 @@ $('#imenu').addEventListener('click', async event => {
   const opened = draft;
   if (!button || !opened || curId() !== 'note') return;
   event.stopImmediatePropagation();
+  const savedRange = window._imenuRange;
+  window._imenuRange = null;
   imenu(false);
   if (opened.improving || opened.pending) return;
   const scope = getSelection();
-  const selection = scope.rangeCount && !scope.isCollapsed && opened.body.contains(scope.getRangeAt(0).commonAncestorContainer)
-    ? scope.getRangeAt(0).cloneRange() : null;
+  const selection = (scope.rangeCount && !scope.isCollapsed && opened.body.contains(scope.getRangeAt(0).commonAncestorContainer)
+    ? scope.getRangeAt(0).cloneRange() : null) || (savedRange && opened.body.contains(savedRange.commonAncestorContainer) ? savedRange : null);
   const original = serialize(opened.body);
   const text = selection?.toString() || noteInk.unpack(original).body;
   if (!text.trim()) { toast('Введите текст заметки'); return; }

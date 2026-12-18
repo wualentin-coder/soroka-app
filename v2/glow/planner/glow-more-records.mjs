@@ -221,6 +221,7 @@ export function connectMoreRecords({ snapshot, write, resolve, editEntry, addPro
         if (button) { closeSy(); go(button.dataset.openMore); }
       };
       render();
+      kbFocus(input);
     });
   }
 

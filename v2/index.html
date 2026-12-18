@@ -1611,7 +1611,7 @@ html[data-glow-android] #fsscrim{background:color-mix(in srgb,var(--ink) 86%,tra
 .nstar.open svg{transform:rotate(45deg) scale(1.12)}
 .nstar.open .rays{opacity:1}
 .imenu{position:absolute;left:50%;width:252px;margin-left:-126px;bottom:calc(16px + var(--kb) + 64px + 14px);z-index:32;padding:10px 6px 6px;border-radius:26px;
-  max-height:calc(100% - var(--kb) - 112px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
+  max-height:calc(100% - var(--kb) - 144px - env(safe-area-inset-top, 0px));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
   background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(255,255,255,.03) 45%,rgba(255,255,255,.05)),rgba(18,16,24,.72);
   backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.06),0 24px 60px rgba(0,0,0,.5),0 18px 40px -20px color-mix(in srgb,var(--a3) 60%,transparent);
@@ -3175,7 +3175,7 @@ html[data-glow-release][data-glow-android] .isl{top:clamp(2px,calc(env(safe-area
 .star .ssh{mix-blend-mode:screen}
 .phone.calm .star svg,.phone.calm .star .rays{animation:none}
 </style>
-<script src="./glow/glow-android.js?v=6920793c73"></script>
+<script src="./glow/glow-android.js?v=6aad8f35a1"></script>
 <script>
 if ("serviceWorker" in navigator && !document.documentElement.hasAttribute("data-flow-offline-shell")) {
   let timer;
@@ -4709,7 +4709,8 @@ const TASKS=[td('Отправить счёт клиенту',-2,'p1'),td('Зап
   td('Оплатить интернет',0,null,1),td('Согласовать шрифты',-1,'p1',1),td('Заказать штору',-3,'p2',1)];
 S.tf='all';
 const TF=[['all','Все'],['late','Просрочено'],['dated','С датой'],['undated','Без даты'],['done','Готово']];
-const dLabel=d=>d==null?'Без срока':d<0?`${-d} ${-d===1?'день':-d<5?'дня':'дней'} назад`:d===0?'Сегодня':d===1?'Завтра':dayIn(d).toLocaleDateString('ru',{day:'numeric',month:'short'}).replace('.','');
+const dRu=n=>n%10===1&&n%100!==11?'день':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'дня':'дней';
+const dLabel=d=>d==null?'Без срока':d<0?`${-d} ${dRu(-d)} назад`:d===0?'Сегодня':d===1?'Завтра':dayIn(d).toLocaleDateString('ru',{day:'numeric',month:'short'}).replace('.','');
 function taskRow(x,j,noP){const p=projById(x.p),late=!x.done&&x.d!=null&&x.d<0;
   return `<div class="trow in${x.done?' done':''}${late?' late':''}" data-task="${x.id}" style="--c:${p?p.c[0]:'var(--a3)'};animation-delay:${j*30}ms">
     <button class="chk" data-tchk aria-label="${x.done?'Вернуть':'Выполнено'}: ${esc2(x.t)}">${ic.check}</button>
@@ -7884,7 +7885,9 @@ function revealCaret(){const sc=$('.screen[data-s="note"]'),rect=caretRect();if(
   const im=$('#imenu'),star=$('.nstar',tool);
   window.imenu=on=>{
     if(on){const s=getSelection(),b=nb(),sel=b&&!s.isCollapsed&&b.contains(s.anchorNode);$('#iscope').textContent=sel?'Выделенное':'Весь текст';
+      window._imenuRange=sel?s.getRangeAt(0).cloneRange():null;s.removeAllRanges();
       const items=$$('button',im);items.forEach((x,i)=>x.style.setProperty('--d',((items.length-1-i)*28)+'ms'))}
+    else setTimeout(()=>{if(!im.classList.contains('on'))window._imenuRange=null},0);
     im.classList.toggle('on',on);im.setAttribute('aria-hidden',!on);star.classList.toggle('open',on);star.setAttribute('aria-expanded',on)};
   im.addEventListener('pointerdown',e=>e.preventDefault());            // выделение в тексте сохраняется
   im.addEventListener('click',e=>{const b=e.target.closest('[data-im]');if(!b)return;
@@ -8106,6 +8109,6 @@ $('#gr').oninput=e=>{phone.style.setProperty('--grain',e.target.value/100);$('#g
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
 <script src="./glow/glow-navigation.js?v=7d76de0ba4"></script>
-<script src="./glow/glow-appearance.js?v=cdfe263050"></script>
+<script src="./glow/glow-appearance.js?v=65291e2872"></script>
 </body>
 </html>

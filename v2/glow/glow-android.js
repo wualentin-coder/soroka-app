@@ -28,7 +28,7 @@
     .phone .dock {
       background: linear-gradient(155deg, rgba(47,39,51,.92), rgba(18,15,24,.96) 63%, rgba(29,23,37,.94));
     }
-    .phone :is(#imenu, #lbar, #ntool, #egBar, #fsheet) {
+    .phone :is(#imenu, #lbar, #ntool, #egBar, #fsheet, .glow-a-form) {
       background: linear-gradient(155deg, rgba(44,36,49,.94), rgba(18,15,24,.97) 63%, rgba(28,22,36,.95));
     }
     .phone #asx::before {
@@ -56,14 +56,14 @@
 
     /* Restore the prototype rim on visible panels, using the static border during navigation. */
     @media (prefers-reduced-motion: no-preference) {
-      #phone:not(.calm, .rim-off, .glow-rim-paused, .glow-transitioning) .screen.on:not(.glow-sliding) [data-glow-rim]::before {
+      #phone:not(.calm, .rim-off, .glow-rim-paused, .glow-transitioning, .kbon, .assisting) .screen.on:not(.glow-sliding) [data-glow-rim]::before {
         border: 0;
         padding: 1px;
         background: var(--glass-rim);
         -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0) !important;
         mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0) !important;
         mask-composite: exclude !important;
-        animation: rim 16s steps(480) infinite;
+        animation: rim 16s steps(192) infinite;
         animation-delay: var(--glow-rim-phase);
         animation-play-state: var(--glow-rim-play, running);
       }
