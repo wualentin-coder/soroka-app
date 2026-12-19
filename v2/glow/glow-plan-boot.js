@@ -14,83 +14,120 @@
     html:is([data-glow-plan='loading'], [data-glow-plan='error']):not([data-glow-practice='prototype']) .screen[data-s='practice'] { visibility: hidden; }
     html[data-glow-plan='loading'] #isl[data-st='render'] #islC { visibility: hidden; }`;
   document.head.append(style);
+  const bootStartedAt = performance.now();
   const status = release ? document.createElement('section') : null;
   if (status) {
     const releaseStyle = document.createElement('style');
     releaseStyle.textContent = `
       html[data-glow-release] body > .panel { display: none; }
+      html[data-glow-release] .phone .grain { display: none !important; }
       html[data-glow-release]:not([data-glow-plan="ready"]) #phone { visibility: hidden; }
       .glow-release-status { position: fixed; inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(320px, 90vw); text-align: center; }
       .glow-release-status a { color: inherit; }
       .glow-release-status .btn { display: inline-flex; margin: 12px auto; }
-      /* Запуск Glow. Звезда собирается из света, вокруг неё медленно вращается тонкое кольцо (индикатор загрузки),
-         фон — два больших мягких свечения палитры, которые медленно плывут. Искры мерцают по очереди, ниже — «Flow».
-         Только transform и opacity (слои на видеокарте), без зерна, смешивания и фильтров. Первый кадр совпадает
-         с системной заставкой Android (та же звезда и фиолетовый круг). По готовности звезда улетает в нижнюю панель. */
+      /* Запуск Glow. Чистый оптический свет без зерна, масок, фильтров и смешивания.
+         Только transform и opacity на отдельных GPU-слоях. По готовности звезда плавно
+         перелетает в нижнюю панель без остановки и рывков. */
       .glow-release-status:has(.glow-boot-mark) {
         inset: 0; transform: none; width: auto; display: grid; place-items: center;
-        overflow: hidden; z-index: 100; background: var(--ink);
+        overflow: hidden; z-index: 100; background: transparent;
       }
-      .glow-boot-blob, .glow-boot-disk, .glow-boot-halo, .glow-boot-ring { position: absolute; pointer-events: none; border-radius: 50%; }
-      .glow-boot-blob { width: 120vw; aspect-ratio: 1; opacity: 0; will-change: transform, opacity; }
-      .glow-boot-blob.b1 { left: -55vw; top: 4%; background: radial-gradient(closest-side, color-mix(in srgb, var(--a1) 30%, transparent), transparent);
-        animation: glow-boot-in 1.2s 100ms var(--ease) forwards, glow-boot-drift1 9s 100ms ease-in-out infinite alternate; }
-      .glow-boot-blob.b2 { right: -60vw; bottom: 0; background: radial-gradient(closest-side, color-mix(in srgb, var(--a2) 22%, transparent), transparent);
-        animation: glow-boot-in 1.4s 250ms var(--ease) forwards, glow-boot-drift2 11s 250ms ease-in-out infinite alternate; }
-      .glow-boot-disk {
-        width: 43vw; aspect-ratio: 1;
-        background: radial-gradient(closest-side, rgb(40 22 74 / .9), rgb(30 16 56 / .6) 62%, transparent);
-        animation: glow-boot-out 700ms 60ms var(--ein) forwards;
+      .glow-boot-veil {
+        position: absolute; inset: 0; background: #050508;
+        pointer-events: none; will-change: opacity;
       }
-      .glow-boot-halo {
-        width: min(64vw, 300px); aspect-ratio: 1; opacity: 0;
-        background: radial-gradient(closest-side, color-mix(in srgb, var(--a4) 34%, transparent), color-mix(in srgb, var(--a3) 16%, transparent) 50%, transparent);
-        animation: glow-boot-flash 900ms 120ms var(--ease) forwards, glow-boot-pulse 3s 1100ms ease-in-out infinite alternate;
+      .glow-boot-stage {
+        position: absolute; inset: 0; display: grid; place-items: center;
+        pointer-events: none; will-change: transform, opacity;
       }
-      .glow-boot-ring {
-        width: min(46vw, 210px); aspect-ratio: 1; opacity: 0;
-        background: conic-gradient(from 0deg, transparent 0 62%, color-mix(in srgb, var(--a3) 70%, transparent) 82%, var(--a4) 92%, transparent 93%);
-        -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
-        mask: radial-gradient(closest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
-        animation: glow-boot-in 700ms 900ms ease forwards, glow-boot-spin 1.8s 900ms linear infinite;
+      .glow-boot-aura, .glow-boot-core-glow, .glow-boot-orbit {
+        position: absolute; pointer-events: none;
       }
-      .glow-boot-mark { position: relative; width: min(176px, 52vw); aspect-ratio: 1; overflow: visible; }
-      .glow-boot-ray { transform-origin: 80px 80px; transform-box: view-box; }
-      .glow-boot-ray.v { animation: glow-boot-rayv 760ms 80ms cubic-bezier(.2,.9,.2,1) both; }
-      .glow-boot-ray.h { animation: glow-boot-rayh 760ms 200ms cubic-bezier(.2,.9,.2,1) both; }
-      .glow-boot-star { transform-origin: 80px 80px; transform-box: view-box; animation: glow-boot-breathe 3s 1100ms ease-in-out infinite alternate; }
-      .glow-boot-sat { fill: var(--a4); transform-box: fill-box; transform-origin: center; opacity: 0; }
-      .glow-boot-sat.s1 { animation: glow-boot-twinkle 2.6s 900ms ease-in-out infinite; }
-      .glow-boot-sat.s2 { animation: glow-boot-twinkle 2.6s 2200ms ease-in-out infinite; }
+      .glow-boot-aura {
+        width: min(112vw, 460px); aspect-ratio: 1; border-radius: 50%;
+        background: radial-gradient(closest-side,
+          rgba(255, 255, 255, .075) 0%,
+          color-mix(in srgb, var(--a4) 9%, rgba(255, 255, 255, .04)) 18%,
+          color-mix(in srgb, var(--a1) 9%, transparent) 40%,
+          color-mix(in srgb, var(--a1) 3.5%, transparent) 62%,
+          color-mix(in srgb, var(--a1) 1%, transparent) 80%,
+          transparent 100%);
+        opacity: .72; transform: scale(.94);
+        will-change: transform, opacity;
+        animation: glow-boot-aura 3.2s ease-in-out infinite alternate;
+      }
+      .glow-boot-core-glow {
+        width: 128px; height: 128px; border-radius: 50%;
+        background: radial-gradient(closest-side,
+          rgba(255, 255, 255, .16) 0%,
+          rgba(255, 255, 255, .065) 28%,
+          rgba(255, 255, 255, .018) 56%,
+          transparent 82%);
+        opacity: .75; transform: scale(.92);
+        will-change: transform, opacity;
+        animation: glow-boot-core-glow 2.6s ease-in-out infinite alternate;
+      }
+      .glow-boot-orbit {
+        width: 180px; height: 180px; opacity: 0; transform: scale(.86);
+        will-change: transform, opacity;
+        animation: glow-boot-orbit-in 520ms 40ms cubic-bezier(.16, 1, .3, 1) forwards;
+      }
+      .glow-boot-orbit-spin {
+        transform-origin: 90px 90px; transform-box: view-box;
+        animation: glow-boot-spin 10s linear infinite;
+      }
+      .glow-boot-flight {
+        position: relative; z-index: 2; width: 78px; height: 78px;
+        pointer-events: none; will-change: transform, opacity;
+      }
+      .glow-boot-mark { display: block; width: 100%; height: 100%; overflow: visible; }
+      .glow-boot-star {
+        transform-origin: 50px 50px; transform-box: view-box;
+        opacity: .85; transform: scale(.88);
+        will-change: transform, opacity;
+        animation: glow-boot-star-in 380ms cubic-bezier(.16, 1, .3, 1) forwards, glow-boot-breathe 2.6s 380ms ease-in-out infinite alternate;
+      }
       .glow-boot-word {
-        position: absolute; top: calc(50% + min(30vw, 130px)); left: 0; right: 0; text-align: center;
-        font: 300 15px/1 Manrope, system-ui, sans-serif; letter-spacing: .5em; text-indent: .5em; color: var(--text);
-        opacity: 0; animation: glow-boot-word 900ms 700ms var(--ease) forwards;
+        position: absolute; top: calc(50% + 78px); left: 0; right: 0; text-align: center;
+        font: 400 12.5px/1 Manrope, system-ui, sans-serif; letter-spacing: .52em; text-indent: .52em;
+        color: rgba(244, 241, 236, .52);
+        opacity: 0; transform: translate3d(0, 6px, 0);
+        will-change: transform, opacity;
+        animation: glow-boot-word-in 440ms 90ms cubic-bezier(.16, 1, .3, 1) forwards;
       }
-      @keyframes glow-boot-in { to { opacity: 1; } }
-      @keyframes glow-boot-out { to { opacity: 0; transform: scale(1.25); } }
-      @keyframes glow-boot-flash { 0% { opacity: 0; transform: scale(.4); } 45% { opacity: 1; transform: scale(1.08); } 100% { opacity: .8; transform: none; } }
-      @keyframes glow-boot-pulse { from { opacity: .8; transform: scale(.96); } to { opacity: 1; transform: scale(1.06); } }
+      @keyframes glow-boot-aura {
+        from { opacity: .72; transform: scale(.94); }
+        to { opacity: 1; transform: scale(1.06); }
+      }
+      @keyframes glow-boot-core-glow {
+        from { opacity: .75; transform: scale(.92); }
+        to { opacity: 1; transform: scale(1.08); }
+      }
+      @keyframes glow-boot-orbit-in {
+        from { opacity: 0; transform: scale(.86); }
+        to { opacity: .78; transform: scale(1); }
+      }
       @keyframes glow-boot-spin { to { transform: rotate(360deg); } }
-      @keyframes glow-boot-rayv { 0% { transform: scaleY(0); opacity: 0; } 40% { opacity: 1; } 100% { transform: none; opacity: .55; } }
-      @keyframes glow-boot-rayh { 0% { transform: scaleX(0); opacity: 0; } 40% { opacity: 1; } 100% { transform: none; opacity: .55; } }
-      @keyframes glow-boot-breathe { to { transform: scale(1.04); } }
-      @keyframes glow-boot-twinkle { 0%, 100% { opacity: .25; transform: scale(.7); } 50% { opacity: .95; transform: scale(1.15); } }
-      @keyframes glow-boot-word { from { opacity: 0; transform: translateY(6px); } to { opacity: .42; transform: none; } }
-      @keyframes glow-boot-drift1 { to { transform: translate(14vw, 6vh) scale(1.08); } }
-      @keyframes glow-boot-drift2 { to { transform: translate(-12vw, -7vh) scale(1.1); } }
-      .glow-release-status.leaving :is(.glow-boot-star, .glow-boot-ring, .glow-boot-sat) { animation: none; }
-      .glow-release-status.leaving :is(.glow-boot-ring, .glow-boot-sat, .glow-boot-word) { opacity: 0; transition: opacity .2s; }
-      .glow-release-status[data-motion="calm"] :is(.glow-boot-blob, .glow-boot-disk, .glow-boot-halo, .glow-boot-ring, .glow-boot-ray, .glow-boot-star, .glow-boot-sat, .glow-boot-word) { animation: none; }
-      .glow-release-status[data-motion="calm"] :is(.glow-boot-blob, .glow-boot-halo) { opacity: 1; }
-      .glow-release-status[data-motion="calm"] :is(.glow-boot-disk, .glow-boot-ring) { opacity: 0; }
-      .glow-release-status[data-motion="calm"] :is(.glow-boot-sat, .glow-boot-word) { opacity: .45; }
-      @media (prefers-reduced-motion: reduce) {
-        .glow-release-status :is(.glow-boot-blob, .glow-boot-disk, .glow-boot-halo, .glow-boot-ring, .glow-boot-ray, .glow-boot-star, .glow-boot-sat, .glow-boot-word) { animation: none; }
-        .glow-release-status :is(.glow-boot-blob, .glow-boot-halo) { opacity: 1; }
-        .glow-release-status :is(.glow-boot-disk, .glow-boot-ring) { opacity: 0; }
-        .glow-release-status :is(.glow-boot-sat, .glow-boot-word) { opacity: .45; }
+      @keyframes glow-boot-star-in {
+        from { opacity: .85; transform: scale(.88); }
+        to { opacity: 1; transform: scale(1); }
       }
+      @keyframes glow-boot-breathe {
+        from { transform: scale(1); }
+        to { transform: scale(1.045); }
+      }
+      @keyframes glow-boot-word-in {
+        from { opacity: 0; transform: translate3d(0, 6px, 0); }
+        to { opacity: 1; transform: translate3d(0, 0, 0); }
+      }
+      .glow-release-status[data-motion="calm"] :is(.glow-boot-aura, .glow-boot-core-glow, .glow-boot-orbit, .glow-boot-orbit-spin, .glow-boot-star, .glow-boot-word) {
+        animation: none;
+      }
+      .glow-release-status[data-motion="calm"] .glow-boot-aura { opacity: .85; transform: scale(1); }
+      .glow-release-status[data-motion="calm"] .glow-boot-core-glow { opacity: .88; transform: scale(1); }
+      .glow-release-status[data-motion="calm"] .glow-boot-orbit { opacity: .72; transform: scale(1); }
+      .glow-release-status[data-motion="calm"] .glow-boot-star { opacity: 1; transform: scale(1); }
+      .glow-release-status[data-motion="calm"] .glow-boot-word { opacity: 1; transform: none; }
     `;
     document.head.append(releaseStyle);
     status.className = 'glow-release-status';
@@ -101,53 +138,94 @@
       status.dataset.pal = localStorage.getItem('flow-glow-palette-v1') || 'ember';
       if (localStorage.getItem('flow-glow-motion-v1') === 'calm') status.dataset.motion = 'calm';
     } catch {}
-    status.innerHTML = `<i class="glow-boot-blob b1" aria-hidden="true"></i><i class="glow-boot-blob b2" aria-hidden="true"></i>
-      <i class="glow-boot-disk" aria-hidden="true"></i><i class="glow-boot-halo" aria-hidden="true"></i><i class="glow-boot-ring" aria-hidden="true"></i>
-      <svg class="glow-boot-mark" viewBox="0 0 160 160" aria-hidden="true">
-      <defs>
-        <path id="glow-boot-shape" d="M50 2C53 36 64 47 98 50C64 53 53 64 50 98C47 64 36 53 2 50C36 47 47 36 50 2Z"/>
-        <linearGradient id="glow-boot-light" gradientUnits="userSpaceOnUse" x1="55" y1="45" x2="105" y2="115">
-          <stop offset="29%" stop-color="var(--text)"/><stop offset="76%" stop-color="var(--a4)"/><stop offset="100%" stop-color="var(--a3)"/>
-        </linearGradient>
-        <linearGradient id="glow-boot-rv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--a4)" stop-opacity="0"/><stop offset=".5" stop-color="var(--text)" stop-opacity=".9"/><stop offset="1" stop-color="var(--a4)" stop-opacity="0"/></linearGradient>
-        <linearGradient id="glow-boot-rh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--a4)" stop-opacity="0"/><stop offset=".5" stop-color="var(--text)" stop-opacity=".9"/><stop offset="1" stop-color="var(--a4)" stop-opacity="0"/></linearGradient>
-      </defs>
-      <g class="glow-boot-sat s1"><use href="#glow-boot-shape" transform="translate(113 38) scale(.16)"/></g>
-      <g class="glow-boot-sat s2"><use href="#glow-boot-shape" transform="translate(36 108) scale(.092)"/></g>
-      <rect class="glow-boot-ray v" x="79.3" y="-40" width="1.4" height="240" fill="url(#glow-boot-rv)"/>
-      <rect class="glow-boot-ray h" x="-40" y="79.3" width="240" height="1.4" fill="url(#glow-boot-rh)"/>
-      <g class="glow-boot-star">
-        <use href="#glow-boot-shape" transform="translate(45 45) scale(.70)" fill="url(#glow-boot-light)" class="glow-boot-core"/>
-      </g>
-    </svg><span class="glow-boot-word" aria-hidden="true">FLOW</span>`;
+    status.innerHTML = `<i class="glow-boot-veil" aria-hidden="true"></i>
+      <div class="glow-boot-stage" aria-hidden="true">
+        <i class="glow-boot-aura"></i>
+        <i class="glow-boot-core-glow"></i>
+        <svg class="glow-boot-orbit" viewBox="0 0 180 180">
+          <defs>
+            <linearGradient id="glow-boot-ring-g" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+              <stop offset="38%" stop-color="#ffffff" stop-opacity=".42"/>
+              <stop offset="68%" stop-color="var(--a4)" stop-opacity=".48"/>
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <g class="glow-boot-orbit-spin">
+            <circle cx="90" cy="90" r="64" fill="none" stroke="url(#glow-boot-ring-g)" stroke-width="1"/>
+          </g>
+        </svg>
+        <span class="glow-boot-word">FLOW</span>
+      </div>
+      <div class="glow-boot-flight" aria-hidden="true">
+        <svg class="glow-boot-mark" viewBox="0 0 100 100">
+          <defs>
+            <radialGradient id="glow-boot-sg">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="55%" stop-color="#ffffff"/>
+              <stop offset="100%" stop-color="var(--a4)"/>
+            </radialGradient>
+          </defs>
+          <g class="glow-boot-star">
+            <path fill="url(#glow-boot-sg)" d="M50 2C53 36 64 47 98 50C64 53 53 64 50 98C47 64 36 53 2 50C36 47 47 36 50 2Z"/>
+          </g>
+        </svg>
+      </div>`;
     if (document.body) document.body.append(status);
     else document.addEventListener('DOMContentLoaded', () => document.body.append(status), { once: true });
   }
   // Keep the first interactive frame stationary, including the dock hit targets.
   function reveal() {
-    status.classList.add('leaving');
-    const mark = status.querySelector('.glow-boot-mark');
+    if (!status.isConnected) return;
+    if (document.hidden) { status.remove(); return; }
+    status.inert = true;
+    status.style.pointerEvents = 'none';
+    const veil = status.querySelector('.glow-boot-veil');
+    const stage = status.querySelector('.glow-boot-stage');
+    const flight = status.querySelector('.glow-boot-flight');
     const target = document.querySelector('#dock #star svg');
-    const from = mark?.getBoundingClientRect(), to = target?.getBoundingClientRect();
-    const fly = 'cubic-bezier(.55,0,.18,1)';
-    const flight = 270;
+    const from = flight?.getBoundingClientRect(), to = target?.getBoundingClientRect();
     const parts = [];
-    if (from?.width && to?.width) {
-      const scale = (to.width * .96) / (from.width * .42);
-      const dx = to.left + to.width / 2 - (from.left + from.width / 2);
-      const dy = to.top + to.height / 2 - (from.top + from.height / 2);
-      parts.push(mark.animate([{ transform: 'none' }, { transform: `translate(${dx}px, ${dy}px) scale(${scale})` }],
-        { duration: flight, easing: fly, fill: 'forwards' }));
-      parts.push(mark.animate([{ opacity: 1 }, { opacity: 1, offset: .86 }, { opacity: 0 }], { duration: flight, fill: 'forwards' }));
-      target.animate([{ opacity: 0 }, { opacity: 0, offset: .8 }, { opacity: 1 }], { duration: flight });
-    } else if (mark) parts.push(mark.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }));
-    for (const layer of status.querySelectorAll('.glow-boot-blob, .glow-boot-disk, .glow-boot-halo, .glow-boot-ring, .glow-boot-word')) {
-      const opacity = getComputedStyle(layer).opacity;
-      layer.getAnimations().forEach(animation => animation.cancel());
-      parts.push(layer.animate([{ opacity }, { opacity: 0 }], { duration: 130, easing: 'ease-out', fill: 'both' }));
+    if (veil) {
+      parts.push(veil.animate([{ opacity: 1 }, { opacity: 0 }],
+        { delay: 90, duration: 380, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'both' }));
     }
-    parts.push(status.animate([{ backgroundColor: getComputedStyle(status).backgroundColor }, { backgroundColor: 'transparent' }],
-      { duration: 140, easing: 'ease-out', fill: 'both' }));
+    if (stage) {
+      parts.push(stage.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.04)' }],
+        { duration: 150, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' }));
+    }
+    if (flight && from?.width && to?.width) {
+      const scale = to.width / from.width;
+      const dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+      const dy = (to.top + to.height / 2) - (from.top + from.height / 2);
+      const flightMs = 520;
+      parts.push(flight.animate([
+        { transform: 'translate3d(0, 0, 0) scale(1)', offset: 0, easing: 'cubic-bezier(.2, .8, .2, 1)' },
+        { transform: 'translate3d(0, -10px, 0) scale(1.05)', offset: 0.16, easing: 'cubic-bezier(.32, 0, .18, 1)' },
+        { transform: `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`, offset: 1 }
+      ], { duration: flightMs, easing: 'linear', fill: 'forwards' }));
+      parts.push(flight.animate([
+        { opacity: 1, offset: 0 },
+        { opacity: 1, offset: 0.90 },
+        { opacity: 0, offset: 1 }
+      ], { duration: flightMs, easing: 'linear', fill: 'forwards' }));
+      target.animate([
+        { opacity: 0, transform: 'scale(.95)', offset: 0 },
+        { opacity: 0, transform: 'scale(.95)', offset: 0.88, easing: 'cubic-bezier(.22, 1, .36, 1)' },
+        { opacity: 1, transform: 'scale(1.03)', offset: 0.96, easing: 'cubic-bezier(.22, 1, .36, 1)' },
+        { opacity: 1, transform: 'scale(1)', offset: 1 }
+      ], { duration: flightMs + 40, easing: 'linear' });
+      for (const glow of document.querySelectorAll('#dock #star .rays, #dock #star .orb')) {
+        glow.animate([
+          { opacity: 0, offset: 0 },
+          { opacity: 0, offset: 0.84 },
+          { opacity: 1, offset: 1 }
+        ], { duration: flightMs + 20, easing: 'linear' });
+      }
+    } else if (flight) {
+      parts.push(flight.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.86)' }],
+        { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'forwards' }));
+    }
     Promise.allSettled(parts.map(animation => animation.finished)).then(() => status.remove());
   }
   document.addEventListener('DOMContentLoaded', () => {
@@ -158,15 +236,20 @@
       window.dispatchEvent(new Event('flow:booted'));
       if (!status) return;
       if (root.dataset.glowPlan === 'ready') {
-        status.inert = true;
-        status.style.pointerEvents = 'none';
-        const calm = status.dataset.motion === 'calm' || matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (calm || document.hidden) status.remove();
-        else {
-          reveal();
-          // Страховка: заставка ни при каких условиях не закрывает готовое приложение дольше 2,5 с.
-          setTimeout(() => status.remove(), 2500);
+        if (document.hidden) { status.remove(); return; }
+        // Страховка: заставка ни при каких условиях не закрывает готовое приложение дольше 2,5 с.
+        setTimeout(() => status.remove(), 2500);
+        if (status.dataset.motion === 'calm') {
+          status.inert = true;
+          status.style.pointerEvents = 'none';
+          const fade = status.animate([{ opacity: 1 }, { opacity: 0 }],
+            { duration: 200, easing: 'ease-out', fill: 'forwards' });
+          fade.finished.then(() => status.remove(), () => status.remove());
+          return;
         }
+        const hold = Math.max(0, 380 - (performance.now() - bootStartedAt));
+        if (hold > 16) setTimeout(reveal, hold);
+        else requestAnimationFrame(reveal);
         return;
       }
       const authenticated = window.Telegram?.WebApp?.initData || window.SorokaAndroid;

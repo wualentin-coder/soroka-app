@@ -358,8 +358,15 @@ const agendaPositions = agenda => new Map($$('[data-plan-entry]', agenda).map(ro
 function animateAgendaShift(positions) {
   const shifts = [...positions].map(([row, top]) => [row, top - row.getBoundingClientRect().top]);
   for (const [row, dy] of shifts) {
-    if (Math.abs(dy) > 1) row.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }],
-      { duration: 560, easing: 'cubic-bezier(.19,1,.22,1)' });
+    if (Math.abs(dy) <= 1) continue;
+    const frames = Math.abs(dy) > 24 && row.classList.contains('ev')
+      ? [
+          { transform: `translateY(${dy}px) scale(1)` },
+          { transform: `translateY(${dy * 0.42}px) scale(1.018)`, offset: 0.35 },
+          { transform: 'translateY(0px) scale(1)' },
+        ]
+      : [{ transform: `translateY(${dy}px)` }, { transform: 'none' }];
+    row.animate(frames, { duration: 580, easing: 'cubic-bezier(.19,1,.22,1)' });
   }
 }
 

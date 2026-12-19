@@ -15,12 +15,16 @@
       -webkit-mask: none !important;
       mix-blend-mode: normal !important;
     }
+    html[data-glow-android] #phone .glass.addsheet {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
     #phone :is(.glass, .isl, .agc[data-glow-rim])::before {
       background: none;
       padding: 0;
-      border: 1px solid rgba(255,255,255,.08);
-      border-top-color: rgba(255,255,255,.16);
-      border-right-color: color-mix(in srgb, var(--a3) 22%, transparent);
+      border: 1px solid rgba(255,255,255,.05);
+      border-top-color: rgba(255,255,255,.13);
+      border-bottom-color: rgba(255,255,255,.03);
     }
     #phone .isl:is(:not([data-st="idle"]), .open)::before {
       border-color: color-mix(in srgb, var(--a3) 48%, rgba(255,255,255,.16));
@@ -41,7 +45,7 @@
        пересобирает их слои и на один кадр теряет «Смотреть», «+» и марафоны. Слои постоянные. */
     #phone main > .screen:has(#deck) > * { will-change: transform, opacity; }
     .phone .dock {
-      background: linear-gradient(155deg, rgba(47,39,51,.92), rgba(18,15,24,.96) 63%, rgba(29,23,37,.94));
+      background: rgba(13, 14, 20, .96);
     }
     .phone :is(#imenu, #lbar, #ntool, #egBar, #fsheet, .glow-a-form) {
       background: linear-gradient(155deg, rgba(44,36,49,.94), rgba(18,15,24,.97) 63%, rgba(28,22,36,.95));

@@ -15,7 +15,10 @@
 
   const screens = () => phone.querySelectorAll('main > .screen');
   function focusScreen(id) {
-    for (const screen of screens()) screen.inert = screen.dataset.s !== id;
+    for (const screen of screens()) {
+      const inactive = screen.dataset.s !== id;
+      if (screen.inert !== inactive) screen.inert = inactive;
+    }
   }
   focusScreen(curId());
 
@@ -50,13 +53,14 @@
   const dock = document.querySelector('#dock');
   const backButton = document.querySelector('#back');
   const envEl = document.querySelector('#env');
+  const setInert = (el, val) => { if (el && el.inert !== val) el.inert = val; };
   function syncFloatingFocus() {
     const isSub = head.classList.contains('sub');
     const moreHead = envEl?.dataset.tab === 'more';
-    head.inert = !isSub && !moreHead;
-    if (backButton) backButton.inert = !isSub;
-    for (const [bar, mode] of floatingBars) bar.inert = !phone.classList.contains(mode);
-    dock.inert = phone.matches('.coding, .cooking, .recipeing, .marnewing, .listing, .noting, .kbon, .egchatting, .egfocus');
+    setInert(head, !isSub && !moreHead);
+    setInert(backButton, !isSub);
+    for (const [bar, mode] of floatingBars) setInert(bar, !phone.classList.contains(mode));
+    setInert(dock, phone.matches('.coding, .cooking, .recipeing, .marnewing, .listing, .noting, .kbon, .egchatting, .egfocus'));
   }
   const focusObserver = new MutationObserver(syncFloatingFocus);
   for (const element of [phone, head]) focusObserver.observe(element, { attributes: true, attributeFilter: ['class'] });
@@ -286,11 +290,13 @@
       contentSlide?.cancel();
       const filmPage = id === 'film' || fromId === 'film' ||
         (id === 'savedCat' && S.cat === 'movies') || (fromId === 'savedCat' && from?.querySelector('#deck'));
+      target?.classList.add('glow-painting');
       const to = paint(id);
       scrollToTop(to);
       setHead(id, filmPage || calm() ? 0 : direction);
-      for (const screen of screens()) if (screen !== to) screen.classList.remove('on');
-      to.classList.add('on');
+      for (const screen of screens()) if (screen !== to && screen.classList.contains('on')) screen.classList.remove('on');
+      if (!to.classList.contains('on')) to.classList.add('on');
+      target?.classList.remove('glow-painting');
       if (!filmPage && from !== to) slideContent(to, direction, { screen: true, outgoing: from });
       if (from && from !== to && screenTops.get(from) > 0) resetWhenHidden(from);
       return;

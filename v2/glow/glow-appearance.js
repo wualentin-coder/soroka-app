@@ -98,11 +98,10 @@
     #env:not([data-bg="light"]) .blob, #env:not([data-bg="forms"]) .bgf i,
     #env:not([data-bg="ellipse"]) .bge i, #env:not([data-bg="caustic"]) .bgc i,
     #env:not([data-bg="caustic"]) .bgc::before { animation-play-state: paused; }
-    @media (prefers-reduced-motion: reduce) {
-      #env :is(.blob, .bgf i, .bge i, .bgc i), #env .bgc::before { animation: none; }
-    }
+    html[data-motion="off"] #env :is(.blob, .bgf i, .bge i, .bgc i),
+    html[data-motion="off"] #env .bgc::before { animation: none; }
     html[data-glow-release] .phone {
-      --glow-grain-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .17 0 0 0 -.065'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      --glow-grain-tile: none;
     }
     html[data-glow-release] .phone .grain { display: none; }
     html[data-glow-release] :is(.screen, #sheet) .glass::after { --glow-surface-grain: var(--glow-grain-tile); }
@@ -113,10 +112,10 @@
     }
     html[data-glow-release] .phone[data-glow-grain-png] :is(.screen, #sheet) .glass::after,
     html[data-glow-release] .phone[data-glow-grain-png] .agc {
-      background-size: 128px 128px, 100% 100%, 100% 100%, 100% 100%;
+      background-size: 86px 86px, 100% 100%, 100% 100%, 100% 100%;
     }
     html[data-glow-release] .phone[data-glow-grain-png] :is(.screen, #sheet) :is(.tk, .tkt, .plate):not(.glass)::before {
-      background-size: 128px 128px;
+      background-size: 86px 86px;
     }
     html[data-glow-release] .screen .in { animation-name: none; }
     /* Tab marker moves on the compositor: a left transition re-laid out the whole app every frame. */
@@ -171,6 +170,569 @@
       backdrop-filter: blur(13px) saturate(1.32);
       -webkit-backdrop-filter: blur(13px) saturate(1.32);
     }
+
+    /* ── 2 новых 120Hz CSS-фона по референсам: Затмение и Лучи ── */
+    .bgecl, .bgray {
+      position: absolute; inset: 0; pointer-events: none; opacity: 0;
+      transition: opacity 1s var(--ease); overflow: hidden;
+    }
+    #env[data-bg="eclipse"] .bgecl { opacity: 1; }
+    #env[data-bg="rays"] .bgray { opacity: 1; }
+    #env:is([data-bg="eclipse"], [data-bg="rays"]) { background: #040407; }
+    #env:not([data-bg="eclipse"]) .bgecl i,
+    #env:not([data-bg="rays"]) .bgray i { animation-play-state: paused; }
+    .bgecl i, .bgray i { position: absolute; pointer-events: none; display: block; }
+    .bgecl .eh {
+      left: 50%; top: 52%; width: 620px; height: 620px; margin: -310px 0 0 -310px; border-radius: 50%;
+      background:
+        radial-gradient(closest-side at 50% 48%,
+          color-mix(in srgb, var(--a4) 52%, transparent) 0%,
+          color-mix(in srgb, var(--a3) 42%, transparent) 22%,
+          color-mix(in srgb, var(--a2) 26%, transparent) 44%,
+          color-mix(in srgb, var(--a1) 14%, transparent) 66%,
+          transparent 90%);
+      opacity: .9;
+      animation: glow-eclipse-drift 22s ease-in-out infinite alternate;
+    }
+    .bgecl .ec {
+      left: 50%; top: 52%; width: 320px; height: 320px; margin: -160px 0 0 -160px; border-radius: 50%;
+      background:
+        radial-gradient(closest-side at 50% 44%,
+          rgba(4,4,7,.92) 0%,
+          rgba(4,4,7,.84) 38%,
+          rgba(4,4,7,.46) 66%,
+          rgba(4,4,7,0) 100%);
+      transform: translate3d(0, 10px, 0);
+      animation: glow-eclipse-core 22s ease-in-out infinite alternate;
+    }
+    .bgecl .er {
+      left: 50%; top: 68%; width: 420px; height: 220px; margin: 0 0 0 -210px; border-radius: 50%;
+      background:
+        radial-gradient(ellipse 64% 72% at 50% 18%,
+          color-mix(in srgb, var(--a3) 46%, transparent) 0%,
+          color-mix(in srgb, var(--a2) 24%, transparent) 38%,
+          color-mix(in srgb, var(--a1) 12%, transparent) 66%,
+          transparent 88%);
+      opacity: .76;
+      animation: glow-eclipse-reflect 22s ease-in-out infinite alternate;
+    }
+    @keyframes glow-eclipse-drift {
+      0% { transform: translate3d(-14px, -10px, 0) scale(.96); }
+      50% { transform: translate3d(12px, 6px, 0) scale(1.06); }
+      100% { transform: translate3d(-8px, 14px, 0) scale(1.02); }
+    }
+    @keyframes glow-eclipse-core {
+      0% { transform: translate3d(-10px, 12px, 0) scale(.99); }
+      50% { transform: translate3d(10px, 18px, 0) scale(1.02); }
+      100% { transform: translate3d(-6px, 14px, 0) scale(1); }
+    }
+    @keyframes glow-eclipse-reflect {
+      0% { transform: translate3d(-12px, 0, 0) scaleX(.95); opacity: .68; }
+      50% { transform: translate3d(10px, 6px, 0) scaleX(1.08); opacity: .88; }
+      100% { transform: translate3d(-6px, -4px, 0) scaleX(1.02); opacity: .76; }
+    }
+    .bgray .rf {
+      left: -35%; top: -25%; right: -35%; bottom: -25%;
+      transform-origin: 50% 82%;
+      background:
+        repeating-conic-gradient(from -12deg at 50% 82%,
+          color-mix(in srgb, var(--a4) 30%, #090912) 0deg 6deg,
+          color-mix(in srgb, var(--a3) 56%, transparent) 10deg 14deg,
+          rgba(4, 4, 9, .92) 17deg 20deg,
+          color-mix(in srgb, var(--a2) 48%, transparent) 24deg 29deg,
+          color-mix(in srgb, var(--a1) 42%, transparent) 33deg 39deg,
+          rgba(4, 4, 9, .86) 40deg 43deg);
+      opacity: .92;
+      animation: glow-rays-drift 28s ease-in-out infinite alternate;
+    }
+    .bgray .rv {
+      inset: 0;
+      background:
+        radial-gradient(ellipse 85% 48% at 50% 86%, color-mix(in srgb, var(--a4) 38%, transparent), transparent 68%),
+        linear-gradient(180deg, rgba(4,4,8,.68) 0%, rgba(4,4,8,.18) 38%, rgba(4,4,8,.28) 68%, rgba(4,4,8,.76) 100%);
+    }
+    @keyframes glow-rays-drift {
+      0% { transform: rotate(-6deg) scale(1.02); }
+      50% { transform: rotate(5deg) scale(1.08); }
+      100% { transform: rotate(-2deg) scale(1.04); }
+    }
+    html[data-glow-android] #env[data-background-soft] :is(.bgecl .eh, .bgecl .er) { opacity: calc(.88 - .28 * var(--background-softness)); }
+    html[data-glow-android] #env[data-background-soft] .bgray .rf { opacity: calc(.92 - .34 * var(--background-softness)); }
+    html[data-motion="off"] #env :is(.bgecl i, .bgray i) { animation: none; }
+
+    /* ── Ref Polish v4 (Ultra-Clean Minimalist Frosted Glass) ── */
+    html[data-glow-release] #phone[data-glow-grain-png] .glass::after {
+      mix-blend-mode: normal;
+    }
+    html[data-glow-release] #phone :is(.glass, .agc)::before {
+      opacity: 0;
+    }
+    html[data-glow-release] #phone [data-glow-rim]::before {
+      opacity: .28;
+    }
+    html[data-glow-release] #phone :is(.cal, .near, .list:not(.agc .list), .card)::after {
+      opacity: .7;
+    }
+    html[data-glow-release] #phone :is(.glass, .agc) {
+      --glass-fill: rgba(14, 15, 22, .38);
+    }
+
+    /* Pure Crystal Frosted Glass for content cards */
+    html[data-glow-release] #phone :is(.cal, .near, .list:not(.agc .list), .mlst, .alst, .ingc, .rsteps, .card) {
+      border-radius: 32px;
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      background: rgba(14, 15, 22, .38);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.15),
+        inset 0 0 0 1px rgba(255,255,255,.06),
+        0 18px 44px rgba(0,0,0,.28);
+    }
+    html[data-glow-android][data-glow-release] #phone :is(.cal, .near, .list:not(.agc .list), .mlst, .alst, .ingc, .rsteps, .card) {
+      background: rgba(16, 17, 24, .88);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.12),
+        inset 0 0 0 1px rgba(255,255,255,.055),
+        0 16px 38px rgba(0,0,0,.38);
+    }
+    html[data-glow-release] #phone .card { border-radius: 28px; }
+    html[data-glow-release] #phone .agc {
+      border-radius: 32px;
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      background:
+        var(--glow-grain-tile, none) repeat,
+        linear-gradient(180deg, rgba(255,255,255,.035), transparent 32%),
+        linear-gradient(180deg, transparent, transparent),
+        rgba(14, 15, 22, .38);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.15),
+        inset 0 0 0 1px rgba(255,255,255,.06),
+        0 18px 44px rgba(0,0,0,.28);
+    }
+    html[data-glow-android][data-glow-release] #phone .agc {
+      background:
+        var(--glow-grain-tile, none) repeat,
+        linear-gradient(180deg, rgba(255,255,255,.03), transparent 32%),
+        linear-gradient(180deg, transparent, transparent),
+        rgba(16, 17, 24, .88);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.12),
+        inset 0 0 0 1px rgba(255,255,255,.055),
+        0 16px 38px rgba(0,0,0,.38);
+    }
+    html[data-glow-release] #phone[data-glow-grain-png] .agc {
+      background-size: 86px 86px, 100% 100%, 100% 100%, 100% 100%;
+    }
+
+    /* Focal satin hero plate (reserved for .plate & single active #prac .pr.on .plate) */
+    html[data-glow-release] #phone .plate {
+      border-radius: 32px;
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.32),
+        inset 0 0 0 1px rgba(255,255,255,.08);
+    }
+    html[data-glow-release] #phone #prac .pr .plate { border-radius: 28px; }
+    html[data-glow-release] #phone #prac .pr:not(.on) .plate {
+      background: rgba(16, 17, 24, .88);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.10),
+        inset 0 0 0 1px rgba(255,255,255,.05);
+    }
+    html[data-glow-release] #phone #prac .pr.on .plate {
+      background:
+        radial-gradient(92% 68% at 16% 2%, color-mix(in srgb, var(--a4) 72%, #ffe6c8) 0%, color-mix(in srgb, var(--a3) 38%, transparent) 44%, transparent 74%),
+        radial-gradient(88% 66% at 88% 12%, color-mix(in srgb, var(--a2) 66%, #e69eb3) 0%, transparent 66%),
+        radial-gradient(125% 74% at 48% 54%, color-mix(in srgb, var(--a1) 62%, #1f4888) 0%, #0d1c3d 56%, transparent 86%),
+        linear-gradient(180deg, #1b2238 0%, #0a1020 62%, #05060c 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.32),
+        0 14px 36px rgba(0,0,0,.38);
+    }
+    html[data-glow-release] #phone #prac .pr.on .fill { display: none; }
+    html[data-glow-release] #phone #prac .pr.on .glyph {
+      color: #fff;
+      filter: none;
+    }
+    html[data-glow-release] #phone #prac .pr.on b {
+      text-shadow: 0 1px 10px rgba(0,0,0,.38);
+    }
+    html[data-glow-release] #phone :is(.mhot, .pay, .tx, .ex) { border-radius: 26px; }
+    html[data-glow-release] #phone :is(#sheet, .addsheet, .sysheet, .fnsheet) { border-radius: 34px; }
+    html[data-glow-release] #phone .grab {
+      width: 36px; height: 4px; border-radius: 999px; background: rgba(255,255,255,.20);
+    }
+    html[data-glow-release] #phone .rw + .rw {
+      box-shadow: none;
+      border-top: 1px dotted rgba(255,255,255,.08);
+    }
+
+    /* Borderless ultra-clean controls */
+    html[data-glow-release] #phone :is(.head .ib, .cal .nav, .agc .add, .srow .ib, .dacts .ib, .cnav .ib, .ctop .ib, .rport .ib, .ame) {
+      border-radius: 999px;
+      background: rgba(255,255,255,.07);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.16);
+    }
+    html[data-glow-release] #phone :is(.search, .seg, .seg .lamp, .seg button, .chip, .pill, .btn, .btn.sm, .toast, .kseg, .kseg button) {
+      border-radius: 999px;
+    }
+    html[data-glow-release] #phone .search {
+      background: rgba(14, 15, 22, .42);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.13), inset 0 0 0 1px rgba(255,255,255,.06);
+    }
+    html[data-glow-android][data-glow-release] #phone .search {
+      background: rgba(16, 17, 24, .88);
+    }
+    html[data-glow-release] #phone .btn.main {
+      background: linear-gradient(150deg, color-mix(in srgb, var(--a4) 90%, #fff), var(--a3) 54%, var(--a2));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.72), 0 8px 22px color-mix(in srgb, var(--a3) 30%, transparent);
+    }
+    html[data-glow-release] #phone .btn.glass {
+      background: rgba(255,255,255,.08);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.16);
+    }
+
+    /* Editorial airy typography */
+    html[data-glow-release] #phone .head h1 { font-weight: 400; font-size: 24px; letter-spacing: -.03em; }
+    html[data-glow-release] #phone .cal .ttl { font-weight: 400; font-size: 18px; letter-spacing: -.025em; padding-left: 4px; }
+    html[data-glow-release] #phone .sect h2 { font-weight: 500; font-size: 13.5px; letter-spacing: .01em; color: rgba(244,241,236,.52); }
+    html[data-glow-release] #phone :is(.ev b, .nb b, .rw b, .tx b, .mrb b, .ab b, .cat b, #prac .pr b) {
+      font-weight: 500; letter-spacing: -.01em;
+    }
+    html[data-glow-release] #phone :is(.ev small, .nb small, .rw small, .tx small, .mrb small, .ab small) {
+      color: rgba(244,241,236,.44);
+    }
+    html[data-glow-release] #phone :is(.bal .sum b, .focus .big b, .job .pct b, .pfocus .big b, .ctm .big b) {
+      font-weight: 300; letter-spacing: -.055em;
+      text-shadow: 0 0 24px color-mix(in srgb, var(--a3) 26%, transparent);
+    }
+
+    /* Clean Calendar card & crisp white active day capsule */
+    html[data-glow-release] #phone .cal { padding: 16px 14px 18px; }
+    html[data-glow-release] #phone .cal .top { padding: 0 2px 14px; gap: 6px; }
+    html[data-glow-release] #phone .seg {
+      background: rgba(255,255,255,.055);
+      box-shadow: none;
+    }
+    html[data-glow-release] #phone .seg .lamp {
+      background: rgba(255,255,255,.13);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.18);
+    }
+    html[data-glow-release] #phone .westrip {
+      background: transparent;
+      box-shadow: none;
+    }
+    html[data-glow-release] #phone .day b { font-weight: 400; }
+    html[data-glow-release] #phone .day span { font-weight: 500; letter-spacing: .06em; }
+    html[data-glow-release] #phone .day.today:not(.sel) {
+      border-radius: 18px;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.22);
+    }
+    html[data-glow-release] #phone .days.month .day.today:not(.sel) { border-radius: 14px; }
+    html[data-glow-release] #phone .day {
+      transition: transform .18s cubic-bezier(.22, 1.24, .36, 1);
+    }
+    html[data-glow-release] #phone .day:active {
+      transform: scale(.92);
+    }
+    html[data-glow-release] #phone .daylamp {
+      border-radius: 18px;
+      background:
+        var(--glow-grain-tile, none) repeat,
+        radial-gradient(110% 78% at 24% 0%, rgba(255, 255, 255, .30) 0%, rgba(255, 255, 255, .08) 48%, transparent 78%),
+        linear-gradient(170deg, rgba(255, 255, 255, .20) 0%, rgba(255, 255, 255, .09) 54%, rgba(255, 255, 255, .04) 100%);
+      background-size: 86px 86px, 100% 100%, 100% 100%;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .50),
+        inset 0 0 0 1px rgba(255, 255, 255, .20),
+        0 8px 20px rgba(0, 0, 0, .26);
+    }
+    html[data-glow-release] #phone .days.month .daylamp { border-radius: 14px; }
+    html[data-glow-release] #phone .day.sel b {
+      color: #fff;
+      font-weight: 600;
+      text-shadow: none;
+    }
+    html[data-glow-release] #phone .day.sel span {
+      color: rgba(255, 255, 255, .74);
+      font-weight: 600;
+    }
+    html[data-glow-release] #phone .day.sel .dot {
+      background: #fff;
+      box-shadow: none;
+    }
+
+    /* Clean Agenda — pixel-centered rail + tactile press & completion animations */
+    html[data-glow-release] #phone .agc .hd { padding: 12px 12px 6px 20px; }
+    html[data-glow-release] #phone .agc .prog { height: 2px; background: rgba(255,255,255,.07); }
+    html[data-glow-release] #phone .agc .rail {
+      width: 2px;
+      left: 28px;
+      background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.07) 75%, rgba(255,255,255,.02));
+      opacity: 1;
+    }
+    html[data-glow-release] #phone .ev .more > div::before {
+      width: 2px;
+      left: 20px;
+    }
+    html[data-glow-release] #phone .chk {
+      width: 22px; height: 22px;
+      background: rgba(10,11,16,.85);
+      box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c, var(--a3)) 68%, rgba(255,255,255,.22));
+      transition: transform .22s cubic-bezier(.22, 1.3, .36, 1), background .24s ease, box-shadow .28s ease;
+    }
+    html[data-glow-release] #phone .chk:active {
+      transform: scale(.82);
+    }
+    @keyframes glow-chk-pop {
+      0% { transform: scale(.80); }
+      48% { transform: scale(1.22); }
+      100% { transform: scale(1); }
+    }
+    html[data-glow-release] #phone :is(.ev.done, .trow.done, .mrow2.done, .lrow.done, .ingr.have) .chk {
+      background: var(--c, var(--a3));
+      box-shadow: 0 0 12px color-mix(in srgb, var(--c, var(--a3)) 48%, transparent);
+      animation: glow-chk-pop .38s cubic-bezier(.22, 1.35, .36, 1);
+    }
+    html[data-glow-release] #phone .nowl i {
+      width: 6px; height: 6px; left: 18px; top: 4px; box-shadow: none;
+    }
+    html[data-glow-release] #phone .nowl span { text-shadow: none; font-weight: 600; }
+    html[data-glow-release] #phone .nowl b { box-shadow: none; opacity: .55; }
+    html[data-glow-release] #phone #agenda .ev {
+      transition: transform .22s cubic-bezier(.22, 1.18, .36, 1), opacity .35s ease, background .25s ease;
+    }
+    html[data-glow-release] #phone #agenda .ev:active {
+      transform: scale(.982);
+    }
+    html[data-glow-release] #phone .ev::before {
+      background: linear-gradient(90deg,
+        color-mix(in srgb, var(--c, var(--a2)) 16%, rgba(255,255,255,.06)) 0%,
+        rgba(255,255,255,.03) 68%,
+        transparent 100%);
+    }
+    html[data-glow-release] #phone #agenda .ev:active::before {
+      opacity: 1;
+    }
+    html[data-motion="off"][data-glow-release] #phone :is(.ev.done, .trow.done, .mrow2.done, .lrow.done, .ingr.have) .chk {
+      animation: none;
+    }
+
+    /* Ultra-clean Dock & sculpted Star */
+    html[data-glow-release] #phone .dock {
+      border-radius: 999px;
+      height: 62px;
+      left: 16px;
+      right: 16px;
+      bottom: max(18px, env(safe-area-inset-bottom, 18px));
+      background: rgba(14, 15, 22, .52);
+      backdrop-filter: blur(24px) saturate(155%);
+      -webkit-backdrop-filter: blur(24px) saturate(155%);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.16),
+        inset 0 0 0 1px rgba(255,255,255,.07),
+        0 16px 40px rgba(0,0,0,.38);
+    }
+    html[data-glow-android][data-glow-release] #phone .dock {
+      background: rgba(13, 14, 20, .96);
+    }
+    html[data-glow-release] #phone .tab {
+      height: 62px;
+      z-index: 1;
+      color: rgba(244,241,236,.44);
+    }
+    html[data-glow-release] #phone .tab.on { color: #fff; }
+    html[data-glow-release] #phone .tab.on svg {
+      transform: translateY(-2px);
+      filter: none;
+    }
+    html[data-glow-release] #phone .dock .glow {
+      width: 22px;
+      height: 3px;
+      left: -11px;
+      top: auto;
+      bottom: 10px;
+      margin-top: 0;
+      border-radius: 3px;
+      z-index: 2;
+      will-change: transform;
+      contain: layout style;
+      transform: translateX(var(--x));
+      transition: transform .5s var(--ease), opacity .25s;
+      background: var(--a3);
+      box-shadow: 0 0 8px var(--a3), 0 0 16px color-mix(in srgb, var(--a2) 70%, transparent);
+    }
+    html[data-glow-release] #phone .star { margin-top: -24px; z-index: 2; }
+    html[data-glow-release] #phone .star .rays {
+      inset: -16px;
+      background: radial-gradient(closest-side,
+        rgba(255,255,255,.38),
+        color-mix(in srgb, var(--a4) 14%, transparent) 46%,
+        transparent 72%);
+      opacity: .34;
+    }
+    html[data-glow-release] #phone .star .orb { border-color: rgba(255,255,255,.14); opacity: .35; }
+    html[data-glow-release] #phone .star svg { filter: drop-shadow(0 2px 12px rgba(0,0,0,.35)); }
+
+    /* Calm uniform frosted-glass Saved tiles */
+    html[data-glow-release] #phone .cat {
+      border-radius: 28px;
+      overflow: hidden;
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      background: linear-gradient(170deg, rgba(255,255,255,.075) 0%, rgba(14,15,22,.42) 55%, rgba(10,11,17,.54) 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.16),
+        inset 0 0 0 1px rgba(255,255,255,.06),
+        0 14px 34px rgba(0,0,0,.26);
+    }
+    html[data-glow-android][data-glow-release] #phone .cat {
+      background: linear-gradient(170deg, rgba(30,32,44,.90) 0%, rgba(15,16,23,.94) 65%, rgba(11,12,18,.97) 100%);
+    }
+    html[data-glow-release] #phone .cat::before { opacity: 0; }
+    html[data-glow-release] #phone .cat .cg { display: none; }
+    html[data-glow-release] #phone .cat .glyph {
+      color: rgba(255,255,255,.92);
+      filter: none;
+    }
+    html[data-glow-release] #phone .cat b {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: rgba(255,255,255,.90);
+      text-shadow: none;
+    }
+
+    /* Frosted glass backdrop for Note reading & editing */
+    html[data-glow-release] #phone::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity .34s var(--ease);
+    }
+    html[data-glow-release] #phone.noting::before {
+      opacity: 1;
+      background:
+        var(--glow-grain-tile, none) repeat,
+        linear-gradient(180deg, rgba(11, 12, 20, .60) 0%, rgba(10, 11, 18, .54) 48%, rgba(8, 9, 15, .68) 100%);
+      background-size: 86px 86px, 100% 100%;
+      backdrop-filter: blur(28px) saturate(140%);
+      -webkit-backdrop-filter: blur(28px) saturate(140%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10);
+    }
+    html[data-glow-android][data-glow-release] #phone.noting::before {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      background:
+        var(--glow-grain-tile, none) repeat,
+        radial-gradient(95% 50% at 50% 0%, rgba(255, 255, 255, .045), transparent 60%),
+        linear-gradient(180deg, rgba(12, 13, 21, .84) 0%, rgba(10, 11, 18, .80) 48%, rgba(8, 9, 15, .88) 100%);
+      background-size: 86px 86px, 100% 100%, 100% 100%;
+    }
+    html[data-glow-release] #phone .screen[data-s="note"] .ntitle {
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -.03em;
+    }
+    html[data-glow-release] #phone .screen[data-s="note"] .nmeta {
+      color: rgba(244, 241, 236, .54);
+    }
+    html[data-glow-release] #phone .screen[data-s="note"] .nbody {
+      color: rgba(248, 246, 242, .93);
+      line-height: 1.65;
+    }
+    html[data-glow-release] #phone #ntool {
+      border-radius: 999px;
+      height: 62px;
+      left: 16px;
+      right: 16px;
+      background: rgba(14, 15, 22, .56);
+      backdrop-filter: blur(24px) saturate(155%);
+      -webkit-backdrop-filter: blur(24px) saturate(155%);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .16),
+        inset 0 0 0 1px rgba(255, 255, 255, .07),
+        0 16px 40px rgba(0, 0, 0, .38);
+    }
+    html[data-glow-android][data-glow-release] #phone #ntool {
+      background: rgba(13, 14, 20, .96);
+    }
+    html[data-glow-release] #phone .nstar .rays {
+      inset: -16px;
+      background: radial-gradient(closest-side,
+        rgba(255, 255, 255, .36),
+        color-mix(in srgb, var(--a4) 14%, transparent) 46%,
+        transparent 72%);
+      opacity: .34;
+    }
+    html[data-glow-release] #phone .nstar svg {
+      filter: drop-shadow(0 2px 12px rgba(0, 0, 0, .35));
+    }
+
+    /* ── Perf: CSS containment & skipping style/layout on hidden screens ── */
+    html[data-glow-release] #phone main.screens > .screen { contain: layout style; }
+    html[data-glow-release] #phone main.screens > .screen:not(.on):not(.glow-leaving):not(.glow-painting) { content-visibility: hidden; }
+    html[data-glow-release] #phone > #env { contain: strict; }
+    html[data-glow-release] #phone > #dock { contain: layout style; }
+
+    /* ── Perf: hide inactive CSS backgrounds so their blur/mask layers stay off GPU ── */
+    html[data-glow-release] #env:not([data-bg="light"]) .blob,
+    html[data-glow-release] #env:not([data-bg="forms"]) .bgf,
+    html[data-glow-release] #env:not([data-bg="ellipse"]) .bge,
+    html[data-glow-release] #env:not([data-bg="caustic"]) .bgc,
+    html[data-glow-release] #env:not([data-bg="eclipse"]) .bgecl,
+    html[data-glow-release] #env:not([data-bg="rays"]) .bgray { visibility: hidden; }
+
+    /* Replace heavy filter:blur(24px/40px) on giant radial-gradient circles with smooth stops */
+    html[data-glow-release] #env[data-bg="light"] .blob {
+      filter: none;
+      background: radial-gradient(closest-side,
+        color-mix(in srgb, var(--c) 76%, transparent) 0%,
+        color-mix(in srgb, var(--c) 46%, transparent) 32%,
+        color-mix(in srgb, var(--c) 18%, transparent) 62%,
+        color-mix(in srgb, var(--c) 4%, transparent) 84%,
+        transparent 100%);
+    }
+    html[data-glow-release] #env[data-bg="forms"] .bgf .fl {
+      filter: none;
+      background: radial-gradient(closest-side,
+        color-mix(in srgb, var(--a3) 60%, transparent) 0%,
+        color-mix(in srgb, var(--a2) 40%, transparent) 32%,
+        color-mix(in srgb, var(--a1) 20%, transparent) 64%,
+        transparent 100%);
+    }
+
+    /* ── Perf: zero GPU backdrop-filter on closed overlays, inactive toolbars, and nested glass ── */
+    html[data-glow-release] #phone > :is(#sheet, #addSheet, #sySheet, #fnSheet, #imenu, #toast, #fsheet):not(.on),
+    html[data-glow-release] #phone > :is(#sheet, #addSheet, #sySheet, #fnSheet, #imenu, #asx, #fsheet):not(.on) *,
+    html[data-glow-release] #phone:not(.noting) #ntool,
+    html[data-glow-release] #phone:not(.noting) #ntool *,
+    html[data-glow-release] #phone:not(.listing) #lbar,
+    html[data-glow-release] #phone:not(.egchatting) #egBar,
+    html[data-glow-release] #phone:not(.egchatting) #egBar *,
+    html[data-glow-release] #phone:not(.marnewing) #mnbar,
+    html[data-glow-release] #phone:not(.recipeing) #rcbar,
+    html[data-glow-release] #phone:not(.kbon) #kbd,
+    html[data-glow-release] #phone .head:not(.sub) #hAct {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+    html[data-glow-release] #phone :is(.glass, .agc) :is(.glass, .ib, .btn) {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+
+    /* ── Perf: strip hidden filters, blur(3px) on radial rays, and SVG #mbx filter on dock glow ── */
+    html[data-glow-release] #phone #isl:not(.open) #islX,
+    html[data-glow-release] #phone #imenu:not(.on) :is(button, svg),
+    html[data-glow-release] #phone #sheet:not(.on) #wave,
+    html[data-glow-release] #phone #cook:not(.on) #cbg,
+    html[data-glow-release] #phone :is(.star, .nstar) .rays,
+    html[data-glow-release] #phone .dock .glow.mv {
+      filter: none;
+    }
   `;
   document.head.append(appearance);
 
@@ -181,13 +743,33 @@
     ['upward', { name: 'Дуги вверх', clip: true }],
     ['sliding', { name: 'Боковое стекло', clip: true }],
   ]);
+  const cssBackgrounds = new Map([
+    ['eclipse', {
+      name: 'Затмение',
+      thumb: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 66'%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='48%25' r='44%25'%3E%3Cstop offset='0%25' stop-color='%23ffd36b'/%3E%3Cstop offset='38%25' stop-color='%23ff8a1f' stop-opacity='.9'/%3E%3Cstop offset='72%25' stop-color='%23ff3d6e' stop-opacity='.4'/%3E%3Cstop offset='100%25' stop-color='%23040407' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='60' height='66' fill='%23040407'/%3E%3Ccircle cx='30' cy='31' r='26' fill='url(%23g)'/%3E%3Ccircle cx='30' cy='34' r='11' fill='%23040407'/%3E%3Cellipse cx='30' cy='50' rx='14' ry='6' fill='%23ff8a1f' opacity='.45'/%3E%3C/svg%3E",
+    }],
+    ['rays', {
+      name: 'Лучи',
+      thumb: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 66'%3E%3Cdefs%3E%3ClinearGradient id='r1' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%237b2cff'/%3E%3Cstop offset='50%25' stop-color='%23ff3d6e'/%3E%3Cstop offset='100%25' stop-color='%23ffd36b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='60' height='66' fill='%23040407'/%3E%3Cg opacity='.85'%3E%3Cpolygon points='30,58 0,0 16,0' fill='url(%23r1)'/%3E%3Cpolygon points='30,58 22,0 38,0' fill='%23ff8a1f' opacity='.75'/%3E%3Cpolygon points='30,58 44,0 60,0' fill='%237b2cff' opacity='.85'/%3E%3C/g%3E%3Crect width='60' height='66' fill='%23040407' opacity='.28'/%3E%3C/svg%3E",
+    }],
+  ]);
   const mediaRoot = new URL('./assets/ambient/', document.currentScript.src);
   const backgroundSelectModule = new URL('./planner/practice/flow-ui/flow-select.js', document.currentScript.src);
   void import(backgroundSelectModule.href).catch(() => {});
   const phone = document.getElementById('phone');
+  const dockEl = document.getElementById('dock');
+  const dockGlow = document.getElementById('dock-indicator');
+  if (dockEl && dockGlow && typeof ResizeObserver === 'function') {
+    const syncDockLens = () => {
+      const activeTab = dockEl.querySelector('.tab.on');
+      if (activeTab) dockGlow.style.setProperty('--x', `${activeTab.offsetLeft + activeTab.offsetWidth / 2}px`);
+    };
+    new ResizeObserver(syncDockLens).observe(dockEl);
+    requestAnimationFrame(syncDockLens);
+  }
   const env = document.getElementById('env');
   const group = document.getElementById('bg');
-  for (const [id, option] of backgrounds) {
+  for (const [id, option] of [...backgrounds, ...cssBackgrounds]) {
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.v = id;
@@ -198,6 +780,15 @@
     });
     group.append(button);
   }
+  const eclipseLayer = document.createElement('div');
+  eclipseLayer.className = 'bgecl';
+  eclipseLayer.setAttribute('aria-hidden', 'true');
+  eclipseLayer.innerHTML = '<i class="eh"></i><i class="ec"></i><i class="er"></i>';
+  const raysLayer = document.createElement('div');
+  raysLayer.className = 'bgray';
+  raysLayer.setAttribute('aria-hidden', 'true');
+  raysLayer.innerHTML = '<i class="rf"></i><i class="rv"></i>';
+  env.append(eclipseLayer, raysLayer);
 
   const blurKey = 'flow-glow-background-blur-v1';
   const speedKey = 'flow-glow-background-speed-v1';
@@ -230,37 +821,56 @@
   let lastBlurDraw = 0;
   let suspended = false;
   const isAndroid = document.documentElement.hasAttribute('data-glow-android');
-  if (release && isAndroid) {
+  if (release) {
     try {
-      const grainSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128' viewBox='0 0 128 128'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .17 0 0 0 -.065'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E";
-      const grainImg = new Image();
-      grainImg.onload = () => {
-        try {
-          const grainCanvas = document.createElement('canvas');
-          grainCanvas.width = 256;
-          grainCanvas.height = 256;
-          const gctx = grainCanvas.getContext('2d');
-          if (!gctx) return;
-          gctx.drawImage(grainImg, 0, 0, 256, 256);
-          const data = gctx.getImageData(0, 0, 256, 256).data;
-          let maxAlpha = 0;
-          for (let i = 3; i < data.length; i += 4) {
-            if (data[i] > maxAlpha) maxAlpha = data[i];
+      const grainCanvas = document.createElement('canvas');
+      grainCanvas.width = 256;
+      grainCanvas.height = 256;
+      const gctx = grainCanvas.getContext('2d');
+      if (gctx) {
+        const imgData = gctx.createImageData(256, 256);
+        const d = imgData.data;
+        let a = 0x6d2b79f5, b = 0x9e3779b9, c = 0x243f6a88, e = 0xb7e15162;
+        const next = () => {
+          a |= 0; b |= 0; c |= 0; e |= 0;
+          const t = (((a + b) | 0) + e) | 0;
+          e = (e + 1) | 0;
+          a = b ^ (b >>> 9);
+          b = (c + (c << 3)) | 0;
+          c = (c << 21) | (c >>> 11);
+          c = (c + t) | 0;
+          return (t >>> 0) / 4294967296;
+        };
+        for (let i = 0; i < d.length; i += 4) {
+          const g = (next() + next() + next()) / 3 - 0.5;
+          if (g > 0) {
+            d[i] = 255; d[i + 1] = 255; d[i + 2] = 255;
+            d[i + 3] = Math.min(10, Math.round(g * 26));
+          } else {
+            d[i + 3] = 0;
           }
-          if (maxAlpha < 2 || maxAlpha > 60) return;
-          const pngUrl = grainCanvas.toDataURL('image/png');
-          if (!pngUrl.startsWith('data:image/png;base64,')) return;
-          phone.style.setProperty('--glow-grain-tile', `url("${pngUrl}")`);
+        }
+        gctx.putImageData(imgData, 0, 0);
+        const applyGrainUrl = url => {
+          phone.style.setProperty('--glow-grain-tile', `url("${url}")`);
           phone.dataset.glowGrainPng = 'true';
-        } catch {}
-      };
-      grainImg.src = grainSvg;
+        };
+        if (typeof grainCanvas.toBlob === 'function') {
+          grainCanvas.toBlob(blob => {
+            if (!blob) return;
+            applyGrainUrl(URL.createObjectURL(blob));
+          }, 'image/png');
+        } else {
+          const pngUrl = grainCanvas.toDataURL('image/png');
+          if (pngUrl.startsWith('data:image/png;base64,')) applyGrainUrl(pngUrl);
+        }
+      }
     } catch {}
   }
   const hasVideoCallback = typeof video.requestVideoFrameCallback === 'function';
   const motionAllowed = () => !document.hidden && !suspended && !phone.classList.contains('calm')
     && !phone.classList.contains('kbon') && !phone.classList.contains('assisting')
-    && (document.documentElement.dataset.motion === 'on' || !reducedMotion.matches);
+    && document.documentElement.dataset.motion !== 'off';
   const videoCanvasWidth = isAndroid ? 128 : 280;
 
   function displayFrame(next) {
@@ -422,7 +1032,7 @@
     for (const button of group.querySelectorAll('button[data-v]')) {
       const id = button.dataset.v;
       const option = new Option(button.textContent, id);
-      option.dataset.thumbnail = new URL(`${id}-thumb.webp`, mediaRoot).href;
+      option.dataset.thumbnail = cssBackgrounds.get(id)?.thumb ?? new URL(`${id}-thumb.webp`, mediaRoot).href;
       select.append(option);
     }
     const row = control.closest('.syrow');
