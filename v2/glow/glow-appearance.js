@@ -30,8 +30,8 @@
     }
     .glow-background-art > :is(video, canvas) { visibility: hidden; }
     .glow-background-media[data-frame="video"] video,
-    .glow-background-media[data-frame="blur"] video,
     .glow-background-media[data-frame="blur"] canvas { visibility: visible; }
+    .glow-background-media[data-frame="blur"] video { visibility: visible; width: 4px; height: 4px; opacity: 0.01; }
     .glow-background-media::after {
       content: ''; position: absolute; inset: 0;
       background: linear-gradient(180deg, rgb(6 6 11 / .27), rgb(6 6 11 / .38) 56%, rgb(6 6 11 / .54));
@@ -223,11 +223,36 @@
   let lastBlurDraw = 0;
   let suspended = false;
   const isAndroid = document.documentElement.hasAttribute('data-glow-android');
+  if (release && isAndroid) {
+    try {
+      const grainCanvas = document.createElement('canvas');
+      grainCanvas.width = 64;
+      grainCanvas.height = 64;
+      const gctx = grainCanvas.getContext('2d');
+      if (gctx) {
+        const img = gctx.createImageData(64, 64);
+        const data = img.data;
+        let seed = 0x9e3779b9;
+        for (let i = 0; i < data.length; i += 4) {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          const v = (seed >>> 24) & 255;
+          data[i] = 255;
+          data[i + 1] = 255;
+          data[i + 2] = 255;
+          data[i + 3] = v > 150 ? Math.round((v - 150) * 0.28) : 0;
+        }
+        gctx.putImageData(img, 0, 0);
+        phone.style.setProperty('--glow-grain-tile', `url("${grainCanvas.toDataURL('image/png')}")`);
+      }
+    } catch {}
+  }
   const hasVideoCallback = typeof video.requestVideoFrameCallback === 'function';
   const motionAllowed = () => !document.hidden && !suspended && !phone.classList.contains('calm')
     && !phone.classList.contains('kbon') && !phone.classList.contains('assisting')
+    && !phone.classList.contains('glow-scrolling') && !phone.classList.contains('glow-interacting')
+    && !phone.classList.contains('glow-transitioning') && !phone.classList.contains('star-fan-open')
     && (document.documentElement.dataset.motion === 'on' || !reducedMotion.matches);
-  const videoCanvasWidth = isAndroid ? 164 : 280;
+  const videoCanvasWidth = isAndroid ? 128 : 280;
 
   function displayFrame(next) {
     if (layer.dataset.frame !== next) layer.dataset.frame = next;
@@ -270,7 +295,7 @@
       const draw = now => {
         frame = 0;
         const ts = typeof now === 'number' ? now : performance.now();
-        if (!isAndroid || ts - lastBlurDraw >= 64) {
+        if (!isAndroid || ts - lastBlurDraw >= 80) {
           lastBlurDraw = ts;
           paintBackground();
         }

@@ -3179,7 +3179,7 @@ html[data-glow-release][data-glow-android] .islx{height:auto;min-height:84px;pad
 .star .ssh{mix-blend-mode:screen}
 .phone.calm .star svg,.phone.calm .star .rays{animation:none}
 </style>
-<script src="./glow/glow-android.js?v=675ab8b279"></script>
+<script src="./glow/glow-android.js?v=35aeed4ad4"></script>
 <script>
 if ("serviceWorker" in navigator && !document.documentElement.hasAttribute("data-flow-offline-shell")) {
   let timer;
@@ -8078,6 +8078,7 @@ function paintGlass(g,x,y,refresh){
   g.classList.add('touch');lastG=g;
 }
 function glassAt(e){
+  if(e.type==='pointermove'&&e.pointerType==='touch')return;
   const g=e.target.closest&&e.target.closest('.glass');
   if(e.type==='pointerdown'){cancelAnimationFrame(glassRaf);glassRaf=0;glassEv=null;paintGlass(g,e.clientX,e.clientY,true);return}
   glassEv={g,x:e.clientX,y:e.clientY};
@@ -8113,6 +8114,6 @@ $('#gr').oninput=e=>{phone.style.setProperty('--grain',e.target.value/100);$('#g
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
 <script src="./glow/glow-navigation.js?v=7d76de0ba4"></script>
-<script src="./glow/glow-appearance.js?v=65291e2872"></script>
+<script src="./glow/glow-appearance.js?v=8e9da79152"></script>
 </body>
 </html>

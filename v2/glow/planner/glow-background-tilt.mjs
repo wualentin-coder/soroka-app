@@ -25,6 +25,14 @@ export function connectBackgroundTilt(phone, env, onChange) {
     for (const element of artwork) layer.moveBefore(element, null);
   } else layer.append(...artwork);
 
+  const isAndroid = document.documentElement.hasAttribute('data-glow-android');
+  const step = isAndroid ? 0.5 : 0.25;
+  const eps = isAndroid ? 0.25 : 0.08;
+  let artEl = null;
+  const getArt = () => {
+    if (!artEl || !artEl.isConnected) artEl = env.querySelector('.glow-background-art');
+    return artEl;
+  };
   let neutral, angle, frame = 0, lastTime = 0;
   let x = 0, y = 0, targetX = 0, targetY = 0;
   const limit = 32;
@@ -34,8 +42,7 @@ export function connectBackgroundTilt(phone, env, onChange) {
     frame = lastTime = x = y = targetX = targetY = 0;
     neutral = null;
     layer.style.removeProperty('transform');
-    env.style.removeProperty('--glow-tilt-x');
-    env.style.removeProperty('--glow-tilt-y');
+    getArt()?.style.removeProperty('translate');
   }
 
   function draw(time) {
@@ -43,11 +50,11 @@ export function connectBackgroundTilt(phone, env, onChange) {
     const follow = 1 - Math.exp(-delta / 85);
     x += (targetX - x) * follow;
     y += (targetY - y) * follow;
-    const settled = Math.abs(targetX - x) < 0.08 && Math.abs(targetY - y) < 0.08;
+    const settled = Math.abs(targetX - x) < eps && Math.abs(targetY - y) < eps;
     if (settled) { x = targetX; y = targetY; }
     layer.style.transform = `translate3d(calc(${x.toFixed(2)}px * var(--tilt-travel, 1)),calc(${y.toFixed(2)}px * var(--tilt-travel, 1)),0)`;
-    env.style.setProperty('--glow-tilt-x', `${(x * .27).toFixed(2)}px`);
-    env.style.setProperty('--glow-tilt-y', `${(y * .27).toFixed(2)}px`);
+    const art = getArt();
+    if (art) art.style.translate = `${(x * .27).toFixed(2)}px ${(y * .27).toFixed(2)}px`;
     lastTime = settled ? 0 : time;
     frame = settled ? 0 : requestAnimationFrame(draw);
   }
@@ -71,7 +78,7 @@ export function connectBackgroundTilt(phone, env, onChange) {
     const dx = (sideways * Math.cos(radians) - vertical * Math.sin(radians)) * 88;
     const dy = (sideways * Math.sin(radians) + vertical * Math.cos(radians)) * 88;
     const scale = Math.max(1, Math.hypot(dx, dy) / limit);
-    const nextX = Math.round(dx / scale * 4) / 4, nextY = Math.round(dy / scale * 4) / 4;
+    const nextX = Math.round(dx / scale / step) * step, nextY = Math.round(dy / scale / step) * step;
     if (nextX === targetX && nextY === targetY) return;
     targetX = nextX; targetY = nextY;
     if (!frame) frame = requestAnimationFrame(draw);
@@ -79,6 +86,9 @@ export function connectBackgroundTilt(phone, env, onChange) {
 
   function sync() {
     const next = enabled && !reduced.matches && !phone.classList.contains('calm') &&
+      !phone.classList.contains('glow-scrolling') && !phone.classList.contains('glow-interacting') &&
+      !phone.classList.contains('glow-transitioning') && !phone.classList.contains('kbon') &&
+      !phone.classList.contains('assisting') && !phone.classList.contains('star-fan-open') &&
       !document.hidden && !pageHidden && !suspended && !document.documentElement.hasAttribute('data-glow-assistant-popup');
     if (next === active) return;
     active = next;

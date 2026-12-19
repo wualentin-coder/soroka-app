@@ -71,14 +71,14 @@
 
     /* Restore the prototype rim on visible panels, using the static border during navigation. */
     @media (prefers-reduced-motion: no-preference) {
-      #phone:not(.calm, .rim-off, .glow-rim-paused, .glow-transitioning, .kbon, .assisting) .screen.on:not(.glow-sliding) [data-glow-rim]::before {
+      #phone:not(.calm, .rim-off, .glow-rim-paused, .glow-transitioning, .glow-scrolling, .glow-interacting, .star-fan-open, .kbon, .assisting) .screen.on:not(.glow-sliding) [data-glow-rim]::before {
         border: 0;
         padding: 1px;
         background: var(--glass-rim);
         -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0) !important;
         mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0) !important;
         mask-composite: exclude !important;
-        animation: rim 16s steps(192) infinite;
+        animation: rim 18s steps(90) infinite;
         animation-delay: var(--glow-rim-phase);
         animation-play-state: var(--glow-rim-play, running);
       }
@@ -92,7 +92,7 @@
     const screens = phone.querySelector('main.screens');
     if (!screens) return;
 
-    const maxRims = 4;
+    const maxRims = 2;
     const visible = new Set();
     const rims = new Set();
     const measured = new WeakSet();
@@ -137,7 +137,7 @@
         if (rims.size >= maxRims) break;
         if (!visible.has(card) || rims.has(card)) continue;
         // An ordinary data refresh can replace a card, but should not reset the light.
-        const phase = ((document.timeline.currentTime ?? 0) + index * 3700) % 16000;
+        const phase = ((document.timeline.currentTime ?? 0) + index * 3700) % 18000;
         card.style.setProperty('--glow-rim-phase', `-${phase}ms`);
         card.setAttribute('data-glow-rim', '');
         resize.observe(card);
@@ -165,12 +165,37 @@
       if (screenChanged) syncCards();
     }).observe(screens, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 
-    screens.addEventListener('scroll', event => {
-      if (event.target.classList.contains('screen')) pauseRims(event.target, 160);
+    let scrollTimer = 0;
+    let interactTimer = 0;
+    const clearMotionFlags = () => {
+      clearTimeout(scrollTimer); scrollTimer = 0;
+      clearTimeout(interactTimer); interactTimer = 0;
+      phone.classList.remove('glow-scrolling', 'glow-interacting');
+    };
+    phone.addEventListener('scroll', event => {
+      phone.classList.add('glow-scrolling');
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => { scrollTimer = 0; phone.classList.remove('glow-scrolling'); }, 480);
+      const screen = event.target.classList?.contains('screen') ? event.target : event.target.closest?.('.screen.on');
+      if (screen) pauseRims(screen, 480);
     }, { capture: true, passive: true });
+    phone.addEventListener('pointerdown', () => {
+      clearTimeout(interactTimer); interactTimer = 0;
+      phone.classList.add('glow-interacting');
+    }, { passive: true });
+    const endInteraction = () => {
+      clearTimeout(interactTimer);
+      interactTimer = setTimeout(() => { interactTimer = 0; phone.classList.remove('glow-interacting'); }, 900);
+    };
+    phone.addEventListener('pointerup', endInteraction, { passive: true });
+    phone.addEventListener('pointercancel', endInteraction, { passive: true });
 
     let suspended = false;
-    const pause = () => phone.classList.toggle('glow-rim-paused', suspended || document.hidden);
+    const pause = () => {
+      const hidden = suspended || document.hidden;
+      if (hidden) clearMotionFlags();
+      phone.classList.toggle('glow-rim-paused', hidden);
+    };
     document.addEventListener('visibilitychange', pause);
     window.addEventListener('flow:suspend', () => { suspended = true; pause(); });
     window.addEventListener('flow:resume', () => { suspended = false; pause(); });
