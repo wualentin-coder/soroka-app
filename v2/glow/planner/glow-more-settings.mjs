@@ -1,6 +1,7 @@
 import { getModuleHost } from './runtime-session.js';
 import { connectBackgroundTilt } from './glow-background-tilt.mjs';
 import { confirmMore, copyMore, moreEmpty, moreForm, moreInput, moreList, moreRow, repaintMore } from './glow-more-ui.mjs';
+import { STAR_SHORTCUT_CATALOG, STAR_SLOT_LABELS, loadStarShortcuts, saveStarShortcuts, shortcutById, shortcutIcon } from './glow-star-shortcuts.mjs';
 
 const starts = [['today', 'План'], ['saved', 'Сохранённое'], ['finance', 'Финансы'], ['more', 'Ещё']];
 const densities = [['compact', 'Компактно'], ['comfortable', 'Обычно'], ['spacious', 'Просторно']];
@@ -122,7 +123,9 @@ export function connectMoreSettings({ snapshot, write, refresh, hasPending, retr
     look: appearance,
     home: () => moreList(choice('Открывать первым', 'startPage', starts, current().startPage || 'today'))
       + '<div class="sylab">Блоки обзора</div>'
-      + moreList(onOff('Ближайшие события и билеты', 'next', !current().overviewHidden?.includes('next'), 'data-more-overview')),
+      + moreList(onOff('Ближайшие события и билеты', 'next', !current().overviewHidden?.includes('next'), 'data-more-overview'))
+      + '<div class="sylab">Быстрый доступ со звезды</div>'
+      + moreList(loadStarShortcuts().map((id, index) => moreRow(shortcutIcon(id), STAR_SLOT_LABELS[index], shortcutById(id).title, 'data-star-slot="' + index + '"')).join('')),
     notif: () => moreList(statusRow('sun', 'Утренняя сводка', 'План на день', timeControl(...times[0]))
       + statusRow('moon', 'Вечерний разбор', 'Разобрать входящие', timeControl(...times[1])))
       + moreList(stLine('Тихие часы', `<span class="glow-setting-times">${timeControl(...times[2])}<span aria-hidden="true">–</span>${timeControl(...times[3])}</span>`))
@@ -178,7 +181,7 @@ export function connectMoreSettings({ snapshot, write, refresh, hasPending, retr
     const { vault, searchHistory, settings, ...records } = all;
     const { openRouter, ...preferences } = settings;
     const appearance = Object.fromEntries(appearanceGroups.map(key => [key, sideVal(key)]));
-    const contents = JSON.stringify({ format: 'flow-glow', version: 1, records, settings: preferences, appearance }, null, 2);
+    const contents = JSON.stringify({ format: 'flow-glow', version: 1, records, settings: preferences, appearance, starShortcuts: loadStarShortcuts() }, null, 2);
     const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
     const a = document.createElement('a');
     a.download = 'Flow-' + new Date().toISOString().slice(0, 10) + '.json';
@@ -202,9 +205,33 @@ export function connectMoreSettings({ snapshot, write, refresh, hasPending, retr
       for (const [key] of notifications) if (modes.some(([mode]) => mode === source[key])) patch[key] = source[key];
       if (!await write(next => Object.assign(next.settings, patch), 'settings-import')) return false;
       for (const key of appearanceGroups) if (typeof parsed.appearance?.[key] === 'string') applyAppearance(key, parsed.appearance[key]);
+      if (Array.isArray(parsed.starShortcuts)) saveStarShortcuts(parsed.starShortcuts);
       toast('Настройки импортированы');
       return true;
     }, { action: 'Применить настройки' });
+  }
+  function starShortcutSheet(slotIndex) {
+    const currentSlots = loadStarShortcuts();
+    const activeId = currentSlots[slotIndex];
+    const rows = STAR_SHORTCUT_CATALOG.map(entry => {
+      const otherIndex = currentSlots.findIndex((id, idx) => idx !== slotIndex && id === entry.id);
+      const note = entry.id === activeId ? 'Выбрано' : otherIndex >= 0 ? STAR_SLOT_LABELS[otherIndex] : '';
+      return moreRow(shortcutIcon(entry.id), entry.title, note, `data-star-pick="${esc2(entry.id)}"`);
+    }).join('');
+    openSy(`<div class="syh">Быстрый доступ · ${esc2(STAR_SLOT_LABELS[slotIndex])}</div>${moreList(rows)}`, sheet => {
+      sheet.onclick = event => {
+        const pick = event.target.closest('[data-star-pick]');
+        if (!pick) return;
+        const chosenId = pick.dataset.starPick;
+        const next = [...currentSlots];
+        next[slotIndex] = chosenId;
+        saveStarShortcuts(next);
+        closeSy();
+        sfx('tick');
+        repaintMore('setp');
+        toast(shortcutById(chosenId).title);
+      };
+    });
   }
   const phoneSet = (key, value) => {
     try { window.SorokaAndroid.phoneSet(key, String(value)); }
@@ -388,8 +415,12 @@ export function connectMoreSettings({ snapshot, write, refresh, hasPending, retr
       if (!await settingsChange(moreSetting, value)) repaintMore('setp');
     };
     screen.onclick = event => {
-      const control = event.target.closest('[data-more-setting-action], [data-stpal], [data-glow-phone-action]');
+      const control = event.target.closest('[data-more-setting-action], [data-stpal], [data-glow-phone-action], [data-star-slot]');
       if (!control) return;
+      if (control.dataset.starSlot != null) {
+        starShortcutSheet(Number(control.dataset.starSlot));
+        return;
+      }
       if (control.dataset.stpal) {
         applyAppearance('pal', control.dataset.stpal);
         for (const swatch of $$('[data-stpal]', screen)) swatch.classList.toggle('on', swatch === control);
