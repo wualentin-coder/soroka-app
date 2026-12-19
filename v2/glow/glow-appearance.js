@@ -289,11 +289,14 @@
         0 18px 44px rgba(0,0,0,.28);
     }
     html[data-glow-android][data-glow-release] #phone :is(.cal, .near, .list:not(.agc .list), .mlst, .alst, .ingc, .rsteps, .card) {
-      background: rgba(16, 17, 24, .88);
+      background:
+        radial-gradient(96% 62% at 14% 0%, rgba(255, 255, 255, .13) 0%, rgba(255, 255, 255, .035) 46%, transparent 76%),
+        linear-gradient(168deg, rgba(255, 255, 255, .06) 0%, rgba(12, 15, 24, .44) 48%, rgba(8, 10, 18, .56) 100%);
       box-shadow:
-        inset 0 1px 0 rgba(255,255,255,.12),
-        inset 0 0 0 1px rgba(255,255,255,.055),
-        0 16px 38px rgba(0,0,0,.38);
+        inset 0 1px 0 rgba(255, 255, 255, .28),
+        inset 0 -1px 0 rgba(255, 255, 255, .06),
+        inset 0 0 0 1px rgba(255, 255, 255, .10),
+        0 18px 42px rgba(0, 0, 0, .34);
     }
     html[data-glow-release] #phone .card { border-radius: 28px; }
     html[data-glow-release] #phone .agc {
@@ -313,16 +316,19 @@
     html[data-glow-android][data-glow-release] #phone .agc {
       background:
         var(--glow-grain-tile, none) repeat,
-        linear-gradient(180deg, rgba(255,255,255,.03), transparent 32%),
-        linear-gradient(180deg, transparent, transparent),
-        rgba(16, 17, 24, .88);
+        radial-gradient(96% 62% at 14% 0%, rgba(255, 255, 255, .13) 0%, rgba(255, 255, 255, .035) 46%, transparent 76%),
+        linear-gradient(168deg, rgba(255, 255, 255, .06) 0%, rgba(12, 15, 24, .44) 48%, rgba(8, 10, 18, .56) 100%);
       box-shadow:
-        inset 0 1px 0 rgba(255,255,255,.12),
-        inset 0 0 0 1px rgba(255,255,255,.055),
-        0 16px 38px rgba(0,0,0,.38);
+        inset 0 1px 0 rgba(255, 255, 255, .28),
+        inset 0 -1px 0 rgba(255, 255, 255, .06),
+        inset 0 0 0 1px rgba(255, 255, 255, .10),
+        0 18px 42px rgba(0, 0, 0, .34);
     }
     html[data-glow-release] #phone[data-glow-grain-png] .agc {
       background-size: 86px 86px, 100% 100%, 100% 100%, 100% 100%;
+    }
+    html[data-glow-android][data-glow-release] #phone[data-glow-grain-png] .agc {
+      background-size: 86px 86px, 100% 100%, 100% 100%;
     }
 
     /* Focal satin hero plate (reserved for .plate & single active #prac .pr.on .plate) */
@@ -381,7 +387,8 @@
       box-shadow: inset 0 1px 0 rgba(255,255,255,.13), inset 0 0 0 1px rgba(255,255,255,.06);
     }
     html[data-glow-android][data-glow-release] #phone .search {
-      background: rgba(16, 17, 24, .88);
+      background: linear-gradient(170deg, rgba(255, 255, 255, .09), rgba(14, 17, 26, .48) 55%, rgba(10, 12, 20, .58));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(255, 255, 255, .09);
     }
     html[data-glow-release] #phone .btn.main {
       background: linear-gradient(150deg, color-mix(in srgb, var(--a4) 90%, #fff), var(--a3) 54%, var(--a2));
@@ -533,8 +540,21 @@
         inset 0 0 0 1px rgba(255,255,255,.07),
         0 16px 40px rgba(0,0,0,.38);
     }
-    html[data-glow-android][data-glow-release] #phone .dock {
-      background: rgba(13, 14, 20, .96);
+    html[data-glow-android][data-glow-release] #phone .dock,
+    html[data-glow-android][data-glow-release] #phone #ntool {
+      background: linear-gradient(172deg, rgba(255, 255, 255, .13) 0%, rgba(13, 16, 25, .82) 38%, rgba(8, 10, 17, .90) 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .28),
+        inset 0 -1px 0 rgba(255, 255, 255, .06),
+        inset 0 0 0 1px rgba(255, 255, 255, .11),
+        0 16px 40px rgba(0, 0, 0, .44);
+    }
+    html[data-glow-android][data-glow-release] #phone .glass.addsheet {
+      background: linear-gradient(170deg, rgba(255, 255, 255, .09), rgba(14, 16, 24, .82) 38%, rgba(10, 12, 19, .88) 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .24),
+        inset 0 0 0 1px rgba(255, 255, 255, .09),
+        0 18px 46px rgba(0, 0, 0, .48);
     }
     html[data-glow-release] #phone .tab {
       height: 62px;
@@ -587,7 +607,13 @@
         0 14px 34px rgba(0,0,0,.26);
     }
     html[data-glow-android][data-glow-release] #phone .cat {
-      background: linear-gradient(170deg, rgba(30,32,44,.90) 0%, rgba(15,16,23,.94) 65%, rgba(11,12,18,.97) 100%);
+      background:
+        radial-gradient(96% 64% at 18% 0%, rgba(255, 255, 255, .14) 0%, rgba(255, 255, 255, .04) 46%, transparent 76%),
+        linear-gradient(168deg, rgba(255, 255, 255, .06) 0%, rgba(13, 16, 26, .46) 52%, rgba(9, 11, 19, .60) 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .24),
+        inset 0 0 0 1px rgba(255, 255, 255, .09),
+        0 14px 34px rgba(0, 0, 0, .30);
     }
     html[data-glow-release] #phone .cat::before { opacity: 0; }
     html[data-glow-release] #phone .cat .cg { display: none; }
@@ -627,8 +653,8 @@
       -webkit-backdrop-filter: none;
       background:
         var(--glow-grain-tile, none) repeat,
-        radial-gradient(95% 50% at 50% 0%, rgba(255, 255, 255, .045), transparent 60%),
-        linear-gradient(180deg, rgba(12, 13, 21, .84) 0%, rgba(10, 11, 18, .80) 48%, rgba(8, 9, 15, .88) 100%);
+        radial-gradient(95% 50% at 50% 0%, rgba(255, 255, 255, .07), transparent 60%),
+        linear-gradient(180deg, rgba(11, 13, 22, .68) 0%, rgba(9, 11, 19, .62) 48%, rgba(7, 9, 16, .74) 100%);
       background-size: 86px 86px, 100% 100%, 100% 100%;
     }
     html[data-glow-release] #phone .screen[data-s="note"] .ntitle {
@@ -655,9 +681,6 @@
         inset 0 1px 0 rgba(255, 255, 255, .16),
         inset 0 0 0 1px rgba(255, 255, 255, .07),
         0 16px 40px rgba(0, 0, 0, .38);
-    }
-    html[data-glow-android][data-glow-release] #phone #ntool {
-      background: rgba(13, 14, 20, .96);
     }
     html[data-glow-release] #phone .nstar .rays {
       inset: -16px;
