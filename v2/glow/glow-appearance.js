@@ -111,6 +111,13 @@
       content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit;
       pointer-events: none; background-image: var(--glow-grain-tile);
     }
+    html[data-glow-release] .phone[data-glow-grain-png] :is(.screen, #sheet) .glass::after,
+    html[data-glow-release] .phone[data-glow-grain-png] .agc {
+      background-size: 128px 128px, 100% 100%, 100% 100%, 100% 100%;
+    }
+    html[data-glow-release] .phone[data-glow-grain-png] :is(.screen, #sheet) :is(.tk, .tkt, .plate):not(.glass)::before {
+      background-size: 128px 128px;
+    }
     html[data-glow-release] .screen .in { animation-name: none; }
     /* Tab marker moves on the compositor: a left transition re-laid out the whole app every frame. */
     html[data-glow-release] .dock .glow {
@@ -225,32 +232,34 @@
   const isAndroid = document.documentElement.hasAttribute('data-glow-android');
   if (release && isAndroid) {
     try {
-      const grainCanvas = document.createElement('canvas');
-      grainCanvas.width = 64;
-      grainCanvas.height = 64;
-      const gctx = grainCanvas.getContext('2d');
-      if (gctx) {
-        const img = gctx.createImageData(64, 64);
-        const data = img.data;
-        let seed = 0x9e3779b9;
-        for (let i = 0; i < data.length; i += 4) {
-          seed = (seed * 1664525 + 1013904223) >>> 0;
-          const v = (seed >>> 24) & 255;
-          data[i] = 255;
-          data[i + 1] = 255;
-          data[i + 2] = 255;
-          data[i + 3] = v > 150 ? Math.round((v - 150) * 0.28) : 0;
-        }
-        gctx.putImageData(img, 0, 0);
-        phone.style.setProperty('--glow-grain-tile', `url("${grainCanvas.toDataURL('image/png')}")`);
-      }
+      const grainSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128' viewBox='0 0 128 128'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .17 0 0 0 -.065'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E";
+      const grainImg = new Image();
+      grainImg.onload = () => {
+        try {
+          const grainCanvas = document.createElement('canvas');
+          grainCanvas.width = 256;
+          grainCanvas.height = 256;
+          const gctx = grainCanvas.getContext('2d');
+          if (!gctx) return;
+          gctx.drawImage(grainImg, 0, 0, 256, 256);
+          const data = gctx.getImageData(0, 0, 256, 256).data;
+          let maxAlpha = 0;
+          for (let i = 3; i < data.length; i += 4) {
+            if (data[i] > maxAlpha) maxAlpha = data[i];
+          }
+          if (maxAlpha < 2 || maxAlpha > 60) return;
+          const pngUrl = grainCanvas.toDataURL('image/png');
+          if (!pngUrl.startsWith('data:image/png;base64,')) return;
+          phone.style.setProperty('--glow-grain-tile', `url("${pngUrl}")`);
+          phone.dataset.glowGrainPng = 'true';
+        } catch {}
+      };
+      grainImg.src = grainSvg;
     } catch {}
   }
   const hasVideoCallback = typeof video.requestVideoFrameCallback === 'function';
   const motionAllowed = () => !document.hidden && !suspended && !phone.classList.contains('calm')
     && !phone.classList.contains('kbon') && !phone.classList.contains('assisting')
-    && !phone.classList.contains('glow-scrolling') && !phone.classList.contains('glow-interacting')
-    && !phone.classList.contains('glow-transitioning') && !phone.classList.contains('star-fan-open')
     && (document.documentElement.dataset.motion === 'on' || !reducedMotion.matches);
   const videoCanvasWidth = isAndroid ? 128 : 280;
 

@@ -86,8 +86,7 @@ export function connectBackgroundTilt(phone, env, onChange) {
 
   function sync() {
     const next = enabled && !reduced.matches && !phone.classList.contains('calm') &&
-      !phone.classList.contains('glow-scrolling') && !phone.classList.contains('glow-interacting') &&
-      !phone.classList.contains('glow-transitioning') && !phone.classList.contains('kbon') &&
+      !phone.classList.contains('kbon') &&
       !phone.classList.contains('assisting') && !phone.classList.contains('star-fan-open') &&
       !document.hidden && !pageHidden && !suspended && !document.documentElement.hasAttribute('data-glow-assistant-popup');
     if (next === active) return;

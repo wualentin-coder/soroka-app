@@ -71,7 +71,7 @@
 
     /* Restore the prototype rim on visible panels, using the static border during navigation. */
     @media (prefers-reduced-motion: no-preference) {
-      #phone:not(.calm, .rim-off, .glow-rim-paused, .glow-transitioning, .glow-scrolling, .glow-interacting, .star-fan-open, .kbon, .assisting) .screen.on:not(.glow-sliding) [data-glow-rim]::before {
+      #phone:not(.calm, .rim-off, .glow-rim-paused, .glow-transitioning, .glow-scrolling, .star-fan-open, .kbon, .assisting) .screen.on:not(.glow-sliding) [data-glow-rim]::before {
         border: 0;
         padding: 1px;
         background: var(--glass-rim);
@@ -166,29 +166,17 @@
     }).observe(screens, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
 
     let scrollTimer = 0;
-    let interactTimer = 0;
     const clearMotionFlags = () => {
       clearTimeout(scrollTimer); scrollTimer = 0;
-      clearTimeout(interactTimer); interactTimer = 0;
-      phone.classList.remove('glow-scrolling', 'glow-interacting');
+      phone.classList.remove('glow-scrolling');
     };
     phone.addEventListener('scroll', event => {
       phone.classList.add('glow-scrolling');
       clearTimeout(scrollTimer);
-      scrollTimer = setTimeout(() => { scrollTimer = 0; phone.classList.remove('glow-scrolling'); }, 480);
+      scrollTimer = setTimeout(() => { scrollTimer = 0; phone.classList.remove('glow-scrolling'); }, 260);
       const screen = event.target.classList?.contains('screen') ? event.target : event.target.closest?.('.screen.on');
-      if (screen) pauseRims(screen, 480);
+      if (screen) pauseRims(screen, 260);
     }, { capture: true, passive: true });
-    phone.addEventListener('pointerdown', () => {
-      clearTimeout(interactTimer); interactTimer = 0;
-      phone.classList.add('glow-interacting');
-    }, { passive: true });
-    const endInteraction = () => {
-      clearTimeout(interactTimer);
-      interactTimer = setTimeout(() => { interactTimer = 0; phone.classList.remove('glow-interacting'); }, 900);
-    };
-    phone.addEventListener('pointerup', endInteraction, { passive: true });
-    phone.addEventListener('pointercancel', endInteraction, { passive: true });
 
     let suspended = false;
     const pause = () => {
