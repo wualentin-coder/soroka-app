@@ -126,6 +126,7 @@ function tickPlanClock() {
       clearTimeout(agendaTimer);
       indexPlan();
       adoptSaved(state, dateDistance, validTime, clock);
+      window.glowMarkTabsDirty?.(['plan', 'saved']);
       repaintCurrent();
     } else if (curId() === 'plan') placeNow($('.screen[data-s="plan"]'), true);
   }
@@ -140,8 +141,9 @@ function adopt(snapshot) {
   const newDay = snapshot && updateClock(snapshot.timezone, !previous);
   const refreshingStart = showingStartData;
   showingStartData = !!snapshot && runtime?.refreshing && runtime.hasStartData;
-  const nextJson = snapshot ? JSON.stringify(snapshot) : '';
-  const same = previous && snapshot && !newDay && showingCachedPlan === wasCached &&
+  const isOptimistic = optimisticChanges.length > 0;
+  const nextJson = snapshot && !isOptimistic ? JSON.stringify(snapshot) : '';
+  const same = previous && snapshot && !isOptimistic && !newDay && showingCachedPlan === wasCached &&
     !document.querySelector('.screen.on [data-notes-loading]') && nextJson === lastAdoptedJson;
   // A matching confirmation needs no second rebuild of the entire library.
   if (same) {
@@ -152,7 +154,8 @@ function adopt(snapshot) {
   }
   clearTimeout(agendaTimer);
   state = snapshot;
-  lastAdoptedJson = nextJson;
+  lastAdoptedJson = snapshot && !isOptimistic ? nextJson : '';
+  window.glowMarkTabsDirty?.();
   indexPlan();
   schedulePlanClock();
   if (!state) {
@@ -162,7 +165,13 @@ function adopt(snapshot) {
     clearPlanTicket();
     if (previous && sheetA.classList.contains('on')) closeAdd();
     if (previous) root.dataset.glowPlan = 'error';
-    for (const id of ['plan', 'tasks', 'finance', 'projects', 'project', 'metrics', 'archive', ...libraryScreens]) $('.screen[data-s="' + id + '"]')?.replaceChildren();
+    for (const id of ['plan', 'tasks', 'finance', 'projects', 'project', 'metrics', 'archive', ...libraryScreens]) {
+      const screen = $('.screen[data-s="' + id + '"]');
+      if (screen) {
+        delete screen.dataset.glowPainted;
+        screen.replaceChildren();
+      }
+    }
     return;
   }
 
@@ -194,6 +203,8 @@ function repaintCurrent() {
   const screen = document.querySelector(`.screen[data-s="${id}"]`);
   const scroll = screen.scrollTop;
   paint(id);
+  screen.dataset.glowPainted = '1';
+  window.glowMarkTabClean?.(id);
   screen.scrollTop = scroll;
   setHead(id, 0);
 }

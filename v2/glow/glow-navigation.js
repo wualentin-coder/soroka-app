@@ -14,6 +14,14 @@
   let prototypeTransition = false;
 
   const screens = () => phone.querySelectorAll('main > .screen');
+  const CACHEABLE_TABS = new Set(['plan', 'saved', 'more']);
+  const dirtyTabs = new Set(CACHEABLE_TABS);
+  window.glowMarkTabsDirty = ids => {
+    for (const tab of ids || CACHEABLE_TABS) dirtyTabs.add(tab);
+  };
+  window.glowMarkTabClean = id => {
+    dirtyTabs.delete(id);
+  };
   function focusScreen(id) {
     if (id === 'enrun') phone.classList.add('enrun-on');
     else phone.classList.remove('enrun-on');
@@ -302,8 +310,15 @@
       contentSlide?.cancel();
       const filmPage = id === 'film' || fromId === 'film' ||
         (id === 'savedCat' && S.cat === 'movies') || (fromId === 'savedCat' && from?.querySelector('#deck'));
-      target?.classList.add('glow-painting');
-      const to = paint(id);
+      const cacheable = fromId !== id && CACHEABLE_TABS.has(id) &&
+        target?.dataset?.glowPainted === '1' && !dirtyTabs.has(id) &&
+        !(id === 'saved' && target.querySelector?.('#q')?.value);
+      if (!cacheable) target?.classList.add('glow-painting');
+      const to = cacheable ? target : paint(id);
+      if (!cacheable && target && CACHEABLE_TABS.has(id)) {
+        target.dataset.glowPainted = '1';
+        dirtyTabs.delete(id);
+      }
       scrollToTop(to);
       setHead(id, filmPage || calm() ? 0 : direction);
       for (const screen of screens()) if (screen !== to && screen.classList.contains('on')) screen.classList.remove('on');

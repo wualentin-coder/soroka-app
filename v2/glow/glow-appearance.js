@@ -700,6 +700,19 @@
     html[data-glow-release] #phone > #env { contain: strict; }
     html[data-glow-release] #phone > #dock { contain: layout style; }
 
+    /* ── Perf: isolate Android compositor layers above 60fps video background ── */
+    html[data-glow-android][data-glow-release] #env .glow-background-art > video {
+      transform: translateZ(0);
+      will-change: transform;
+    }
+    html[data-glow-android][data-glow-release] #phone > main.screens > .screen:is(.on, .glow-leaving) {
+      will-change: transform;
+    }
+    html[data-glow-android][data-glow-release] #phone > #dock {
+      transform: translateZ(0);
+      will-change: transform;
+    }
+
     /* ── Perf: hide inactive CSS backgrounds so their blur/mask layers and animations stop completely ── */
     html[data-glow-release] #env:not([data-bg="light"]) .blob,
     html[data-glow-release] #env:not([data-bg="forms"]) .bgf,

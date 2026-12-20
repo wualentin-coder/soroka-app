@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preload" as="script" href="./glow/planner/bridge.js">
-<link rel="modulepreload" href="./glow/planner/glow-plan.mjs?v=28b49eb7ef">
+<link rel="modulepreload" href="./glow/planner/glow-plan.mjs?v=c9f2edf543">
 <link rel="modulepreload" href="./glow/planner/runtime-session.js">
 <link rel="modulepreload" href="./glow/planner/planner-runtime.mjs">
 <link rel="modulepreload" href="./glow/planner/planner-model.mjs">
@@ -6122,7 +6122,7 @@ function initIsland(){const el=$('#isl');$('#asLock').innerHTML=`<span class="al
     if(a==='q-timer'){islGo(()=>{if(!SPR.on)spRunStart();else go('sprun');setTimeout(()=>{if(SPR.phase==='set'){SPR.phase='rest';TM.left=TM.total=60;spRunPaint()}},600)});return}});
   el.addEventListener('keydown',e=>{if(e.target===el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();islToggle()}if(e.key==='Escape'&&ISL.open){e.stopPropagation();islClose();el.focus({preventScroll:true})}});
   document.addEventListener('pointerdown',e=>{if(ISL.open&&!el.contains(e.target))islClose()});
-  setInterval(islSync,500);islSync()}
+  setInterval(()=>{if(!document.hidden)islSync()},500);islSync()}
 /* ── ассистент: только надиктованный текст; после обработки — результат и, если нужно, одно действие ── */
 const ASC=[
   {k:'move',l:'Перенос',say:'Перенеси тренировку на завтра на семь вечера',ic:()=>ic.dumbbell,c:'#ff8a5c',t:'Тренировка',s:'завтра · 19:00',act:'Отменить',done:'Перенесено'},
@@ -7417,7 +7417,7 @@ function planToday(){
 }
 function drawSpend(el){const pts=SP[S.fin];$('#spSum').textContent=fmt(pts.reduce((a,b)=>a+b,0))+' ₽';curve($('#spC'),pts)}
 function tickTimer(){const s=$('#sec');if(!s)return;s.textContent=TM.left;s.classList.remove('tick');void s.offsetWidth;s.classList.add('tick');$('#timerW').style.setProperty('--lvl',(TM.left/TM.total).toFixed(3))}
-setInterval(rTick,1500);
+if(document.documentElement.dataset.glowRelease!=='true')setInterval(rTick,1500);
 
 /* ── ассистент ── */
 const star=$('#star'),sheet=$('#sheet'),scrim=$('#scrim'),env=$('#env');
@@ -8105,7 +8105,7 @@ $('#gr').oninput=e=>{phone.style.setProperty('--grain',e.target.value/100);$('#g
 /* старт */
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
-<script src="./glow/glow-navigation.js?v=377d651f60"></script>
-<script src="./glow/glow-appearance.js?v=5c69105f0a"></script>
+<script src="./glow/glow-navigation.js?v=4815c8d062"></script>
+<script src="./glow/glow-appearance.js?v=a44d70e1a4"></script>
 </body>
 </html>

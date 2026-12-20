@@ -9,9 +9,17 @@ export const moreInput = (label, name, value = '', attributes = '') =>
 export const moreOptions = (entries, selected) => entries.map(([key, label]) =>
   `<option value="${esc2(key)}"${key === selected ? ' selected' : ''}>${esc2(label)}</option>`).join('');
 export const repaintMore = id => {
+  if (['more', 'pc', 'server', 'vpn', 'setp', 'settings', 'projects', 'archive'].includes(id)) {
+    window.glowMarkTabsDirty?.(['more']);
+  }
   if (curId() !== id) return;
   const top = moreScreen(id).scrollTop;
-  paint(id).scrollTop = top;
+  const screen = paint(id);
+  if (id === 'more' && screen) {
+    screen.dataset.glowPainted = '1';
+    window.glowMarkTabClean?.('more');
+  }
+  screen.scrollTop = top;
   setHead(id, 0);
 };
 

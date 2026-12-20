@@ -678,19 +678,25 @@ export function connectGlowAssistant({ upcoming, openRecord, openDocument, openN
   }
   let ready = () => {};
   if (typeof native()?.islandReady === 'function') {
-    let lastSignal = '', lastSignalAt = 0;
+    let lastSignal = '', lastSignalKind = '', lastSignalAt = 0, lastPal = null, lastAccent = '';
     function publishNativeSignal() {
       const state = ISL.st;
       const label = ({ listen: 'Слушаю', think: 'Обрабатываю', speak: 'Отвечаю' })[state] || ISL.flash?.label;
       const active = !document.hidden && label && ['listen', 'think', 'speak', 'success', 'error'].includes(state);
       const kind = active ? state : 'idle';
+      const pal = phone.dataset.pal || '';
+      if (kind === 'idle' && lastSignalKind === 'idle' && pal === lastPal) return;
       const visibleLabel = active ? label : 'Flow';
       const now = Date.now();
-      const accent = getComputedStyle(phone).getPropertyValue('--a3').trim();
-      const key = JSON.stringify([kind, visibleLabel, accent]);
+      if (pal !== lastPal || !lastAccent) {
+        lastPal = pal;
+        lastAccent = getComputedStyle(phone).getPropertyValue('--a3').trim();
+      }
+      const key = JSON.stringify([kind, visibleLabel, lastAccent]);
       if (key === lastSignal && (kind === 'idle' || now - lastSignalAt < 5000)) return;
-      if (native()?.islandUpdate?.(JSON.stringify({ kind, label: visibleLabel, accent, at: now })) !== false) {
+      if (native()?.islandUpdate?.(JSON.stringify({ kind, label: visibleLabel, accent: lastAccent, at: now })) !== false) {
         lastSignal = key;
+        lastSignalKind = kind;
         lastSignalAt = now;
       }
     }
