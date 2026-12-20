@@ -33,16 +33,19 @@ export function connectBackgroundTilt(phone, env, onChange) {
     if (!artEl || !artEl.isConnected) artEl = env.querySelector('.glow-background-art');
     return artEl;
   };
-  let neutral, angle, frame = 0, lastTime = 0;
+  let neutral, angle, frame = 0, lastTime = 0, lastSample = 0;
   let x = 0, y = 0, targetX = 0, targetY = 0;
+  let travel = 1;
   const limit = 32;
 
   function reset() {
     cancelAnimationFrame(frame);
-    frame = lastTime = x = y = targetX = targetY = 0;
+    frame = lastTime = lastSample = x = y = targetX = targetY = 0;
     neutral = null;
     layer.style.removeProperty('transform');
-    getArt()?.style.removeProperty('translate');
+    const art = getArt();
+    art?.style.removeProperty('translate');
+    art?.style.removeProperty('transform');
   }
 
   function draw(time) {
@@ -52,15 +55,23 @@ export function connectBackgroundTilt(phone, env, onChange) {
     y += (targetY - y) * follow;
     const settled = Math.abs(targetX - x) < eps && Math.abs(targetY - y) < eps;
     if (settled) { x = targetX; y = targetY; }
-    layer.style.transform = `translate3d(calc(${x.toFixed(2)}px * var(--tilt-travel, 1)),calc(${y.toFixed(2)}px * var(--tilt-travel, 1)),0)`;
-    const art = getArt();
-    if (art) art.style.translate = `${(x * .27).toFixed(2)}px ${(y * .27).toFixed(2)}px`;
+    if (env.hasAttribute('data-optical-background')) {
+      const art = getArt();
+      if (art) art.style.transform = `translate3d(${(x * .27).toFixed(2)}px,${(y * .27).toFixed(2)}px,0)`;
+    } else {
+      layer.style.transform = `translate3d(${(x * travel).toFixed(2)}px,${(y * travel).toFixed(2)}px,0)`;
+    }
     lastTime = settled ? 0 : time;
     frame = settled ? 0 : requestAnimationFrame(draw);
   }
 
   function sample({ alpha, beta, gamma }) {
     if (!Number.isFinite(beta) || !Number.isFinite(gamma)) return;
+    if (isAndroid) {
+      const now = performance.now();
+      if (now - lastSample < 32) return;
+      lastSample = now;
+    }
     const rotation = screen.orientation?.angle ?? window.orientation ?? 0;
     const heading = Number.isFinite(alpha);
     const pose = attitude(heading ? alpha : 0, beta, gamma);
@@ -92,7 +103,11 @@ export function connectBackgroundTilt(phone, env, onChange) {
     if (next === active) return;
     active = next;
     env.toggleAttribute('data-glow-tilt-active', active);
-    if (active) window.addEventListener('deviceorientation', sample);
+    if (active) {
+      const parsed = parseFloat(getComputedStyle(env).getPropertyValue('--tilt-travel'));
+      travel = Number.isFinite(parsed) ? parsed : 1;
+      window.addEventListener('deviceorientation', sample);
+    }
     else { window.removeEventListener('deviceorientation', sample); reset(); }
   }
   const observer = new MutationObserver(sync);

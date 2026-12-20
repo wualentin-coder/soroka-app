@@ -15,6 +15,8 @@
 
   const screens = () => phone.querySelectorAll('main > .screen');
   function focusScreen(id) {
+    if (id === 'enrun') phone.classList.add('enrun-on');
+    else phone.classList.remove('enrun-on');
     for (const screen of screens()) {
       const inactive = screen.dataset.s !== id;
       if (screen.inert !== inactive) screen.inert = inactive;
@@ -57,6 +59,10 @@
   function syncFloatingFocus() {
     const isSub = head.classList.contains('sub');
     const moreHead = envEl?.dataset.tab === 'more';
+    if (head?.classList?.remove && head.classList.contains('more-head') !== moreHead) {
+      if (moreHead) head.classList.add('more-head');
+      else head.classList.remove('more-head');
+    }
     setInert(head, !isSub && !moreHead);
     setInert(backButton, !isSub);
     for (const [bar, mode] of floatingBars) setInert(bar, !phone.classList.contains(mode));
@@ -99,9 +105,15 @@
   const style = document.createElement('style');
   style.textContent = `
     /* Opening a dialog and focusing its field happen in the same input event. */
-    #phone > :is([role="dialog"]:not(#asx), #imenu):not(.on) { interactivity: inert; }
-    @supports not (interactivity: inert) {
-      #phone > :is([role="dialog"]:not(#asx), #imenu):not(.on) { visibility: hidden; }
+    #phone > :is([role="dialog"]:not(#asx), #imenu):not(.on) {
+      interactivity: inert;
+      visibility: hidden;
+      box-shadow: none !important;
+      transition: transform .36s var(--ease), opacity .28s, visibility 0s linear .36s;
+    }
+    #phone > :is([role="dialog"]:not(#asx), #imenu).on {
+      visibility: visible;
+      transition: transform .36s var(--ease), opacity .28s, visibility 0s;
     }
     .ev:not(.open) .more { visibility: hidden; }
     .phone.glow-transitioning:not(.calm) .screen.on { filter: url(#mbx); }

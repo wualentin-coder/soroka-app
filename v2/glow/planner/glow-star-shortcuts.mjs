@@ -229,6 +229,15 @@ function injectFanStyle() {
     html[data-glow-android] #phone.star-fan-open #starFanScrim {
       background: radial-gradient(88% 58% at 50% 82%, rgba(4, 5, 10, .88) 0%, rgba(4, 5, 10, .62) 56%, rgba(4, 5, 10, .28) 100%);
     }
+    #phone:not(.star-fan-open) #starFan {
+      visibility: hidden;
+    }
+    #phone:not(.star-fan-open) #starFan :is(.sf-tile, .sf-gem) {
+      will-change: auto;
+    }
+    #phone:not(.star-fan-open) #starFan .sf-box {
+      box-shadow: none;
+    }
     #starFan {
       position: absolute;
       left: 50%;

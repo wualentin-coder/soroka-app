@@ -7,7 +7,11 @@
   // WebView can drop the content layer when effects are composited during a layout change.
   const style = document.createElement('style');
   style.textContent = `
-    #phone, #phone *, #phone *::before, #phone *::after {
+    #phone,
+    #phone :is(.glass, .agc, .isl, .plate, .plate-w, .grain, .blob, .rays, .star, .nstar, .screen, .asx, .addsheet, .sheet, .dock, #imenu, #lbar, #ntool, #egBar, #fsheet, .cat, .ncard, .card, .ev, .ib, .btn, .chip, .daylamp, .sf-box, [role="dialog"], .halo, .nowl, .chk),
+    #phone :is(.star, .nstar) svg,
+    #phone :is(.glass, .agc, .isl, .plate-w, .asx, .dock, .cat, .card, .ncard, .ev, .sf-box)::before,
+    #phone :is(.glass, .agc, .isl, .plate-w, .asx, .dock, .cat, .card, .ncard, .ev, .sf-box)::after {
       filter: none !important;
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
@@ -67,7 +71,6 @@
       animation-name: none;
     }
     .phone .grain { inset: 0; }
-    .phone .blob { will-change: auto; }
     .phone .screen .in { animation-name: none; }
     .phone .screen:not(.on) { visibility: hidden; }
     /* Fading the row highlight during height changes can blank agenda rows in WebView. */

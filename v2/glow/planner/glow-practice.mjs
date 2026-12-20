@@ -54,7 +54,7 @@ export function connectGlowPractice({ prototypeSport = false } = {}) {
     [data-song-search] button { flex: none; display: grid; place-items: center; width: 32px; height: 44px; color: var(--muted); }
     [data-song-search] button svg { width: 17px; height: 17px; }
     [data-song-search] input { min-width: 0; }
-    .phone:has(.screen.on[data-s="enrun"]) .dock { visibility: hidden; }
+    .phone.enrun-on .dock { visibility: hidden; }
     .eg-song-view > [data-song-status] { grid-row: 2; padding-inline: 6px; margin: 0; }
     .eg-song-view [data-song-fallback] { display: inline-block; margin-inline-start: 6px; color: var(--a4); }
     .screen[data-s="ensong"] [data-song-video] { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }

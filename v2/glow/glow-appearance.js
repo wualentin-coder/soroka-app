@@ -163,10 +163,10 @@
         0 0 15px color-mix(in srgb, var(--a2) 68%, transparent);
     }
 
-    .phone:has(#env[data-bg="caustic"]) .screen.on :is(.cal, .near, .cat, .search) {
+    #phone > main.screens[data-glow-caustic] .screen.on :is(.cal, .near, .cat, .search) {
       background: linear-gradient(152deg, rgba(255,255,255,.115), rgba(12,10,19,.11) 58%, rgba(12,10,19,.24));
     }
-    .phone:has(#env[data-bg="caustic"]) ${causticScreen} .glass:not(.glass .glass) {
+    #phone > main.screens[data-glow-caustic] ${causticScreen} .glass:not(.glass .glass) {
       backdrop-filter: blur(13px) saturate(1.32);
       -webkit-backdrop-filter: blur(13px) saturate(1.32);
     }
@@ -296,7 +296,7 @@
         inset 0 1px 0 rgba(255, 255, 255, .28),
         inset 0 -1px 0 rgba(255, 255, 255, .06),
         inset 0 0 0 1px rgba(255, 255, 255, .10),
-        0 18px 42px rgba(0, 0, 0, .34);
+        0 10px 20px rgba(0, 0, 0, .36);
     }
     html[data-glow-release] #phone .card { border-radius: 28px; }
     html[data-glow-release] #phone .agc {
@@ -322,7 +322,7 @@
         inset 0 1px 0 rgba(255, 255, 255, .28),
         inset 0 -1px 0 rgba(255, 255, 255, .06),
         inset 0 0 0 1px rgba(255, 255, 255, .10),
-        0 18px 42px rgba(0, 0, 0, .34);
+        0 10px 20px rgba(0, 0, 0, .36);
     }
     html[data-glow-release] #phone[data-glow-grain-png] .agc {
       background-size: 86px 86px, 100% 100%, 100% 100%, 100% 100%;
@@ -547,14 +547,14 @@
         inset 0 1px 0 rgba(255, 255, 255, .28),
         inset 0 -1px 0 rgba(255, 255, 255, .06),
         inset 0 0 0 1px rgba(255, 255, 255, .11),
-        0 16px 40px rgba(0, 0, 0, .44);
+        0 10px 22px rgba(0, 0, 0, .46);
     }
     html[data-glow-android][data-glow-release] #phone .glass.addsheet {
       background: linear-gradient(170deg, rgba(255, 255, 255, .09), rgba(14, 16, 24, .82) 38%, rgba(10, 12, 19, .88) 100%);
       box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, .24),
         inset 0 0 0 1px rgba(255, 255, 255, .09),
-        0 18px 46px rgba(0, 0, 0, .48);
+        0 12px 24px rgba(0, 0, 0, .48);
     }
     html[data-glow-release] #phone .tab {
       height: 62px;
@@ -700,17 +700,18 @@
     html[data-glow-release] #phone > #env { contain: strict; }
     html[data-glow-release] #phone > #dock { contain: layout style; }
 
-    /* ── Perf: hide inactive CSS backgrounds so their blur/mask layers stay off GPU ── */
+    /* ── Perf: hide inactive CSS backgrounds so their blur/mask layers and animations stop completely ── */
     html[data-glow-release] #env:not([data-bg="light"]) .blob,
     html[data-glow-release] #env:not([data-bg="forms"]) .bgf,
     html[data-glow-release] #env:not([data-bg="ellipse"]) .bge,
     html[data-glow-release] #env:not([data-bg="caustic"]) .bgc,
     html[data-glow-release] #env:not([data-bg="eclipse"]) .bgecl,
-    html[data-glow-release] #env:not([data-bg="rays"]) .bgray { visibility: hidden; }
+    html[data-glow-release] #env:not([data-bg="rays"]) .bgray { display: none; visibility: hidden; animation-play-state: paused; }
 
     /* Replace heavy filter:blur(24px/40px) on giant radial-gradient circles with smooth stops */
     html[data-glow-release] #env[data-bg="light"] .blob {
       filter: none;
+      will-change: transform;
       background: radial-gradient(closest-side,
         color-mix(in srgb, var(--c) 76%, transparent) 0%,
         color-mix(in srgb, var(--c) 46%, transparent) 32%,
@@ -741,6 +742,11 @@
     html[data-glow-release] #phone .head:not(.sub) #hAct {
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
+    }
+    html[data-glow-release] #phone:not(.egchatting) #egBar,
+    html[data-glow-release] #phone:not(.egchatting) #egBar *,
+    html[data-glow-release] #phone .head:not(.sub) :is(#back, #hAct) {
+      box-shadow: none !important;
     }
     html[data-glow-release] #phone :is(.glass, .agc) :is(.glass, .ib, .btn) {
       backdrop-filter: none;
@@ -1006,6 +1012,7 @@
     selected = id;
     const option = backgrounds.get(id);
     env.toggleAttribute('data-optical-background', !!option);
+    phone.querySelector(':scope > main.screens')?.toggleAttribute('data-glow-caustic', id === 'caustic');
     layer.hidden = !option;
     if (clipRequest) clipRequest.abort();
     clipRequest = undefined;

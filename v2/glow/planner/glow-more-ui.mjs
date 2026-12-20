@@ -63,8 +63,8 @@ document.addEventListener('keydown', event => {
 
 const style = document.createElement('style');
 style.textContent = `
-  .phone:has(#env[data-tab="more"]) .head:not(.sub) { opacity:1; transform:none; }
-  .phone:has(#env[data-tab="more"]) .head:not(.sub) #hAct { pointer-events:auto; }
+  .phone .head.more-head:not(.sub) { opacity:1; transform:none; }
+  .phone .head.more-head:not(.sub) #hAct { pointer-events:auto; }
   .screen[data-s="more"] { padding-top:64px; }
   .phone #toast { pointer-events:none; }
   .more-form { display:grid; gap:8px; }
