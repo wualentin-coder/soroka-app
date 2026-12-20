@@ -1,5 +1,5 @@
 import { showPlanTicket } from './glow-plan-tickets.mjs';
-import { adoptNotes, openSavedNote } from './glow-notes.mjs';
+import { adoptNotes, bindNoteCardHold, openSavedNote } from './glow-notes.mjs';
 import { libraryReady, libraryScreens, rowId, safeURL, setLibrary } from './glow-library-store.mjs';
 import { openRecordEditor } from './glow-library-form.mjs';
 import { adoptLibraryItems, editLibraryItem, openMaterial, releaseAddressMap } from './glow-library-items.mjs';
@@ -117,7 +117,7 @@ itemCard = (row, index) => (row.img
   ? `<button class="glass card poster rimgc${row.wide ? ' wide' : ''} in press" style="animation-delay:${index * 50}ms"><span class="art"><img src="${esc2(row.img)}" alt="" loading="lazy"
       referrerpolicy="no-referrer" draggable="false" onerror="this.remove()"></span><span class="cap"><span class="k">${esc2(row.k)}</span><b style="display:block">${esc2(row.t)}</b></span></button>`
   : prototypeCard({ ...row, t: esc2(row.t), p: esc2(row.p), k: esc2(row.k), poster: null }, index))
-  .replace('<button ', `<button data-glow-saved="${row.index}" `);
+  .replace('<button ', `<button data-glow-saved="${row.index}"${row.c === 'notes' ? ` data-note-card="${encodeURIComponent(row.id)}"` : ''} `);
 // Недавнее — шесть записей; широкие карточки не оставляют дыр в сетке.
 const prototypeSaved = R.saved;
 R.saved = () => {
@@ -147,6 +147,7 @@ recentStyle.textContent = `
 document.head.append(recentStyle);
 
 function bindResults(container) {
+  bindNoteCardHold(container, { selector: '[data-note-card]', resolveId: card => decodeURIComponent(card.dataset.noteCard) });
   for (const button of $$('[data-glow-saved]', container)) {
     button.onclick = () => {
       const row = SAVED[Number(button.dataset.glowSaved)];

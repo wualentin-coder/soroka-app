@@ -1,5 +1,4 @@
 import './note-ink.js';
-import { confirmMore } from './glow-more-ui.mjs';
 import { noteEditableHtml, noteSerialize } from './note-format.mjs';
 
 const noteInk = window.flowNoteInk;
@@ -17,6 +16,11 @@ let filter = null;
 let draft = null;
 let writeNote;
 let canonicalId;
+const pendingDeletes = new Set();
+const HOLD_MS = 420;
+const MOVE_PX = 10;
+let armed = null;
+let suppressClickUntil = 0;
 
 let startup;
 export function connectNoteWrites(write, resolveId, status) {
@@ -66,6 +70,9 @@ export function adoptNotes(snapshot) {
     ...notes.map(record => record.topic)].filter(Boolean))];
   if (filter && !folders.includes(filter)) filter = null;
   NOTES.push(...notes.map(noteRow));
+  if (draft?.isNew && !NOTES.some(note => note.id === S.note)) {
+    NOTES.push({ ...noteRow(draft.record), unsaved: true });
+  }
 }
 
 notesGrid = () => {
@@ -97,6 +104,7 @@ bindNotes = screen => {
   const grid = $('#ngrid', screen);
   let shown = grid.innerHTML;
   const refresh = () => {
+    dismissNoteDelete();
     const next = notesGrid();
     if (next === shown) return;
     grid.innerHTML = next;
@@ -104,7 +112,9 @@ bindNotes = screen => {
     stagger(grid);
   };
   $('#nq', screen).oninput = event => { S.nq = event.target.value; refresh(); };
+  bindNoteCardHold(grid);
   grid.onclick = event => {
+    if (performance.now() < suppressClickUntil || armed) return;
     const button = event.target.closest('[data-note]');
     if (button) openSavedNote(decodeURIComponent(button.dataset.note));
   };
@@ -193,32 +203,16 @@ function setPen(opened, active) {
   button.setAttribute('aria-pressed', String(active));
 }
 
-// A note may have been opened before the refresh finished. Keep the remote
-// version intact and offer a separate copy when both edited the same field.
-function offerCopy(opened, pinned, navigate) {
-  confirmMore('Заметка изменилась', 'Сохранить твой текст отдельно, оставив версию с сервера?', 'Сохранить копию', async () => {
-    if (draft !== opened) return;
-    if (!opened.isNew) {
-      opened.record = { ...opened.record, id: crypto.randomUUID() };
-      opened.isNew = true;
-    }
-    const saved = await saveDraft(opened, pinned);
-    if (saved && navigate) finishLeaving(opened, navigate);
-    return saved;
-  });
-}
-
-async function saveDraft(opened, pinned, navigate) {
-  if (!opened?.body || opened.pending || !records) return false;
+function buildNotePatch(opened, pinned) {
   const normalized = serialize(opened.body);
   const description = normalized === opened.serialized ? opened.record.description || '' : normalized;
   const text = noteInk.unpack(description).body;
   const enteredTitle = opened.title.value.trim();
   if (opened.isNew && !enteredTitle && !text.trim() && !noteInk.strokes(opened.body).length) {
-    if (pinned !== undefined) { toast('Добавь текст заметки'); return false; }
-    return true;
+    if (pinned !== undefined) { toast('Добавь текст заметки'); return { abort: true }; }
+    return { empty: true };
   }
-  if (description.length > 50_000) { toast('Заметка превышает 50 000 символов'); return false; }
+  if (description.length > 50_000) { toast('Заметка превышает 50 000 символов'); return { abort: true }; }
   const title = enteredTitle || text.split('\n').find(line => line.trim())?.trim().replace(/^#+\s*|^[-*]\s+(\[[ x]\]\s+)?/i, '').slice(0, 80) || 'Заметка';
   const patch = {};
   if (opened.isNew || enteredTitle !== (opened.record.title || '').trim()) patch.title = title;
@@ -228,55 +222,84 @@ async function saveDraft(opened, pinned, navigate) {
     patch.categoryId = null;
   }
   if (pinned !== undefined) patch.pinned = pinned;
-  if (!Object.keys(patch).length) return true;
+  return { normalized, patch };
+}
 
+function applyNoteMutation(id, record, patch) {
+  return next => {
+    const targetId = String(canonicalId(id));
+    const current = next.notes.find(note => String(note.id) === targetId || String(note.id) === String(id));
+    if (current) Object.assign(current, patch);
+    else next.notes.unshift({
+      id: targetId,
+      title: record.title || '',
+      description: record.description || '',
+      topic: record.topic || '',
+      pinned: Boolean(record.pinned),
+      tags: Array.isArray(record.tags) ? [...record.tags] : [],
+      ...patch,
+    });
+  };
+}
+
+async function saveDraft(opened, pinned, { silent = pinned === undefined } = {}) {
+  if (!opened?.body || opened.pending || !records) return false;
+  const built = buildNotePatch(opened, pinned);
+  if (built.abort) return false;
+  if (built.empty || !Object.keys(built.patch).length) return true;
+
+  const { normalized, patch } = built;
   const id = opened.record.id;
   const editor = opened.body.closest('.note-ed');
   const toolbar = $('#ntool');
   opened.pending = true;
-  editor.inert = toolbar.inert = true;
-  const saving = setTimeout(() => {
-    if (draft === opened) toast('Сохраняем заметку…');
-  }, 400);
+  if (!silent) editor.inert = toolbar.inert = true;
   try {
     const refresh = startup?.refresh();
     if (refresh) await refresh.catch(() => {});
     if (draft !== opened || !records) return false;
-    const latest = records.get(String(id));
-    if (!opened.isNew && (!latest || ['title','description','topic'].some(field =>
-      Object.hasOwn(patch, field) && (latest[field] || '') !== (opened.record[field] || '') &&
-      (latest[field] || '') !== patch[field]))) {
-      offerCopy(opened, pinned, navigate);
-      return false;
-    }
-    const ok = await writeNote(next => {
-      const current = next.notes.find(note => String(note.id) === String(id));
-      if (current) Object.assign(current, patch);
-      else if (opened.isNew) next.notes.push({ id, pinned: false, tags: [], ...patch });
-      else throw Error('note_missing');
-    });
+    const ok = await writeNote(applyNoteMutation(id, opened.record, patch));
     if (!ok || draft !== opened) return false;
     const acknowledged = records.get(String(canonicalId(id)));
-    if (!acknowledged) { toast('Сервер не вернул заметку'); return false; }
+    if (!acknowledged) { if (!silent) toast('Сервер не вернул заметку'); return false; }
     opened.record = acknowledged;
     opened.isNew = false;
     opened.title.value = acknowledged.title || '';
     opened.serialized = normalized;
     S.note = encodeURIComponent(acknowledged.id);
     setHead('note', 0);
-    toast(pinned === undefined ? 'Заметка сохранена' : pinned ? 'Заметка закреплена' : 'Заметка откреплена');
+    if (pinned !== undefined) toast(pinned ? 'Заметка закреплена' : 'Заметка откреплена');
     return true;
   } finally {
-    clearTimeout(saving);
     opened.pending = false;
     editor.inert = toolbar.inert = false;
   }
 }
 
-async function leaveNote(navigate) {
+function leaveNote(navigate) {
   const opened = draft;
   if (!opened) { navigate(); return; }
-  if (!await saveDraft(opened, undefined, navigate) || draft !== opened) return;
+  dismissNoteDelete();
+  if (opened.body && records) {
+    const built = buildNotePatch(opened);
+    if (built.abort) return;
+    if (!built.empty && Object.keys(built.patch).length) {
+      const { id } = opened.record;
+      const record = opened.record;
+      const { patch } = built;
+      setPen(opened, false);
+      const blank = NOTES.findIndex(note => note.unsaved && note.id === S.note);
+      if (blank >= 0) NOTES.splice(blank, 1);
+      draft = null;
+      void writeNote(applyNoteMutation(id, record, patch));
+      navigate();
+      // Navigation already put the list at the top; writing 0 again would only force a full style pass.
+      if (opened.list?.top && curId() === 'savedCat' && S.cat === 'notes' && opened.list.query === S.nq && opened.list.folder === filter) {
+        $('.screen[data-s="savedCat"]').scrollTop = opened.list.top;
+      }
+      return;
+    }
+  }
   finishLeaving(opened, navigate);
 }
 
@@ -292,26 +315,224 @@ function finishLeaving(opened, navigate) {
   }
 }
 
+export async function deleteNoteRecord(id) {
+  if (!records || !writeNote) return false;
+  const targetId = String(canonicalId(id));
+  if (pendingDeletes.has(targetId) || pendingDeletes.has(String(id))) return false;
+  pendingDeletes.add(targetId);
+  try {
+    return await writeNote(next => {
+      const resolved = String(canonicalId(id));
+      const index = next.notes.findIndex(note => String(note.id) === resolved || String(note.id) === String(id));
+      if (index >= 0) next.notes.splice(index, 1);
+    });
+  } finally {
+    pendingDeletes.delete(targetId);
+  }
+}
+
+function dismissNoteDelete() {
+  if (!armed) return;
+  armed.card?.classList.remove('note-card-armed', 'note-card-pressing');
+  armed.container?.classList.remove('has-note-armed');
+  armed.popEl?.remove();
+  armed = null;
+}
+
+function positionDeletePop(popEl, card) {
+  const phoneRect = phone.getBoundingClientRect();
+  const cardRect = card.getBoundingClientRect();
+  const btnW = popEl.offsetWidth || 118;
+  const btnH = popEl.offsetHeight || 42;
+  const relLeft = cardRect.left - phoneRect.left;
+  const relTop = cardRect.top - phoneRect.top;
+  const relBottom = cardRect.bottom - phoneRect.top;
+  const left = Math.max(12, Math.min(phoneRect.width - btnW - 12, relLeft + (cardRect.width - btnW) / 2));
+  const maxBottom = phoneRect.height - 96;
+  let top = relBottom + 8;
+  if (top + btnH > maxBottom) top = relTop - btnH - 8;
+  top = Math.max(64, Math.min(maxBottom - btnH, top));
+  popEl.style.left = `${Math.round(left)}px`;
+  popEl.style.top = `${Math.round(top)}px`;
+}
+
+function armNoteCard(card, container, noteId) {
+  if (!card?.isConnected || !noteId) return;
+  dismissNoteDelete();
+  card.classList.remove('note-card-pressing');
+  card.classList.add('note-card-armed');
+  container.classList.add('has-note-armed');
+  const popEl = document.createElement('button');
+  popEl.type = 'button';
+  popEl.className = 'note-del-pop';
+  popEl.dataset.noteDelete = '';
+  popEl.setAttribute('aria-label', 'Удалить заметку');
+  popEl.innerHTML = `${typeof wic === 'function' ? wic().trash : ''}<span>Удалить</span>`;
+  phone.append(popEl);
+  positionDeletePop(popEl, card);
+  armed = { card, container, popEl, noteId };
+  if (typeof buzz === 'function') buzz(14);
+  if (typeof sfx === 'function') sfx('tick');
+  popEl.onclick = event => {
+    event.stopPropagation();
+    event.preventDefault();
+    suppressClickUntil = 0;
+    if (typeof buzz === 'function') buzz(12);
+    if (typeof sfx === 'function') sfx('whoosh', -1);
+    const target = armed;
+    const animateCard = target?.card?.isConnected && !reduce;
+    dismissNoteDelete();
+    if (animateCard) {
+      const anim = target.card.animate(
+        [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(.92)' }],
+        { duration: 140, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }
+      );
+      anim.finished.catch(() => {}).finally(() => { void deleteNoteRecord(noteId); });
+    } else {
+      void deleteNoteRecord(noteId);
+    }
+  };
+}
+
+export function bindNoteCardHold(container, { selector = '[data-note]', resolveId = card => decodeURIComponent(card.dataset.note) } = {}) {
+  if (!container || container.dataset.noteHoldBound === '1') return;
+  container.dataset.noteHoldBound = '1';
+  let timer = 0;
+  let pressed = null;
+  let startX = 0;
+  let startY = 0;
+  let pointerId = null;
+
+  const clear = () => {
+    clearTimeout(timer);
+    timer = 0;
+    pressed?.classList.remove('note-card-pressing');
+    pressed = null;
+    pointerId = null;
+  };
+
+  container.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const card = event.target.closest(selector);
+    if (!card || !container.contains(card)) return;
+    if (armed) return;
+    clear();
+    pressed = card;
+    pointerId = event.pointerId;
+    startX = event.clientX;
+    startY = event.clientY;
+    card.classList.add('note-card-pressing');
+    timer = setTimeout(() => {
+      const target = pressed;
+      timer = 0;
+      if (!target?.isConnected) { clear(); return; }
+      pressed = null;
+      pointerId = null;
+      suppressClickUntil = performance.now() + 650;
+      armNoteCard(target, container, resolveId(target));
+    }, HOLD_MS);
+  }, { passive: true });
+
+  container.addEventListener('pointermove', event => {
+    if (!pressed || event.pointerId !== pointerId) return;
+    if (Math.hypot(event.clientX - startX, event.clientY - startY) > MOVE_PX) clear();
+  }, { passive: true });
+
+  container.addEventListener('pointerup', clear, { passive: true });
+  container.addEventListener('pointercancel', clear, { passive: true });
+  container.addEventListener('pointerleave', event => {
+    if (event.pointerType === 'mouse') clear();
+  }, { passive: true });
+
+  container.addEventListener('contextmenu', event => {
+    const card = event.target.closest(selector);
+    if (!card || !container.contains(card)) return;
+    event.preventDefault();
+    clear();
+    suppressClickUntil = performance.now() + 650;
+    armNoteCard(card, container, resolveId(card));
+  });
+
+  container.addEventListener('click', event => {
+    if (performance.now() < suppressClickUntil) {
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      return;
+    }
+    if (armed) {
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      dismissNoteDelete();
+    }
+  }, true);
+}
+
 go = id => {
+  dismissNoteDelete();
   if (id === 'note') { if (!draft) openSavedNote(); return; }
-  if (curId() === 'note') { void leaveNote(() => prototypeGo(id)); return; }
+  if (curId() === 'note') { leaveNote(() => prototypeGo(id)); return; }
   return prototypeGo(id);
 };
-pop = () => curId() === 'note' ? void leaveNote(prototypePop) : prototypePop();
+pop = () => {
+  dismissNoteDelete();
+  return curId() === 'note' ? leaveNote(prototypePop) : prototypePop();
+};
 $('#back').onclick = () => pop();
 $('#hAct').onclick = () => {
   if (curId() !== 'note') { prototypeHeadAction(); return; }
-  if (draft) void saveDraft(draft, !draft.record.pinned);
+  if (draft) void saveDraft(draft, !draft.record.pinned, { silent: false });
 };
 
+document.addEventListener('pointerdown', event => {
+  if (!armed) return;
+  if (event.target.closest?.('[data-note-delete]')) return;
+  suppressClickUntil = performance.now() + 450;
+  dismissNoteDelete();
+}, true);
+
+document.addEventListener('click', event => {
+  if (performance.now() >= suppressClickUntil) return;
+  if (event.target.closest?.('[data-note-delete]')) return;
+  suppressClickUntil = 0;
+  event.preventDefault();
+  event.stopPropagation();
+  event.stopImmediatePropagation();
+}, true);
+
+document.addEventListener('scroll', event => {
+  if (armed && event.target?.classList?.contains('screen')) dismissNoteDelete();
+}, { capture: true, passive: true });
+
+window.addEventListener('resize', dismissNoteDelete);
+window.addEventListener('blur', dismissNoteDelete);
+
+const flushDraftOnHide = () => {
+  if (draft && curId() === 'note' && !draft.pending && !draft.uploading && !draft.improving) {
+    void saveDraft(draft, undefined, { silent: true });
+  }
+};
+document.addEventListener('visibilitychange', () => {
+  dismissNoteDelete();
+  if (document.hidden) flushDraftOnHide();
+});
+window.addEventListener('pagehide', flushDraftOnHide);
+
 document.addEventListener('keydown', event => {
+  if (armed && event.key === 'Escape' && !event.defaultPrevented) {
+    event.preventDefault();
+    event.stopPropagation();
+    dismissNoteDelete();
+    return;
+  }
   if (!draft || curId() !== 'note') return;
   if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); pop(); }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
     event.preventDefault();
-    void saveDraft(draft);
+    void saveDraft(draft, undefined, { silent: true });
   }
-});
+}, true);
 
 $('#ntool').addEventListener('click', event => {
   const button = event.target.closest('[data-cmd]');
@@ -431,5 +652,50 @@ style.textContent = `
   .nwrap > .note-ink-tools { display: none; }
   #nb .note-image { margin: 10px 0; }
   #nb .note-image img { display: block; max-width: 100%; border-radius: 16px; }
+  .ncard, #recent [data-note-card] { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .ncard.note-card-pressing, #recent [data-note-card].note-card-pressing {
+    transform: scale(.965);
+    transition: transform .18s cubic-bezier(.22, .61, .36, 1);
+  }
+  .has-note-armed [data-note]:not(.note-card-armed),
+  .has-note-armed [data-note-card]:not(.note-card-armed) {
+    opacity: .48;
+    transition: opacity .18s ease;
+  }
+  .ncard.note-card-armed, #recent [data-note-card].note-card-armed {
+    position: relative;
+    z-index: 2;
+    transform: scale(1.025);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 0 0 1.5px rgba(255,96,112,.58), 0 18px 40px rgba(0,0,0,.52);
+    transition: transform .2s cubic-bezier(.19,1,.22,1), opacity .18s ease;
+  }
+  .note-del-pop {
+    position: absolute;
+    z-index: 44;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 42px;
+    padding: 0 16px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,120,136,.42);
+    background: linear-gradient(170deg, rgba(164,34,54,.96), rgba(92,16,30,.98));
+    color: #fff;
+    font: 600 13.5px/1 var(--font, Manrope, sans-serif);
+    letter-spacing: -.01em;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 12px 28px rgba(0,0,0,.48);
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    animation: noteDelIn .18s cubic-bezier(.19,1,.22,1);
+    transform-origin: 50% 0%;
+  }
+  .note-del-pop svg { width: 16px; height: 16px; flex: none; }
+  .note-del-pop:active { transform: scale(.94); }
+  @keyframes noteDelIn {
+    from { opacity: 0; transform: translateY(-6px) scale(.92); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
 `;
 document.head.append(style);
