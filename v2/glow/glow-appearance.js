@@ -705,12 +705,24 @@
       transform: translateZ(0);
       will-change: transform;
     }
-    html[data-glow-android][data-glow-release] #phone > main.screens > .screen:is(.on, .glow-leaving) {
-      will-change: transform;
-    }
     html[data-glow-android][data-glow-release] #phone > #dock {
       transform: translateZ(0);
       will-change: transform;
+    }
+    html[data-glow-android] #wallet .wcard {
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.38), inset 0 0 0 1px rgba(255,255,255,.14), 0 -2px 8px rgba(0,0,0,.22), 0 8px 16px rgba(0,0,0,.32);
+    }
+    html[data-glow-android] #wallet .wcard.open {
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.48), inset 0 0 0 1px rgba(255,255,255,.22), 0 10px 22px rgba(0,0,0,.38);
+    }
+    html[data-glow-android] #wallet .wcard .lcode {
+      box-shadow: none;
+    }
+    html[data-glow-android] #codev {
+      background: rgba(8,7,11,.90);
+    }
+    html[data-glow-android] #codev .cvp {
+      box-shadow: 0 0 0 1px rgba(255,255,255,.42), 0 14px 28px rgba(0,0,0,.44);
     }
 
     /* ── Perf: hide inactive CSS backgrounds so their blur/mask layers and animations stop completely ── */

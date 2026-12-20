@@ -72,7 +72,9 @@ fileStyles.textContent = `
   .wcard :is(.llogo,.lcode) img { max-width:100%;max-height:100%;object-fit:contain; }
   .wcard .lcode img { width:auto;height:98px; }
   #wallet { --wallet-open-height: 236px; }
+  #wallet .wcard { height: var(--wallet-open-height); }
   #wallet .wcard.open { height: var(--wallet-open-height); }
+  #wallet .wcard .lcode { box-shadow: 0 4px 14px rgba(0,0,0,.18); }
   #wallet .lhd > span:last-child { min-width: 0; }
   #wallet .lhd b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pfocus > .plate { height: auto; min-height: 120px; padding: 16px 22px 14px; justify-content: center; }
@@ -297,32 +299,57 @@ bindProd = screen => {
   };
 };
 
-const prototypeCard = lcardHTML;
-lcardHTML = (card, index) => {
-  const body = document.createElement('template');
-  body.innerHTML = prototypeCard({ ...card, brand: esc2(card.brand), prog: 'Карта', logo: '', num: '' }, index);
-  $('.llogo', body.content).innerHTML = card.logo ? `<img alt="" src="${esc2(card.logo)}" loading="lazy">` : esc2(card.brand[0]);
-  const code = $('.lcode', body.content);
-  code.innerHTML = (card.svg ? `<img alt="Код карты" src="${card.svg}">` : '') + `<small>${esc2(card.num || 'Кода нет')}</small>`;
-  return body.innerHTML;
+const WALLET_PEEK = 68;
+const WALLET_OPEN_HEIGHT = 236;
+function fillCardCode(cardEl) {
+  const code = $('.lcode', cardEl);
+  if (!code || code.dataset.ready) return;
+  const data = LCARDS.find(row => row.id === cardEl.dataset.lc);
+  if (!data) return;
+  if (data.svg) {
+    code.innerHTML = `<img alt="Код карты" src="${data.svg}" decoding="async"><small>${esc2(data.num || 'Кода нет')}</small>`;
+  } else if (data.record) {
+    code.innerHTML = `<small>${esc2(data.num || 'Кода нет')}</small>`;
+  } else {
+    code.innerHTML = (data.code === 'qr' ? qrSVG(data.num) : barSVG(data.num, 54)) + `<small>${esc2(data.num || 'Кода нет')}</small>`;
+  }
+  code.dataset.ready = '1';
+}
+lcardHTML = card => {
+  const bg0 = esc2(card.bg?.[0] || palette[0]);
+  const bg1 = esc2(card.bg?.[1] || palette[1]);
+  const brand = esc2(card.brand);
+  const logo = card.logo ? `<img alt="" src="${esc2(card.logo)}" loading="lazy" decoding="async">` : esc2(card.brand?.[0] || '');
+  return `<button class="wcard" data-lc="${esc2(card.id)}" style="--b1:${bg0};--b2:${bg1}" aria-label="${brand}">` +
+    `<span class="lhd"><span class="llogo">${logo}</span><span><b>${brand}</b><small>Карта</small></span></span>` +
+    `<span class="lcode"></span></button>`;
 };
-const prototypeWalletLayout = layWallet;
 layWallet = wallet => {
   const cards = $$('[data-lc]', wallet).filter(card => card.style.display !== 'none');
   const selected = cards.find(card => card.dataset.lc === S.lcard);
-  if (!selected) { prototypeWalletLayout(wallet); return; }
+  if (!selected) {
+    for (let index = 0; index < cards.length; index++) {
+      const card = cards[index];
+      card.classList.remove('open');
+      card.style.zIndex = index;
+      card.style.transform = `translate3d(0,${index * WALLET_PEEK}px,0)`;
+    }
+    wallet.style.height = (Math.max(0, cards.length - 1) * WALLET_PEEK + WALLET_OPEN_HEIGHT) + 'px';
+    return;
+  }
 
-  const openHeight = Number.parseFloat(getComputedStyle(wallet).getPropertyValue('--wallet-open-height'));
+  fillCardCode(selected);
   let stackIndex = 0;
   for (const card of cards) {
     const open = card === selected;
     card.classList.toggle('open', open);
     card.style.zIndex = open ? 50 : 10 + stackIndex;
-    card.style.transform = open ? 'none' : 'translateY(' + (openHeight + 14 + stackIndex * 12) +
-      'px) scale(' + (.94 - stackIndex * .01) + ')';
+    card.style.transform = open
+      ? 'translate3d(0,0,0)'
+      : `translate3d(0,${WALLET_OPEN_HEIGHT + 14 + stackIndex * 12}px,0) scale(${(.94 - stackIndex * .01).toFixed(2)})`;
     if (!open) stackIndex++;
   }
-  wallet.style.height = (openHeight + (stackIndex ? 84 + (stackIndex - 1) * 12 : 0)) + 'px';
+  wallet.style.height = (WALLET_OPEN_HEIGHT + (stackIndex ? 84 + (stackIndex - 1) * 12 : 0)) + 'px';
 };
 
 const prototypeCards = bindCards2;

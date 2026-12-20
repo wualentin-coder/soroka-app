@@ -1081,13 +1081,12 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .lnear>svg{width:16px;height:16px;color:var(--faint)}
 .lndot{flex:none;width:12px;height:12px;border-radius:50%;background:var(--b1);box-shadow:0 0 0 4px color-mix(in srgb,var(--b1) 30%,transparent),0 0 14px var(--b1);position:relative}
 .lndot::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--b1);animation:fpl 2s ease-out infinite}
-.wallet{position:relative;margin-top:14px;transition:height .5s cubic-bezier(.19,1,.22,1)}
-/* карта — цветное жидкое стекло: оттенок сети поверх размытого фона, грань света обходит контур, блик медленно переливается */
+.wallet{position:relative;margin-top:14px;margin-bottom:130px}
+/* Карты используют цветной градиент и светлый кант. */
 .wcard{position:absolute;left:0;right:0;top:0;height:196px;display:flex;flex-direction:column;padding:16px 18px;border-radius:24px;overflow:hidden;text-align:left;color:#fff;
-  background:linear-gradient(150deg,color-mix(in srgb,var(--b1) 78%,transparent),color-mix(in srgb,var(--b2) 70%,transparent) 75%),radial-gradient(120% 90% at 10% 0%,rgba(255,255,255,.22),transparent 55%);
-  backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);
+  background:radial-gradient(120% 90% at 10% 0%,rgba(255,255,255,.18),transparent 55%),linear-gradient(150deg,color-mix(in srgb,var(--b1) 70%,#15131c),var(--b2) 86%);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 0 0 1px rgba(255,255,255,.14),0 -6px 20px rgba(0,0,0,.22),0 18px 40px rgba(0,0,0,.45);
-  transition:transform .55s cubic-bezier(.19,1,.22,1),height .55s cubic-bezier(.19,1,.22,1),box-shadow .4s,rotate .3s ease-out}
+  transition:transform .36s cubic-bezier(.19,1,.22,1);contain:layout style paint}
 .wcard:active{scale:.985}
 .wcard>*{position:relative;z-index:5}
 .wcard.open{height:300px;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 0 0 1px rgba(255,255,255,.16),0 0 46px color-mix(in srgb,var(--b1) 50%,transparent),0 24px 50px rgba(0,0,0,.5)}
@@ -1096,16 +1095,15 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 @keyframes lshine{0%,55%{background-position:120% 0}100%{background-position:-60% 0}}
 .lglow{background:radial-gradient(60% 50% at var(--mx,30%) var(--my,0%),rgba(255,255,255,.22),transparent 70%);mix-blend-mode:screen;opacity:.8;transition:background .15s}
 .lhd{display:flex;align-items:center;gap:12px}
-.llogo{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 0 0 1px rgba(255,255,255,.18);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.llogo{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 0 0 1px rgba(255,255,255,.18)}
 .llogo svg{width:28px;height:28px;color:#fff;filter:drop-shadow(0 1px 3px rgba(0,0,0,.25))}
 .lhd b{display:block;font-size:19px;font-weight:800;letter-spacing:-.02em;text-shadow:0 1px 8px rgba(0,0,0,.2)}
 .lhd small{display:block;margin-top:2px;font-size:12px;font-weight:600;opacity:.78}
 .lcode{position:absolute!important;left:14px;right:14px;bottom:14px;height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-radius:16px;background:#fff;color:#111;
-  opacity:0;transform:translateY(20px);transition:opacity .35s,transform .5s cubic-bezier(.19,1,.22,1);pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+  visibility:hidden;opacity:0;transform:translate3d(0,14px,0);transition:opacity .22s ease-out,transform .3s cubic-bezier(.19,1,.22,1);pointer-events:none;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 .lcode svg{fill:#111}.lcode .bcode{width:86%;height:74px}.lcode .qcode{width:104px;height:104px}
 .lcode small{font:700 11px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:#444}
-.wcard.open .lcode{opacity:1;transform:none;pointer-events:auto;transition-delay:.12s}
-.screen[data-s="savedCat"]:has(#wallet){padding-bottom:150px}
+.wcard.open .lcode{visibility:visible;opacity:1;transform:translate3d(0,0,0);pointer-events:auto;transition-delay:.06s}
 /* ── «Ещё»: общие ── */
 .wsrow .kseg{flex:1}
 .screen[data-s="tasks"] .fsl,.screen[data-s="project"] .fsl{display:flex;justify-content:space-between;margin:18px 8px 8px}
@@ -3181,7 +3179,7 @@ html[data-glow-release][data-glow-android] .islx{height:auto;min-height:84px;pad
 .star .ssh{mix-blend-mode:screen}
 .phone.calm .star svg,.phone.calm .star .rays{animation:none}
 </style>
-<script src="./glow/glow-android.js?v=50e1d66256"></script>
+<script src="./glow/glow-android.js?v=2d4e45a541"></script>
 <script>
 if ("serviceWorker" in navigator && !document.documentElement.hasAttribute("data-flow-offline-shell")) {
   let timer;
@@ -4317,8 +4315,8 @@ function barVSVG(text,w=40){const r=rng(hashS(text));let y=0,b='';while(y<150){c
   return `<svg viewBox="0 0 ${w} ${y}" class="barv" preserveAspectRatio="none" shape-rendering="crispEdges">${b}</svg>`}
 let CODEV=null;
 function openCode(o){CODEV={...o,i:0,view:null};const v=$('#codev');paintCode();v.classList.add('on');v.setAttribute('aria-hidden','false');phone.classList.add('coding');
-  $('.cvp',v).animate([{transform:'translateY(40px) scale(.94)',opacity:0,filter:'blur(8px)'},{transform:'none',opacity:1,filter:'blur(0)'}],{duration:520,easing:'cubic-bezier(.19,1,.22,1)'});
-  v.animate([{opacity:0},{opacity:1}],{duration:260});sfx('whoosh',1);buzz(8)}
+  $('.cvp',v).animate([{transform:'translate3d(0,28px,0) scale(.95)',opacity:0},{transform:'translate3d(0,0,0) scale(1)',opacity:1}],{duration:320,easing:'cubic-bezier(.19,1,.22,1)'});
+  v.animate([{opacity:0},{opacity:1}],{duration:220});sfx('whoosh',1);buzz(8)}
 function paintCode(){const o=CODEV,c=o.codes[o.i],v=$('#codev');
   $('.cvt',v).innerHTML=`<small>${o.kick}</small><b>${esc2(o.title)}</b>${o.sub?`<span>${esc2(o.sub)}</span>`:''}`;
   const kind=o.view||c.kind;   // вид показа: по умолчанию — как у билета или карты, переключается снизу
@@ -4329,7 +4327,7 @@ function paintCode(){const o=CODEV,c=o.codes[o.i],v=$('#codev');
 function closeCode(){const v=$('#codev');v.animate([{opacity:1},{opacity:0}],{duration:220}).onfinish=()=>{v.classList.remove('on');v.setAttribute('aria-hidden','true')};phone.classList.remove('coding');sfx('tick')}
 (()=>{const v=$('#codev');$('#cvx').innerHTML=ric().x;$('#cvx').onclick=closeCode;
   $$('[data-cvk]',v).forEach(b=>b.onclick=()=>{if(!CODEV)return;const c=CODEV.codes[CODEV.i];if((CODEV.view||c.kind)===b.dataset.cvk)return;CODEV.view=b.dataset.cvk;sfx('tick');buzz(5);
-    const a=$('.cva',v);a.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.92)',filter:'blur(4px)'}],{duration:150}).onfinish=()=>{paintCode();a.animate([{opacity:0,transform:'scale(.92)',filter:'blur(4px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:300,easing:'cubic-bezier(.19,1,.22,1)'})}});v.addEventListener('keydown',e=>{if(e.key==='Escape')closeCode()});
+    const a=$('.cva',v);a.animate([{opacity:1,transform:'none'},{opacity:0,transform:'scale(.92)'}],{duration:150}).onfinish=()=>{paintCode();a.animate([{opacity:0,transform:'scale(.92)'},{opacity:1,transform:'none'}],{duration:240,easing:'cubic-bezier(.19,1,.22,1)'})}});v.addEventListener('keydown',e=>{if(e.key==='Escape')closeCode()});
   // свайп по коду — следующее место
   let x0=null;const p=$('.cvp',v);p.addEventListener('pointerdown',e=>{x0=e.clientX});
   p.addEventListener('pointerup',e=>{if(x0==null||!CODEV)return;const dx=e.clientX-x0;x0=null;if(Math.abs(dx)<50||CODEV.codes.length<2)return;
@@ -4397,22 +4395,22 @@ function cardsOverview(){const near=LCARDS.find(c=>c.near);
 function layWallet(w){const vis=$$('[data-lc]',w).filter(c=>c.style.display!=='none'),open=S.lcard,PEEK=68,H=196,OPEN=300;
   vis.forEach(c=>c.classList.toggle('open',c.dataset.lc===open));
   const oi=vis.findIndex(c=>c.dataset.lc===open);
-  if(oi>=0){let k=0;vis.forEach((c,j)=>{if(j===oi){c.style.zIndex=50;c.style.transform='none';return}c.style.zIndex=10+k;c.style.transform=`translateY(${OPEN+14+k*12}px) scale(${.94-k*.01})`;k++});
+  if(oi>=0){let k=0;vis.forEach((c,j)=>{if(j===oi){c.style.zIndex=50;c.style.transform='translate3d(0,0,0)';return}c.style.zIndex=10+k;c.style.transform=`translate3d(0,${OPEN+14+k*12}px,0) scale(${.94-k*.01})`;k++});
     w.style.height=(OPEN+14+Math.max(0,vis.length-2)*12+70)+'px'}
-  else{vis.forEach((c,j)=>{c.style.zIndex=j;c.style.transform=`translateY(${j*PEEK}px)`});w.style.height=(Math.max(0,vis.length-1)*PEEK+H)+'px'}}
+  else{vis.forEach((c,j)=>{c.style.zIndex=j;c.style.transform=`translate3d(0,${j*PEEK}px,0)`});w.style.height=(Math.max(0,vis.length-1)*PEEK+H)+'px'}}
 function bindCards2(el){const w=$('#wallet',el);layWallet(w);
-  if(!reduce){
-    const frames=document.documentElement.dataset.glowAndroid==='true'
-      ? [{translate:'0 70px'},{translate:'0 0'}]
-      : [{translate:'0 70px',opacity:0,filter:'blur(6px)'},{translate:'0 0',opacity:1,filter:'blur(0)'}];
+  if(!reduce&&document.documentElement.dataset.glowAndroid!=='true'){
+    const frames=[{translate:'0 70px',opacity:0},{translate:'0 0',opacity:1}];
     $$('[data-lc]',w).forEach((c,j)=>c.animate(frames,{duration:620,delay:60+j*70,easing:'cubic-bezier(.19,1,.22,1)',fill:'backwards'}));
   }
-  // открытая карта ловит свет: блик идёт за пальцем, карта чуть наклоняется
-  w.addEventListener('pointermove',e=>{const c=e.target.closest('.wcard.open');if(!c)return;const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
-    c.style.setProperty('--mx',(x*100).toFixed(1)+'%');c.style.setProperty('--my',(y*100).toFixed(1)+'%');c.style.rotate=`${((x-.5)*2).toFixed(2)}deg`});
-  w.addEventListener('pointerleave',()=>$$('.wcard',w).forEach(c=>{c.style.rotate=''}));
-  const pick=id=>{const was=S.lcard;S.lcard=was===id?null:id;sfx(S.lcard?'pick':'tick');buzz(S.lcard?[8,30,8]:6);layWallet(w);
-    if(S.lcard){const c=$(`[data-lc="${id}"]`,w);c.animate([{scale:'.97',filter:'brightness(1.4)'},{scale:'1.015',offset:.45},{scale:'1',filter:'none'}],{duration:620,easing:'cubic-bezier(.2,.9,.3,1.2)'});el.scrollTo({top:w.offsetTop-80,behavior:'smooth'})}};
+  // Открытая карта слегка наклоняется за пальцем (только на десктопе с курсором).
+  if(window.matchMedia?.('(hover: hover) and (pointer: fine)').matches){
+    w.addEventListener('pointermove',e=>{const c=e.target.closest('.wcard.open');if(!c)return;const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width;
+      c.style.rotate=`${((x-.5)*2).toFixed(2)}deg`});
+    w.addEventListener('pointerleave',()=>$$('.wcard',w).forEach(c=>{c.style.rotate=''}));
+  }
+  const pick=id=>{const was=S.lcard,shouldScroll=el.scrollTop>4,scrollTop=shouldScroll?Math.max(0,w.offsetTop-80):0;S.lcard=was===id?null:id;sfx(S.lcard?'pick':'tick');buzz(S.lcard?[8,30,8]:6);layWallet(w);
+    if(S.lcard&&shouldScroll)el.scrollTo({top:scrollTop,behavior:'smooth'})};
   w.onclick=e=>{const c=e.target.closest('[data-lc]');if(!c)return;
     if(c.classList.contains('open')&&e.target.closest('.lcode')){const d=LCARDS.find(x=>x.id===c.dataset.lc);openCode({kick:d.prog,title:d.brand,sub:'',codes:[{kind:d.code==='qr'?'qr':'bar',text:d.num,seat:''}]});return}
     pick(c.dataset.lc)};
@@ -8106,6 +8104,6 @@ $('#gr').oninput=e=>{phone.style.setProperty('--grain',e.target.value/100);$('#g
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
 <script src="./glow/glow-navigation.js?v=4815c8d062"></script>
-<script src="./glow/glow-appearance.js?v=a44d70e1a4"></script>
+<script src="./glow/glow-appearance.js?v=93fd2d53aa"></script>
 </body>
 </html>

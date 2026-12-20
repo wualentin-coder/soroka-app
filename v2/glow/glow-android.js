@@ -10,6 +10,7 @@
     #phone,
     #phone :is(.glass, .agc, .isl, .plate, .plate-w, .grain, .blob, .rays, .star, .nstar, .screen, .asx, .addsheet, .sheet, .dock, #imenu, #lbar, #ntool, #egBar, #fsheet, .cat, .ncard, .card, .ev, .ib, .btn, .chip, .daylamp, .sf-box, [role="dialog"], .halo, .nowl, .chk),
     #phone :is(.star, .nstar) svg,
+    #phone .llogo svg,
     #phone :is(.glass, .agc, .isl, .plate-w, .asx, .dock, .cat, .card, .ncard, .ev, .sf-box)::before,
     #phone :is(.glass, .agc, .isl, .plate-w, .asx, .dock, .cat, .card, .ncard, .ev, .sf-box)::after {
       filter: none !important;
