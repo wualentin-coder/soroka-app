@@ -115,7 +115,7 @@ export function connectGlowEnglish(env) {
     photos.setOwner(next.owner);
     if (!next.owner) {
       music.stop(true); stopSong(); voice.cancel();
-      songs = null; requested.clear();
+      songs = null; songError = ''; requested.clear();
     }
     if (song && curId() === 'ensong' && (previous?.owner !== next.owner ||
       previous?.status !== next.status || previous?.suspended !== next.suspended)) {
@@ -143,6 +143,8 @@ export function connectGlowEnglish(env) {
       });
   }
   function warm() {
+    // Tabs can be selected before open() finishes. It warms the selected tab once ready.
+    if (!host || !owner || !model?.owner || model.status !== 'ready' || model.suspended) return;
     refreshResource('today');
     if (tab === 'learn') {
       refreshResource('words');
@@ -150,7 +152,8 @@ export function connectGlowEnglish(env) {
     } else if (tab === 'media') {
       refreshResource('books');
       if (songs === null && !songError) {
-        const source = host, lease = source?.captureOwner();
+        const source = host, lease = source.captureOwner();
+        if (!lease || !source.isCurrent(lease)) return;
         songError = 'Загрузка…';
         void music.list().then(value => { if (source === host && source.isCurrent(lease)) { songs = value.items; songError = value.warning; } })
           .catch(() => { if (source === host && source.isCurrent(lease)) songError = 'Песни недоступны'; })
