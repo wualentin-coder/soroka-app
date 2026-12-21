@@ -48,6 +48,7 @@ export function adoptMovies(snapshot) {
   FILMS.splice(0, FILMS.length, ...(snapshot?.saved.movies || []).filter(row => !row.skipped).map(record => {
     const row = record;
     const c = catalogueItem(row);
+    applyFilmCard(c, filmCards.get(row.id)?.data);
     const series = watchGrid(record);
     return { ...c, id: rowId(record.id), st: phase[row.status] || 'want', k: kindOf(c), p: palette,
       sh: 'ring', bm: !!row.pinned, r: Math.min(10, Math.max(0, Number(row.rating) || 0)), rev: row.review || '',
@@ -78,6 +79,7 @@ export function adoptMovies(snapshot) {
     seasonSelection.clear();
     scheduleCache.clear();
     seriesFilled.clear();
+    filmCards.clear();
     lookupOwner = null;
     if ($('#fsheet').classList.contains('on')) closeFS();
   }
@@ -909,15 +911,30 @@ function refreshOpenSeries() {
 }
 document.addEventListener('visibilitychange', refreshOpenSeries);
 function filmCard(f) { return filmCards.get(f.record.id); }
-function loadFilmCard(f) {
+function applyFilmCard(f, data) {
+  if (!data) return;
+  f.img ||= safeURL(data.coverPath);
+  f.y ||= Number(data.year) || '';
+  f.i ||= imdbId(data.imdbUrl);
+  f.kp ||= Number(data.kinopoiskRating) || 0;
+  f.im ||= Number(data.imdbRating) || 0;
+}
+async function loadFilmCard(f) {
   const id = f.record.id;
-  if (filmCards.has(id)) return;
-  filmCards.set(id, { state: 'loading' });
-  movieCall('movie_card', { ref: id }).then(answer => {
-    filmCards.set(id, { state: 'ready', data: answer });
-  }, () => filmCards.set(id, { state: 'error' })).finally(() => {
-    patchFilmInfo(id);
-  });
+  const cached = filmCards.get(id);
+  if (cached && (!cached.retryAt || cached.retryAt > Date.now())) {
+    applyFilmCard(f, cached.data);
+    return;
+  }
+  const pending = { state: 'loading' };
+  filmCards.set(id, pending);
+  const data = await movieCall('movie_card', { ref: id }).catch(() => null);
+  if (filmCards.get(id) !== pending) return;
+  const current = FILMS.find(movie => movie.record.id === id);
+  if (current) applyFilmCard(current, data);
+  const retryAt = !data ? Date.now() + 15000 : !data.infoReady || !data.coverPath ? Date.now() + 60000 : 0;
+  filmCards.set(id, { state: data ? 'ready' : 'error', data, retryAt });
+  patchFilmInfo(id);
 }
 // Сезоны и число серий — с IMDb (series_fill). Отмеченное сохраняется: сервер переносит отметки,
 // а то, что успели отметить за время запроса, накладывается сверху.
@@ -1093,6 +1110,10 @@ function patchFilmInfo(id) {
     else $('.fhero .fback', screen)?.before(still);
     paintBackdrops(screen);
   }
+  const cover = next.querySelector('.fhero .fpw');
+  if (cover?.querySelector('.pimg') && !$('.fhero .fpw .pimg', screen)) $('.fhero .fpw', screen)?.replaceWith(cover);
+  const ratings = next.querySelector('.rcs.fr'), currentRatings = $('.rcs.fr', screen);
+  if (ratings && currentRatings && ratings.textContent !== currentRatings.textContent) currentRatings.replaceWith(ratings);
   const meta = $('.fmeta', screen), nextMeta = next.querySelector('.fmeta');
   if (meta && nextMeta && meta.textContent !== nextMeta.textContent) meta.textContent = nextMeta.textContent;
   const orig = next.querySelector('.forig');
@@ -1104,7 +1125,7 @@ function patchFilmInfo(id) {
     if (old) old.replaceWith(info); else $('.frate-row', screen)?.after(info);
     info.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
     bindFilmInfo(screen);
-  }
+  } else if (old?.classList.contains('loading')) old.remove();
   if (!next.querySelector('.fdesc')) $('.fdesc', screen)?.remove();
 }
 // «Подробнее» — когда текст на экране правда обрезан (длина в символах не годится: на телефоне
