@@ -28,9 +28,11 @@
   function deviceKey() { try { return (android && android.deviceKey && String(android.deviceKey())) || ""; } catch (_) { return ""; } }
   const inTelegram = Boolean(tg && tg.initData);
   if (!inTelegram && deviceKey()) document.documentElement.classList.add("in-android");
-  try { tg && tg.ready(); tg && tg.expand(); } catch (_) {}
-  // Свайп вниз по карточкам не должен сворачивать приложение (Bot API 7.7+).
-  try { tg && tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (_) {}
+  // The published Glow shell owns fullscreen, insets and native gestures.
+  if (!document.documentElement?.dataset?.flowWeb) {
+    try { tg && tg.ready(); tg && tg.expand(); } catch (_) {}
+    try { tg && tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (_) {}
+  }
 
   // ------------------------------------------------------------ запросы
 
@@ -173,6 +175,13 @@
       assertEnglishBinding();
       if(widgetRead?.cancelled)throw new Error("note-read-cancelled");
       if (!answer.ok) {
+        // An invited Telegram account must authenticate separately on the personal origin.
+        // Never retry an edit or a device request under a different identity.
+        if (answer.status === 401 && json.error === 'unauthorized' && init &&
+            (body.action === 'planner_snapshot' || (body.action === 'english' && body.op === 'context')) &&
+            window.Telegram?.WebApp?.initData === init) {
+          window.dispatchEvent(new Event('flow:telegram-denied'));
+        }
         const error = new Error(json.error || (answer.status === 401 ? "unauthorized" : "server"));
         error.status = answer.status;
         throw error;

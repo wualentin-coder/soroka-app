@@ -131,6 +131,29 @@
       width: 100%; height: 100dvh; max-height: none;
       border-radius: 0; box-shadow: none; transition: none;
     }
+    /* Telegram draws its own controls above the WebView. Only the background
+       extends behind them. A live timer still gets its own row. */
+    html[data-flow-web], html[data-flow-web] body {
+      overscroll-behavior-x: none;
+      touch-action: pan-x pan-y;
+    }
+    html[data-flow-web] #phone {
+      --flow-top: max(env(safe-area-inset-top, 0px), var(--flow-inset-top, 0px), var(--flow-min-top, 0px));
+      --flow-bottom: max(env(safe-area-inset-bottom, 0px), var(--flow-inset-bottom, 0px));
+      --flow-left: max(env(safe-area-inset-left, 0px), var(--flow-inset-left, 0px));
+      --flow-right: max(env(safe-area-inset-right, 0px), var(--flow-inset-right, 0px));
+      --flow-row: 8px;
+      margin: var(--flow-top) var(--flow-right) var(--flow-bottom) var(--flow-left);
+      height: calc(100dvh - var(--flow-top) - var(--flow-bottom));
+      width: calc(100% - var(--flow-left) - var(--flow-right));
+    }
+    html[data-flow-web][data-flow-fullscreen] #phone { --flow-min-top: 48px; }
+    html[data-flow-web] #phone > #env { position: fixed; }
+    html[data-flow-web] #phone:has(> #isl:not([data-st="idle"])) { --flow-row: 50px; }
+    html[data-flow-web] #phone > #isl[data-st="idle"]:not(.open) { pointer-events: none; visibility: hidden; }
+    html[data-flow-web] #phone > #isl:not(.open) { top: 8px; }
+    html[data-flow-web] #phone:not(.land) > main.screens { top: var(--flow-row); }
+    html[data-flow-web] #phone:not(.land) > #head { top: calc(var(--flow-row) + 2px); }
     html[data-glow-release] :is(.screen, #sheet) :is(button.chip, .btn.sm, .seg button, .ib.add, .spx, .sptsrc) { min-height: 44px; min-width: 44px; }
     html[data-glow-release] #phone .screen .kseg:not(.film-kinds) { overflow: hidden; }
     html[data-glow-release] #phone .screen .kseg:not(.film-kinds) > button { flex: 0 1 40px; min-height: 40px; min-width: 26px; padding-inline: 2px; }

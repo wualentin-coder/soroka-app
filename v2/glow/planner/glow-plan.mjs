@@ -1,4 +1,5 @@
 import { openPlannerRuntime } from './runtime-session.js';
+import { connectGlowWeb } from './glow-web-shell.mjs';
 import { createPlannerOfflineCache } from './planner-offline.mjs';
 import { showPlanTicket, clearPlanTicket } from './glow-plan-tickets.mjs';
 import { adoptSaved, openSavedRecord } from './glow-saved.mjs';
@@ -70,7 +71,8 @@ function updateClock(timezone, first) {
   TODAY.setFullYear(year, month - 1, day);
   if (first || followsToday) S.sel = TODAY;
   if (first || showsCurrentPeriod) S.anchor = anchorFor(TODAY);
-  $('.status span').textContent = clock;
+  const previewClock = $('.status span');
+  if (previewClock) previewClock.textContent = clock;
   return previousDay !== today;
 }
 
@@ -843,6 +845,9 @@ try {
       document.head.append(sdk);
     });
   }
+  if (root.dataset.glowRelease === 'true') connectGlowWeb({
+    state: () => ({ tab: S.tab, sub: S.sub }), openTab: tab => goTab(tab),
+  });
   runtime = await openPlannerRuntime({ onState: snapshot => adopt(withOptimistic(snapshot)), snapshotCache: createPlannerOfflineCache(localStorage),
     isOffline: () => navigator.onLine === false || root.hasAttribute('data-flow-offline-shell') });
   const originalPlan = R.plan;
@@ -996,7 +1001,7 @@ try {
   if (!showingCachedPlan) setTimeout(() => { if (!showingCachedPlan) void loadOnlineModules(); }, 600);
 } catch (error) {
   root.dataset.glowPlan = 'error';
-  if (window.SorokaAndroid?.assistantPopup?.() !== true) {
+  if (!root.dataset.flowRedirect && window.SorokaAndroid?.assistantPopup?.() !== true) {
     toast(error?.message === 'planner_authorization_required' ? 'Открой Flow в приложении или Telegram' : 'Не удалось загрузить План');
   }
 }

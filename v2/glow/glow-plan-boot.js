@@ -234,7 +234,7 @@
       window.toast?.('Не удалось открыть План');
     }).then(() => {
       window.dispatchEvent(new Event('flow:booted'));
-      if (!status) return;
+      if (!status || root.dataset.flowRedirect === 'personal') return;
       if (root.dataset.glowPlan === 'ready') {
         if (document.hidden) { status.remove(); return; }
         // Страховка: заставка ни при каких условиях не закрывает готовое приложение дольше 2,5 с.

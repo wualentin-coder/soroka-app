@@ -2,13 +2,14 @@
 <html lang="ru" data-glow-practice="prototype" data-glow-sport="connected" data-glow-release="true">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="preload" as="script" href="./glow/planner/bridge.js">
-<link rel="modulepreload" href="./glow/planner/glow-plan.mjs?v=c9f2edf543">
+<link rel="modulepreload" href="./glow/planner/glow-plan.mjs?v=b35c0b9d5d">
 <link rel="modulepreload" href="./glow/planner/runtime-session.js">
 <link rel="modulepreload" href="./glow/planner/planner-runtime.mjs">
 <link rel="modulepreload" href="./glow/planner/planner-model.mjs">
 <link rel="modulepreload" href="./glow/planner/planner-outbox.mjs">
+<link rel="modulepreload" href="./glow/planner/glow-web-shell.mjs">
 <link rel="modulepreload" href="./glow/planner/planner-offline.mjs">
 <link rel="modulepreload" href="./glow/planner/glow-plan-tickets.mjs">
 <link rel="modulepreload" href="./glow/planner/glow-saved.mjs">
@@ -3392,7 +3393,7 @@ if ("serviceWorker" in navigator && !document.documentElement.hasAttribute("data
 </script>
 </head>
 <body>
-<script src="./glow/glow-plan-boot.js?v=c9f2edf543"></script>
+<script src="./glow/glow-plan-boot.js?v=b35c0b9d5d"></script>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <filter id="glow-card-smear" x="-45%" y="-8%" width="190%" height="116%" color-interpolation-filters="sRGB"><feGaussianBlur id="glow-card-radius" stdDeviation="0 0"/></filter>
@@ -3405,7 +3406,6 @@ if ("serviceWorker" in navigator && !document.documentElement.hasAttribute("data
 
 <div class="phone" id="phone" data-pal="ember">
   <div class="env" id="env" data-tab="plan" data-bg="light"><div class="blob b4"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b5"></div><div class="bgf"><i class="fl"></i><i class="fq q1"></i><i class="fq q2"></i><i class="fq q3"></i><i class="fq q4"></i></div><div class="bge"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i></div><div class="bgc"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><i class="c5"></i></div></div>
-  <div class="status"><span>12:20</span><i></i></div>
   
   <div class="isl" id="isl" data-st="" role="button" tabindex="0" aria-expanded="false" aria-label="Островок"><div class="islc" id="islC"></div><div id="islX"></div></div>
 
@@ -8546,6 +8546,6 @@ $('#gr').oninput=e=>{phone.style.setProperty('--grain',e.target.value/100);$('#g
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
 <script src="./glow/glow-navigation.js?v=4815c8d062"></script>
-<script src="./glow/glow-appearance.js?v=93fd2d53aa"></script>
+<script src="./glow/glow-appearance.js?v=c38d0f4103"></script>
 </body>
 </html>
