@@ -1,14 +1,14 @@
-import {mountNoteInk,unpackNoteInk,packNoteInk,preserveOpaqueNoteInk,readNoteInk,cleanNoteHTML,noteHTMLWithInk,notePlainText,noteSelection,restoreNoteSelection,noteWorkspaceSheet} from './note-workspace-ink.js?v=644cff7ac9';
-import {groceryCategories,groceryProducts,groceryIcon,listImageSource,groceryWorkspaceSheet,groceryRowSheet} from './grocery-catalog.js?v=644cff7ac9';
-import {formatIcon} from './format-icons.js?v=644cff7ac9';
-import './components.js?v=644cff7ac9';
-import './field.js?v=644cff7ac9';
-import './text-area.js?v=644cff7ac9';
-import './flow-select.js?v=644cff7ac9';
-import './check-group.js?v=644cff7ac9';
-import './attachment.js?v=644cff7ac9';
-import {FlowControl} from './control-base.js?v=644cff7ac9';
-import {dialogHeader,dialogHeaderSheet} from './dialog-header.js?v=644cff7ac9';
+import {mountNoteInk,unpackNoteInk,packNoteInk,preserveOpaqueNoteInk,readNoteInk,cleanNoteHTML,noteHTMLWithInk,notePlainText,noteSelection,restoreNoteSelection,noteWorkspaceSheet} from './note-workspace-ink.js?v=c0c7a5b251';
+import {groceryCategories,groceryProducts,groceryIcon,listImageSource,groceryWorkspaceSheet,groceryRowSheet} from './grocery-catalog.js?v=c0c7a5b251';
+import {formatIcon} from './format-icons.js?v=c0c7a5b251';
+import './components.js?v=c0c7a5b251';
+import './field.js?v=c0c7a5b251';
+import './text-area.js?v=c0c7a5b251';
+import './flow-select.js?v=c0c7a5b251';
+import './check-group.js?v=c0c7a5b251';
+import './attachment.js?v=c0c7a5b251';
+import {FlowControl} from './control-base.js?v=c0c7a5b251';
+import {dialogHeader,dialogHeaderSheet} from './dialog-header.js?v=c0c7a5b251';
 
 const clone=value=>structuredClone(value??{}),escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const localImage=value=>/^data:image\/(png|jpeg|webp|gif|avif);base64,/i.test(String(value||''));

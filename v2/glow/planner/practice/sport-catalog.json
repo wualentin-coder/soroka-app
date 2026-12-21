@@ -6864,6 +6864,1610 @@
           "source_id": ""
         }
       ]
+    },
+    {
+      "id": "bw_foam_roll_thoracic",
+      "status": "active",
+      "names": {
+        "en": "Foam roll thoracic spine",
+        "ru": "Прокатка грудного отдела роликом"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "МФР грудного отдела"
+        },
+        {
+          "lang": "ru",
+          "value": "Ролик под лопатки"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Лягте спиной на ролик под лопатками, стопы на полу, руки скрестите на груди.",
+            "Приподнимите таз и медленно катайтесь от нижнего края лопаток до верха плеч.",
+            "На плотных участках задержитесь на 2–3 вдоха. Поясницу и шею роликом не катайте."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Катать поясницу и шею. Ролик ходит только между лопатками."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "mid_back"
+        ],
+        "secondary": [
+          "traps"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "foam_roller"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "time"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [
+        {
+          "id": "bw_cat_cow",
+          "kind": "easier",
+          "verified": false
+        }
+      ],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_foam_roller_thoracic_extension",
+      "status": "active",
+      "names": {
+        "en": "Thoracic extension over foam roller",
+        "ru": "Разгибание грудного отдела через ролик"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "Прогиб через ролик"
+        },
+        {
+          "lang": "ru",
+          "value": "Раскрытие груди на ролике"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Лягте спиной на ролик поперёк, под нижним краем лопаток. Руки за головой, локти вперёд.",
+            "Подкрутите таз и прижмите рёбра вниз, чтобы поясница не прогибалась.",
+            "На выдохе мягко опустите голову и плечи назад через ролик, на вдохе вернитесь.",
+            "Сдвиньте ролик на ладонь выше и повторите."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Прогибаться в пояснице и раскрывать рёбра. Рёбра вниз, движение только в грудном отделе."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "mid_back"
+        ],
+        "secondary": [
+          "chest",
+          "abs"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "foam_roller"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [
+        {
+          "id": "bw_thoracic_extension",
+          "kind": "easier",
+          "verified": false
+        }
+      ],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_foam_roll_lats",
+      "status": "active",
+      "names": {
+        "en": "Foam roll lats",
+        "ru": "Прокатка широчайших роликом"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "МФР широчайших"
+        },
+        {
+          "lang": "ru",
+          "value": "Ролик под мышку"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Лягте на бок, ролик под подмышкой, нижнюю руку вытяните над головой.",
+            "Медленно катайтесь от подмышки до середины рёбер.",
+            "Чуть поворачивайте корпус вперёд и назад, чтобы найти плотные участки."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Катать прямо по рёбрам с силой. Ролик идёт по мышце сбоку спины."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "lats"
+        ],
+        "secondary": [
+          "delts_rear"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "foam_roller"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "time"
+      ],
+      "laterality": "unilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_foam_roll_glutes",
+      "status": "active",
+      "names": {
+        "en": "Foam roll glutes",
+        "ru": "Прокатка ягодиц роликом"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "МФР ягодиц"
+        },
+        {
+          "lang": "ru",
+          "value": "Ролик под ягодицу"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Сядьте на ролик, положите лодыжку одной ноги на колено другой.",
+            "Наклонитесь в сторону поднятой ноги и обопритесь руками сзади.",
+            "Медленно катайтесь по ягодице, задерживаясь на плотных участках."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Кататься быстро и мимо мышцы. Медленно и с наклоном на рабочую сторону."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "glutes"
+        ],
+        "secondary": []
+      },
+      "equipment": {
+        "all_of": [
+          "foam_roller"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "time"
+      ],
+      "laterality": "unilateral",
+      "alternatives": [
+        {
+          "id": "bw_figure_four_stretch",
+          "kind": "same",
+          "verified": false
+        }
+      ],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_foam_roll_quads",
+      "status": "active",
+      "names": {
+        "en": "Foam roll quads",
+        "ru": "Прокатка передней поверхности бедра"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "МФР квадрицепса"
+        },
+        {
+          "lang": "ru",
+          "value": "Ролик под бедро"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Лягте лицом вниз, ролик под передней поверхностью одного бедра, опора на предплечья.",
+            "Держите корпус как в планке и медленно катайтесь от таза до верха колена.",
+            "Поворачивайте ногу внутрь и наружу, чтобы пройти всю переднюю часть бедра."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Проваливаться в пояснице и катать колено. Корпус ровный, ролик выше колена."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "quads"
+        ],
+        "secondary": [
+          "hip_flexors"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "foam_roller"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "time"
+      ],
+      "laterality": "unilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_foam_roll_calves",
+      "status": "active",
+      "names": {
+        "en": "Foam roll calves",
+        "ru": "Прокатка икр роликом"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "МФР икр"
+        },
+        {
+          "lang": "ru",
+          "value": "Ролик под голень"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Сядьте, ролик под одной икрой, вторую ногу положите сверху.",
+            "Приподнимите таз на руках и медленно катайтесь от ахилла до подколенной ямки.",
+            "Поворачивайте стопу внутрь и наружу."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Катать ахилл и подколенную ямку. Ролик только по мышце."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "calves"
+        ],
+        "secondary": []
+      },
+      "equipment": {
+        "all_of": [
+          "foam_roller"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "time"
+      ],
+      "laterality": "unilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_strap_hamstring_stretch",
+      "status": "active",
+      "names": {
+        "en": "Strap hamstring stretch",
+        "ru": "Растяжка задней поверхности бедра с ремнём"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "Растяжка бицепса бедра с ремнём"
+        },
+        {
+          "lang": "ru",
+          "value": "Нога вверх с ремнём лёжа"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Лягте на спину, накиньте петлю ремня на стопу и выпрямите ногу вверх.",
+            "Вторая нога лежит прямо на полу, поясница прижата.",
+            "Подтягивайте ногу ремнём до мягкого натяжения сзади бедра и держите, дыша ровно.",
+            "Каждые 2–3 выдоха перехватывайте петлю чуть ближе."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Отрывать таз и сгибать опорную ногу. Таз на полу, тянет только сзади бедра."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "hamstrings"
+        ],
+        "secondary": [
+          "calves"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "stretch_strap"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "time"
+      ],
+      "laterality": "unilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_strap_quad_stretch",
+      "status": "active",
+      "names": {
+        "en": "Side-lying strap quad stretch",
+        "ru": "Растяжка передней поверхности бедра с ремнём"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "Растяжка квадрицепса лёжа на боку"
+        },
+        {
+          "lang": "ru",
+          "value": "Пятка к ягодице с ремнём"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Лягте на бок, нижнюю ногу согните вперёд, накиньте петлю на верхнюю стопу.",
+            "Подкрутите таз назад, будто прячете хвост.",
+            "Подтяните пятку к ягодице ремнём, колено уведите чуть назад. Держите и дышите."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Прогибать поясницу. Таз подкручен, тянется передняя часть бедра."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "quads"
+        ],
+        "secondary": [
+          "hip_flexors"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "stretch_strap"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "time"
+      ],
+      "laterality": "unilateral",
+      "alternatives": [
+        {
+          "id": "bw_hip_flexor_stretch",
+          "kind": "same",
+          "verified": false
+        }
+      ],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_strap_adductor_stretch",
+      "status": "active",
+      "names": {
+        "en": "Strap adductor stretch",
+        "ru": "Растяжка приводящих с ремнём"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "Нога в сторону с ремнём лёжа"
+        },
+        {
+          "lang": "ru",
+          "value": "Растяжка внутренней поверхности бедра"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Лягте на спину, петля ремня на стопе, нога прямая вверх.",
+            "Ремень держите рукой с той же стороны и опускайте ногу в сторону.",
+            "Противоположная сторона таза остаётся на полу. Держите и дышите."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Перекатываться на бок вслед за ногой. Таз ровно на полу."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "adductors"
+        ],
+        "secondary": [
+          "hamstrings"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "stretch_strap"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "time"
+      ],
+      "laterality": "unilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_strap_shoulder_dislocate",
+      "status": "active",
+      "names": {
+        "en": "Strap pass-through",
+        "ru": "Проводка рук с ремнём"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "Выкруты с ремнём"
+        },
+        {
+          "lang": "ru",
+          "value": "Проводка ремня за спину"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Возьмите ремень широким хватом, руки прямые перед собой.",
+            "Прижмите рёбра вниз и медленно проведите прямые руки над головой за спину.",
+            "Так же медленно верните вперёд. Если локти сгибаются, возьмите хват шире."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Сгибать локти и прогибаться в пояснице. Хват шире, рёбра вниз."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "delts_front",
+          "chest"
+        ],
+        "secondary": [
+          "delts_rear",
+          "mid_back"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "stretch_strap"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [
+        {
+          "id": "bw_wall_slides",
+          "kind": "easier",
+          "verified": false
+        }
+      ],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_open_book",
+      "status": "active",
+      "names": {
+        "en": "Open book",
+        "ru": "«Открытая книга» лёжа на боку"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "Открытая книга"
+        },
+        {
+          "lang": "ru",
+          "value": "Раскрытие грудного отдела на боку"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Лягте на бок, колени согнуты под 90°, руки вытянуты вперёд вместе.",
+            "Верхней рукой по дуге раскройтесь назад, взгляд следует за рукой.",
+            "Колени остаются вместе на полу. Задержитесь на выдохе и вернитесь."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Отрывать колени от пола. Поворот идёт грудным отделом, таз неподвижен."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "mid_back"
+        ],
+        "secondary": [
+          "chest"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "bodyweight"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "unilateral",
+      "alternatives": [
+        {
+          "id": "bw_thoracic_rotation",
+          "kind": "same",
+          "verified": false
+        }
+      ],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_thread_the_needle",
+      "status": "active",
+      "names": {
+        "en": "Thread the needle",
+        "ru": "«Нитка в иголку» на четвереньках"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "Нитка в иголку"
+        },
+        {
+          "lang": "ru",
+          "value": "Скручивание на четвереньках"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Встаньте на четвереньки, ладони под плечами, колени под тазом.",
+            "Проведите одну руку под корпусом в сторону, опуская плечо и висок к полу.",
+            "Затем раскройтесь этой рукой вверх к потолку. Таз неподвижен."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Сдвигать таз и садиться на пятки. Таз над коленями, вращается грудной отдел."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "mid_back"
+        ],
+        "secondary": [
+          "delts_rear"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "bodyweight"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "unilateral",
+      "alternatives": [
+        {
+          "id": "bw_open_book",
+          "kind": "easier",
+          "verified": false
+        }
+      ],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_dead_hang",
+      "status": "active",
+      "names": {
+        "en": "Dead hang",
+        "ru": "Вис на турнике"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "Вис на перекладине"
+        },
+        {
+          "lang": "ru",
+          "value": "Пассивный вис"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Возьмитесь за турник хватом чуть шире плеч, повисните на прямых руках.",
+            "Ноги расслаблены, рёбра вниз, не прогибайтесь в пояснице.",
+            "Дышите спокойно. Если тяжело держать, оставьте носки на опоре."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Висеть с прогибом и раскрытыми рёбрами. Корпус ровный, рёбра вниз."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "lats"
+        ],
+        "secondary": [
+          "forearms",
+          "delts_rear"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "pullup_bar"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "time"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_prone_y_raise",
+      "status": "active",
+      "names": {
+        "en": "Prone Y raise",
+        "ru": "Подъём рук буквой Y лёжа"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "Y лёжа на животе"
+        },
+        {
+          "lang": "ru",
+          "value": "Буква Y на полу"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Лягте на живот, руки вытяните вперёд под углом буквой Y, большие пальцы вверх.",
+            "Лоб на полотенце, подбородок чуть втянут.",
+            "Опустите лопатки вниз и поднимите руки на 3–5 см. Задержитесь на 2 секунды."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Задирать голову и поднимать плечи к ушам. Лопатки вниз, шея длинная."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "traps"
+        ],
+        "secondary": [
+          "delts_rear",
+          "mid_back"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "bodyweight"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [
+        {
+          "id": "bw_prone_t_raise",
+          "kind": "same",
+          "verified": false
+        }
+      ],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_child_pose_lat_stretch",
+      "status": "active",
+      "names": {
+        "en": "Child's pose lat stretch",
+        "ru": "Поза ребёнка с вытяжением"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "Поза ребёнка"
+        },
+        {
+          "lang": "ru",
+          "value": "Растяжка широчайших на коленях"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Сядьте тазом на пятки, колени чуть шире таза, руки вытяните вперёд по полу.",
+            "Отведите обе руки в одну сторону, чтобы тянуло противоположный бок.",
+            "Дышите в рёбра сбоку, на выдохе тянитесь дальше."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Поднимать таз с пяток. Таз остаётся на пятках, тянутся руки."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "lats"
+        ],
+        "secondary": [
+          "lower_back"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "bodyweight"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "time"
+      ],
+      "laterality": "unilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_90_90_breathing",
+      "status": "active",
+      "names": {
+        "en": "90/90 breathing",
+        "ru": "Дыхание 90/90 лёжа"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "Дыхание с ногами на стуле"
+        },
+        {
+          "lang": "ru",
+          "value": "Дыхание рёбрами вниз"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Лягте на спину, голени на стуле или диване, колени и таз под 90°.",
+            "Чуть подкрутите таз, чтобы поясница мягко легла на пол.",
+            "Вдох носом в бока и спину, длинный выдох ртом: рёбра опускаются вниз.",
+            "После выдоха пауза 2 секунды, затем следующий вдох."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Дышать грудью с поднятием плеч. Вдох в бока, на выдохе рёбра вниз."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "abs"
+        ],
+        "secondary": [
+          "obliques"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "bodyweight"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "time"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_posterior_pelvic_tilt",
+      "status": "active",
+      "names": {
+        "en": "Posterior pelvic tilt",
+        "ru": "Подкручивание таза лёжа"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "Подкрут таза"
+        },
+        {
+          "lang": "ru",
+          "value": "Наклон таза назад лёжа"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Лягте на спину, колени согнуты, стопы на полу.",
+            "На выдохе подкрутите таз, прижимая поясницу к полу, и напрягите низ живота.",
+            "Задержитесь на 3 секунды и мягко отпустите."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Отрывать таз от пола, как в мосте. Таз только подкручивается."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "abs_lower"
+        ],
+        "secondary": [
+          "glutes"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "bodyweight"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [
+        {
+          "id": "bw_dead_bug",
+          "kind": "harder",
+          "verified": false
+        }
+      ],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_hip_90_90_switch",
+      "status": "active",
+      "names": {
+        "en": "90/90 hip switch",
+        "ru": "Перекаты 90/90 для тазобедренных"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "90/90"
+        },
+        {
+          "lang": "ru",
+          "value": "Перекаты коленей сидя"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Сядьте, ноги согнуты под 90°: одна перед собой, другая сбоку.",
+            "Опираясь руками сзади, переведите оба колена в другую сторону.",
+            "Двигайтесь медленно, корпус держите ровно."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Заваливаться назад и делать рывком. Медленно, корпус ровный."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "glutes"
+        ],
+        "secondary": [
+          "hip_flexors",
+          "adductors"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "bodyweight"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "alternating",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_figure_four_stretch",
+      "status": "active",
+      "names": {
+        "en": "Figure-four stretch",
+        "ru": "Растяжка ягодицы «четвёрка» лёжа"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "Четвёрка лёжа"
+        },
+        {
+          "lang": "ru",
+          "value": "Голубь лёжа"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Лягте на спину, положите лодыжку одной ноги на колено другой.",
+            "Обхватите бедро нижней ноги и подтяните ноги к груди.",
+            "Колено верхней ноги мягко уводите от себя. Держите и дышите."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Отрывать голову и поднимать плечи. Голова на полу, тянет ягодицу."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "glutes"
+        ],
+        "secondary": [
+          "lower_back"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "bodyweight"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "time"
+      ],
+      "laterality": "unilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_deep_squat_hold",
+      "status": "active",
+      "names": {
+        "en": "Deep squat hold",
+        "ru": "Удержание в глубоком приседе"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "Глубокий присед с опорой"
+        },
+        {
+          "lang": "ru",
+          "value": "Сидение в приседе"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Встаньте чуть шире плеч, носки слегка наружу. Можно держаться за опору.",
+            "Опуститесь в самый глубокий присед, где пятки ещё на полу.",
+            "Локтями мягко раздвигайте колени, спину вытягивайте вверх. Дышите."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Отрывать пятки и округлять спину. Глубина там, где пятки на полу."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "adductors"
+        ],
+        "secondary": [
+          "calves",
+          "glutes"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "bodyweight"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "time"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_knee_to_wall_ankle",
+      "status": "active",
+      "names": {
+        "en": "Knee-to-wall ankle mobilization",
+        "ru": "Голеностоп «колено к стене»"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "Колено к стене"
+        },
+        {
+          "lang": "ru",
+          "value": "Мобилизация голеностопа"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Встаньте лицом к стене в коротком выпаде, передняя стопа в 10 см от стены.",
+            "Не отрывая пятку, ведите колено вперёд к стене над вторым пальцем.",
+            "Вернитесь. Если колено легко касается стены, отодвиньте стопу на сантиметр."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Отрывать пятку и заваливать колено внутрь. Пятка на полу, колено над стопой."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "calves"
+        ],
+        "secondary": []
+      },
+      "equipment": {
+        "all_of": [
+          "bodyweight"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "unilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "bw_upper_trap_stretch",
+      "status": "active",
+      "names": {
+        "en": "Upper trapezius stretch",
+        "ru": "Растяжка шеи вбок"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "Растяжка трапеции"
+        },
+        {
+          "lang": "ru",
+          "value": "Наклон головы к плечу"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Сядьте прямо, одну руку заведите за спину или придержите сиденье.",
+            "Втяните подбородок и наклоните голову ухом к противоположному плечу.",
+            "Второй рукой лишь положите вес на голову, не тяните. Держите и дышите."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Тянуть голову рукой и поднимать плечо. Плечо вниз, рука только лежит."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "neck"
+        ],
+        "secondary": [
+          "traps"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "bodyweight"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "bodyweight",
+      "measure": [
+        "time"
+      ],
+      "laterality": "unilateral",
+      "alternatives": [
+        {
+          "id": "bw_chin_tuck",
+          "kind": "same",
+          "verified": false
+        }
+      ],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
     }
   ]
 }

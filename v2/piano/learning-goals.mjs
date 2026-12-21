@@ -1,5 +1,5 @@
-import {evaluateLearningGoal,SKILLS} from './learning-path.mjs?v=d7139bace65d';
-import {CURATED_SONG_GOALS} from './curriculum-data.mjs?v=d7139bace65d';
+import {evaluateLearningGoal,SKILLS} from './learning-path.mjs?v=6c5e1cc913bb';
+import {CURATED_SONG_GOALS} from './curriculum-data.mjs?v=6c5e1cc913bb';
 
 /** A catalogue aid for starting a guided opening, not a full-song assessment. */
 export function getLearningGoal(compositionOrId,progress,{date,input='mic',hand='right'}={}){

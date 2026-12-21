@@ -1,8 +1,8 @@
-import {noteInfo} from './pitch.mjs?v=d7139bace65d';
-import {createScoreTimeline} from './score.mjs?v=d7139bace65d';
-import {chooseProblemSection} from './practice-section.mjs?v=d7139bace65d';
-import {recommendSongRepair,songOnsetGroups} from './song-learning.mjs?v=d7139bace65d';
-import {summarizeTimingOffsets} from './timing-feedback.mjs?v=d7139bace65d';
+import {noteInfo} from './pitch.mjs?v=6c5e1cc913bb';
+import {createScoreTimeline} from './score.mjs?v=6c5e1cc913bb';
+import {chooseProblemSection} from './practice-section.mjs?v=6c5e1cc913bb';
+import {recommendSongRepair,songOnsetGroups} from './song-learning.mjs?v=6c5e1cc913bb';
+import {summarizeTimingOffsets} from './timing-feedback.mjs?v=6c5e1cc913bb';
 
 const MAX_NOTES=5000,MAX_ERRORS=20000;
 const midi=value=>Number.isInteger(value)&&value>=0&&value<=127;

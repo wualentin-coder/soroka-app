@@ -1,5 +1,5 @@
-import {songOnsetGroups,songFingerprint,musicalNoteKey} from './song-learning.mjs?v=d7139bace65d';
-import {getFingeringPlan} from './fingering.mjs?v=d7139bace65d';
+import {songOnsetGroups,songFingerprint,musicalNoteKey} from './song-learning.mjs?v=6c5e1cc913bb';
+import {getFingeringPlan} from './fingering.mjs?v=6c5e1cc913bb';
 
 const MAX_NOTES=5000,MAX_PARENT_STAGES=2048,WINDOW=.035,EPSILON=1e-9;
 // These flags keep notation formats available; practice-display selects the

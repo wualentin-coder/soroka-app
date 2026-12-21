@@ -99,9 +99,9 @@
     return chain && c.title && !chain.re.test(c.title) ? c.title : b?.program || 'Скидочная карта'; };
   const lcName = c => { const chain = typeof chainOf === 'function' ? chainOf(c) : null; return chain?.name || chain?.w || (LOYALTY_BRANDS?.[c.brand]?.name) || c.title || 'Карта'; };
   const lcCode = c => c.svg ? `${c.svg}<small>${e(loyaltyNumber(c.number))}</small>` : `<small>${c.number ? e(loyaltyNumber(c.number)) : 'Номер не указан'}</small>`;
-  function lcardHTML(c, j) {
+  function lcardHTML(c) {
     const b1 = lcColor(c);
-    return `<button type="button" class="glass wcard" data-gw-lc="${e(c.id)}" style="--b1:${b1};--b2:${darker(b1)};--i:${j};--rd:-${(j * 2.7).toFixed(1)}s" aria-label="${e(lcName(c))}"><i class="lsheen"></i><i class="lglow"></i>
+    return `<button type="button" class="wcard" data-gw-lc="${e(c.id)}" style="--b1:${b1};--b2:${darker(b1)}" aria-label="${e(lcName(c))}">
       <span class="lhd"><span class="llogo">${lcLogo(c)}</span><span><b>${e(lcName(c))}</b><small>${e(lcProg(c))}</small></span></span>
       <span class="lcode${c.format === 'QRCode' ? ' gw-qr' : ''}">${lcCode(c)}</span></button>`;
   }
@@ -472,8 +472,8 @@
     local.lcard = null; layWallet(w);
   });
   // открытая карта ловит свет за пальцем
-  document.addEventListener('pointermove', ev => { const c = ev.target.closest?.('.gw .wcard.open'); if (!c) return; const r = c.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
-    c.style.setProperty('--mx', (x * 100).toFixed(1) + '%'); c.style.setProperty('--my', (y * 100).toFixed(1) + '%'); c.style.rotate = `${((x - .5) * 2).toFixed(2)}deg`; }, { passive: true });
+  document.addEventListener('pointermove', ev => { const c = ev.target.closest?.('.gw .wcard.open'); if (!c) return; const r = c.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width;
+    c.style.rotate = `${((x - .5) * 2).toFixed(2)}deg`; }, { passive: true });
 
   /* редактор заметки (R.note прототипа): поведение — прежнее (note-editor.js, note-ink.js), меняется только вид.
      Панель — как .ntool прототипа: две прокручиваемые группы и звезда «Улучшить» в центре (та же кнопка приложения). */

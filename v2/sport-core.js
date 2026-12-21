@@ -4312,7 +4312,7 @@ ${JSON.stringify(context, null, 2)}
       topic: "posture",
       triggers: ["rest_day"],
       title: "Мобилити — по желанию",
-      text: "В день без силовой 10–15 минут подвижности держат осанку в работе. Не успел — это не пропуск: части можно сделать утром, днём или вечером.",
+      text: "В день без силовой 10–15 минут подвижности держат осанку в работе. Не успел — это не пропуск: части делай в любое время дня и в любом порядке.",
       sources: ["sheikhhoseini2018"]
     },
     {
@@ -5603,69 +5603,78 @@ ${JSON.stringify(context, null, 2)}
   var ROLL_EXT = ["bw_thoracic_extension"];
   var STRAP_HAM = ["bw_figure_four_stretch"];
   var MOBILITY_COMPLEXES = [
+    // Volume (02.12, after the first try felt short): ~14–16 min a part, 40–50 min a day.
     { key: "A", title: "спина и шея", parts: [
-      { title: "утро · ролик и грудной отдел", specs: [
+      { title: "ролик и грудной отдел", specs: [
         { id: "bw_foam_roll_thoracic", alt: ROLL_BACK, sets: 1, seconds: 90, rest: 20 },
-        { id: "bw_foam_roller_thoracic_extension", alt: ROLL_EXT, sets: 2, reps: "6", execution: 40, rest: 20 },
-        { id: "bw_foam_roll_lats", alt: ["bw_child_pose_lat_stretch"], sets: 1, seconds: 60, rest: 15, sides: true },
-        { id: "bw_cat_cow", sets: 2, seconds: 40, rest: 15 },
-        { id: "bw_open_book", alt: ["bw_thoracic_rotation"], sets: 2, reps: "6", execution: 35, rest: 15, sides: true }
+        { id: "bw_foam_roller_thoracic_extension", alt: ROLL_EXT, sets: 3, reps: "6", execution: 40, rest: 20 },
+        { id: "bw_foam_roll_lats", alt: ["bw_child_pose_lat_stretch"], sets: 1, seconds: 75, rest: 15, sides: true },
+        { id: "bw_cat_cow", sets: 2, seconds: 45, rest: 15 },
+        { id: "bw_open_book", alt: ["bw_thoracic_rotation"], sets: 2, reps: "8", execution: 40, rest: 15, sides: true },
+        { id: "bw_thread_the_needle", alt: ["bw_thoracic_rotation"], sets: 1, reps: "6", execution: 35, rest: 15, sides: true }
       ] },
-      { title: "день · шея и лопатки", specs: [
+      { title: "шея и лопатки", specs: [
         { id: "bw_chin_tuck", sets: 2, reps: "10", execution: 50, rest: 20 },
-        { id: "bw_upper_trap_stretch", sets: 1, seconds: 40, rest: 15, sides: true },
-        { id: "bw_doorway_stretch", sets: 2, seconds: 45, rest: 15 },
-        { id: "bw_wall_slides", sets: 2, reps: "10", execution: 40, rest: 20 },
-        { id: "bw_prone_y_raise", alt: ["bw_prone_t_raise"], sets: 2, reps: "8", execution: 35, rest: 20 }
+        { id: "bw_upper_trap_stretch", sets: 2, seconds: 40, rest: 15, sides: true },
+        { id: "bw_doorway_stretch", sets: 3, seconds: 45, rest: 15 },
+        { id: "bw_wall_slides", sets: 3, reps: "10", execution: 40, rest: 20 },
+        { id: "bw_prone_y_raise", alt: ["bw_prone_t_raise"], sets: 3, reps: "8", execution: 35, rest: 20 },
+        { id: "bw_prone_t_raise", sets: 2, reps: "10", execution: 40, rest: 20 }
       ] },
-      { title: "вечер · вис и дыхание", specs: [
-        { id: "bw_dead_hang", sets: 3, seconds: 30, rest: 45 },
-        { id: "bw_strap_shoulder_dislocate", alt: ["bw_wall_slides"], sets: 2, reps: "10", execution: 45, rest: 20 },
-        { id: "bw_child_pose_lat_stretch", sets: 1, seconds: 45, rest: 15, sides: true },
+      { title: "вис и дыхание", specs: [
+        { id: "bw_dead_hang", sets: 4, seconds: 30, rest: 45 },
+        { id: "bw_strap_shoulder_dislocate", alt: ["bw_wall_slides"], sets: 3, reps: "10", execution: 45, rest: 20 },
+        { id: "bw_child_pose_lat_stretch", sets: 2, seconds: 45, rest: 15, sides: true },
+        { id: "bw_cat_cow", sets: 2, seconds: 45, rest: 15 },
         { id: "bw_90_90_breathing", sets: 2, seconds: 90, rest: 20 }
       ] }
     ] },
     { key: "B", title: "таз и ноги", parts: [
-      { title: "утро · ролик по ногам", specs: [
-        { id: "bw_foam_roll_glutes", alt: ["bw_figure_four_stretch"], sets: 1, seconds: 60, rest: 15, sides: true },
-        { id: "bw_foam_roll_quads", alt: ["bw_strap_quad_stretch", "bw_hip_flexor_stretch"], sets: 1, seconds: 60, rest: 15, sides: true },
-        { id: "bw_foam_roll_calves", alt: ["bw_knee_to_wall_ankle"], sets: 1, seconds: 45, rest: 15, sides: true },
-        { id: "bw_posterior_pelvic_tilt", alt: ["bw_dead_bug"], sets: 2, reps: "10", execution: 50, rest: 20 }
+      { title: "ролик по ногам", specs: [
+        { id: "bw_foam_roll_glutes", alt: ["bw_figure_four_stretch"], sets: 1, seconds: 90, rest: 15, sides: true },
+        { id: "bw_foam_roll_quads", alt: ["bw_strap_quad_stretch", "bw_hip_flexor_stretch"], sets: 1, seconds: 90, rest: 15, sides: true },
+        { id: "bw_foam_roll_calves", alt: ["bw_knee_to_wall_ankle"], sets: 1, seconds: 60, rest: 15, sides: true },
+        { id: "bw_foam_roll_thoracic", alt: ROLL_BACK, sets: 1, seconds: 60, rest: 20 },
+        { id: "bw_posterior_pelvic_tilt", alt: ["bw_dead_bug"], sets: 3, reps: "10", execution: 50, rest: 20 },
+        { id: "bw_glute_bridge", sets: 2, reps: "12", execution: 45, rest: 30 }
       ] },
-      { title: "день · задняя поверхность и таз", specs: [
+      { title: "задняя поверхность и таз", specs: [
         { id: "bw_strap_hamstring_stretch", alt: STRAP_HAM, sets: 2, seconds: 45, rest: 15, sides: true },
-        { id: "bw_strap_adductor_stretch", alt: ["bw_deep_squat_hold"], sets: 1, seconds: 45, rest: 15, sides: true },
-        { id: "bw_figure_four_stretch", sets: 1, seconds: 45, rest: 15, sides: true },
-        { id: "bw_hip_90_90_switch", sets: 2, reps: "8", execution: 40, rest: 20 }
+        { id: "bw_strap_adductor_stretch", alt: ["bw_deep_squat_hold"], sets: 2, seconds: 45, rest: 15, sides: true },
+        { id: "bw_figure_four_stretch", sets: 2, seconds: 45, rest: 15, sides: true },
+        { id: "bw_hip_90_90_switch", sets: 3, reps: "8", execution: 40, rest: 20 },
+        { id: "bw_hip_hinge_shift", sets: 2, reps: "10", execution: 40, rest: 20 }
       ] },
-      { title: "вечер · бедро и голеностоп", specs: [
-        { id: "bw_strap_quad_stretch", alt: ["bw_hip_flexor_stretch"], sets: 1, seconds: 45, rest: 15, sides: true },
-        { id: "bw_hip_flexor_stretch", sets: 1, seconds: 40, rest: 15, sides: true },
+      { title: "бедро и голеностоп", specs: [
+        { id: "bw_strap_quad_stretch", alt: ["bw_hip_flexor_stretch"], sets: 2, seconds: 45, rest: 15, sides: true },
+        { id: "bw_hip_flexor_stretch", sets: 2, seconds: 40, rest: 15, sides: true },
         { id: "bw_knee_to_wall_ankle", sets: 2, reps: "10", execution: 35, rest: 15, sides: true },
-        { id: "bw_deep_squat_hold", sets: 2, seconds: 45, rest: 20 },
+        { id: "bw_deep_squat_hold", sets: 3, seconds: 45, rest: 20 },
         { id: "bw_90_90_breathing", sets: 1, seconds: 120, rest: 0 }
       ] }
     ] },
     { key: "C", title: "плечи, руки и вся осанка", parts: [
-      { title: "утро · ролик и грудь", specs: [
-        { id: "bw_foam_roll_thoracic", alt: ROLL_BACK, sets: 1, seconds: 60, rest: 20 },
-        { id: "bw_foam_roller_thoracic_extension", alt: ROLL_EXT, sets: 2, reps: "6", execution: 40, rest: 20 },
+      { title: "ролик и грудь", specs: [
+        { id: "bw_foam_roll_thoracic", alt: ROLL_BACK, sets: 1, seconds: 90, rest: 20 },
+        { id: "bw_foam_roll_lats", alt: ["bw_child_pose_lat_stretch"], sets: 1, seconds: 60, rest: 15, sides: true },
+        { id: "bw_foam_roller_thoracic_extension", alt: ROLL_EXT, sets: 3, reps: "6", execution: 40, rest: 20 },
         { id: "bw_thread_the_needle", alt: ["bw_open_book"], sets: 2, reps: "6", execution: 35, rest: 15, sides: true },
-        { id: "bw_doorway_stretch", sets: 2, seconds: 45, rest: 15 }
+        { id: "bw_doorway_stretch", sets: 3, seconds: 45, rest: 15 }
       ] },
-      { title: "день · плечи и кисти", specs: [
-        { id: "bw_strap_shoulder_dislocate", alt: ["bw_wall_slides"], sets: 2, reps: "10", execution: 45, rest: 20 },
-        { id: "bw_wall_slides", sets: 2, reps: "10", execution: 40, rest: 20 },
-        { id: "bw_prone_t_raise", sets: 2, reps: "10", execution: 40, rest: 20 },
+      { title: "плечи и кисти", specs: [
+        { id: "bw_strap_shoulder_dislocate", alt: ["bw_wall_slides"], sets: 3, reps: "10", execution: 45, rest: 20 },
+        { id: "bw_wall_slides", sets: 3, reps: "10", execution: 40, rest: 20 },
+        { id: "bw_prone_t_raise", sets: 3, reps: "10", execution: 40, rest: 20 },
+        { id: "bw_prone_y_raise", sets: 2, reps: "8", execution: 35, rest: 20 },
         { id: "bw_wrist_warmup", sets: 2, seconds: 30, rest: 10 },
-        { id: "bw_arm_circles", sets: 1, seconds: 45, rest: 0 }
+        { id: "bw_arm_circles", sets: 2, seconds: 45, rest: 10 }
       ] },
-      { title: "вечер · вис и всё тело", specs: [
-        { id: "bw_dead_hang", sets: 3, seconds: 30, rest: 45 },
-        { id: "bw_cat_cow", sets: 2, seconds: 40, rest: 15 },
-        { id: "bw_strap_hamstring_stretch", alt: STRAP_HAM, sets: 1, seconds: 45, rest: 15, sides: true },
+      { title: "вис и всё тело", specs: [
+        { id: "bw_dead_hang", sets: 4, seconds: 30, rest: 45 },
+        { id: "bw_cat_cow", sets: 2, seconds: 45, rest: 15 },
+        { id: "bw_strap_hamstring_stretch", alt: STRAP_HAM, sets: 2, seconds: 45, rest: 15, sides: true },
         { id: "bw_bird_dog", sets: 2, reps: "6", execution: 35, rest: 15, sides: true },
-        { id: "bw_90_90_breathing", sets: 2, seconds: 60, rest: 20 }
+        { id: "bw_90_90_breathing", sets: 2, seconds: 90, rest: 20 }
       ] }
     ] }
   ];

@@ -1,6 +1,6 @@
-import { LESSONS } from './session.mjs?v=d7139bace65d';
-import { FUR_ELISE_DATA } from './fur-elise.mjs?v=d7139bace65d';
-import { BEGINNER_SONGS } from './beginner-songs.mjs?v=d7139bace65d';
+import { LESSONS } from './session.mjs?v=6c5e1cc913bb';
+import { FUR_ELISE_DATA } from './fur-elise.mjs?v=6c5e1cc913bb';
+import { BEGINNER_SONGS } from './beginner-songs.mjs?v=6c5e1cc913bb';
 
 export const MIDI_LIMITS = Object.freeze({ bytes: 2 * 1024 * 1024, notes: 5000, tracks: 64, events: 50000, seconds: 3600, minMidi: 48, maxMidi: 84 });
 

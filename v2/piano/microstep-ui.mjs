@@ -1,4 +1,4 @@
-import {pitchNotation} from './notation.mjs?v=d7139bace65d';
+import {pitchNotation} from './notation.mjs?v=6c5e1cc913bb';
 
 const FINGERS=['','большой','указательный','средний','безымянный','мизинец'];
 const POINTS=[[9,29],[22,13],[36,8],[50,13],[63,22]];

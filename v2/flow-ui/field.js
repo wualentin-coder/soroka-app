@@ -1,4 +1,4 @@
-import{FlowControl}from'./control-base.js?v=644cff7ac9';
+import{FlowControl}from'./control-base.js?v=c0c7a5b251';
 export class FlowField extends FlowControl{
  static formAssociated=true;
  static observedAttributes=['value','placeholder','aria-label','name','state','disabled','required','maxlength'];

@@ -53,19 +53,53 @@ function keepCurrentLine(r,q){return !!(q?.answers?.length||q?.typed||r?.composi
 const effect=fn=>window.flowEnglishSession.effect(fn);
 const tokens=text=>[...String(text).matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)].map(m=>({text:m[0],at:m.index}));
 function timedWords(text,start,end,words=[],offset=0){
- const list=tokens(text),total=list.reduce((n,w)=>n+Math.sqrt(w.text.length),0);let weight=0,cursor=0,ambiguous=false;
- const result=list.map(w=>{const a=start+(end-start)*weight/total;weight+=Math.sqrt(w.text.length);return{...w,start:a,end:start+(end-start)*weight/total,estimated:true};});
- for(const word of words){const parts=tokens(word.text||'');if(!parts.length||!Number.isFinite(word.start)||!Number.isFinite(word.end)||word.end<=word.start){ambiguous=true;continue;}const matches=[];
-  for(let i=cursor;i<=list.length-parts.length;i++)if(parts.every((part,k)=>norm(part.text)===norm(list[i+k].text)))matches.push(i);
-  if(!matches.length){ambiguous=true;continue;}if(ambiguous&&matches.length!==1)continue;const at=matches[0];ambiguous=false;cursor=at+parts.length;
-  for(let k=0;k<parts.length;k++)Object.assign(result[at+k],{start:word.start+offset+(word.end-word.start)*k/parts.length,end:word.start+offset+(word.end-word.start)*(k+1)/parts.length,estimated:parts.length>1});
- }return result;
+ const list=tokens(text), keys=list.map(word=>norm(word.text));
+ const total=list.reduce((sum,word)=>sum+Math.sqrt(word.text.length),0);
+ let weight=0;
+ const result=list.map(word=>{
+  const from=start+(end-start)*weight/total;
+  weight+=Math.sqrt(word.text.length);
+  return {...word,start:from,end:start+(end-start)*weight/total,estimated:true};
+ });
+ const matchesAt=(parts,at)=>parts.every((part,index)=>part===keys[at+index]);
+ const matches=[];
+ let cursor=0;
+ for(const word of words){
+  if(!Number.isFinite(word.start)||!Number.isFinite(word.end)||word.end<=word.start)continue;
+  const parts=tokens(word.text||'').map(part=>norm(part.text));
+  if(!parts.length)continue;
+  let first=cursor;
+  while(first<=keys.length-parts.length&&!matchesAt(parts,first))first++;
+  if(first>keys.length-parts.length)continue;
+  matches.push({word,parts,first});
+  cursor=first+parts.length;
+ }
+ // A timing belongs to a specific occurrence only when the full ordered
+ // sequence gives it the same position in both directions.
+ cursor=keys.length;
+ for(let i=matches.length-1;i>=0;i--){
+  const {word,parts,first}=matches[i];
+  let last=cursor-parts.length;
+  while(last>first&&!matchesAt(parts,last))last--;
+  cursor=last;
+  if(last!==first)continue;
+  const span=(word.end-word.start)/parts.length;
+  for(let k=0;k<parts.length;k++)Object.assign(result[first+k],{
+   start:word.start+offset+span*k,end:word.start+offset+span*(k+1),estimated:parts.length>1,
+  });
+ }
+ return result;
+}
+function spokenWordAt(words,time){
+ return words.findLast(word=>!word.estimated&&time>=word.start&&time<word.end);
 }
 function wordMarkup(text,offset){let at=0,out='';for(const word of tokens(text)){out+=h(text.slice(at,word.at))+`<span data-lyrics-token="${offset+word.at}">${h(word.text)}</span>`;at=word.at+word.text.length;}return out+h(text.slice(at));}
 function paintSpeaking(r){
  const ex=exNow(),q=active(ex);if(!valid(r)||!q)return;const line=ex.sourceMeta.lines[q.sourceLine],stamp=`${ex.index}:${q.en}`;
  if(r.wordStamp!==stamp){r.wordStamp=stamp;r.wordTimes=timedWords(q.en,q.clips[0].start,q.clips[0].end,q.playbackWords||line.words||[],ex.sourceMeta.lyricOffset||0);}
- const contains=w=>r.media.currentTime>=w.start&&r.media.currentTime<w.end,spoken=r.speechCursor?q.gaps?.[q.answers?.length||0]:r.wordTimes.find(w=>!w.estimated&&contains(w))||r.wordTimes.find(contains);
+ const time=r.media.currentTime;
+ const estimate=()=>ex.sourceMeta.songId?undefined:r.wordTimes.find(word=>time>=word.start&&time<word.end);
+ const spoken=r.speechCursor?q.gaps?.[q.answers?.length||0]:spokenWordAt(r.wordTimes,time)||estimate();
  for(const node of r.node.querySelectorAll('[data-lyrics-token]'))node.classList.toggle('en-lyrics-speaking',!!spoken&&Number(node.dataset.lyricsToken)===(spoken.at??spoken.start));
 }
 function wordRange(ex,q){

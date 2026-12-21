@@ -1,7 +1,7 @@
-import{dialogHeader,dialogHeaderSheet}from'./dialog-header.js?v=644cff7ac9';
-import{motionDisabled,trackMotion,pulseFeedback}from'./feedback.js?v=644cff7ac9';
-import{FlowControl,observeOwners}from'./control-base.js?v=644cff7ac9';
-import'./components.js?v=644cff7ac9';
+import{dialogHeader,dialogHeaderSheet}from'./dialog-header.js?v=c0c7a5b251';
+import{motionDisabled,trackMotion,pulseFeedback}from'./feedback.js?v=c0c7a5b251';
+import{FlowControl,observeOwners}from'./control-base.js?v=c0c7a5b251';
+import'./components.js?v=c0c7a5b251';
 const style=new CSSStyleSheet();style.replaceSync('dialog{width:min(390px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:1px solid var(--fu-line);border-radius:var(--fu-radius);padding:24px;background:var(--fu-surface);color:var(--fu-text);box-shadow:0 20px 60px #0005}dialog::backdrop{background:#080b1099;backdrop-filter:blur(5px)}h2{font:600 26px/1.2 var(--fu-font);margin:0 0 14px}p{font-size:14px;color:var(--fu-muted);margin:0 0 22px}.status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}.status:empty{min-height:0;margin:0}:host([trigger-hidden]) [data-open],:host([trigger-hidden]) .status{display:none}:host([purpose=discard]) dialog{padding:20px}');
 const copies={delete:{trigger:'Удалить запись',title:'Удалить запись?',description:'Выбранная запись исчезнет из списка.',cancel:'Отмена',confirm:'Удалить',icon:'trash',confirmed:'Удаление подтверждено в образце'},discard:{trigger:'Закрыть без сохранения',title:'Закрыть без сохранения?',description:'Введённые изменения будут потеряны.',cancel:'Продолжить',confirm:'Не сохранять',icon:'close',confirmed:'Отказ от сохранения подтверждён в образце'}};
 export class FlowConfirm extends FlowControl{

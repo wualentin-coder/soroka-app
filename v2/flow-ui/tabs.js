@@ -1,5 +1,5 @@
-import{trackMotion,motionDisabled}from'./feedback.js?v=644cff7ac9';
-import{FlowControl}from'./control-base.js?v=644cff7ac9';
+import{trackMotion,motionDisabled}from'./feedback.js?v=c0c7a5b251';
+import{FlowControl}from'./control-base.js?v=c0c7a5b251';
 const style=new CSSStyleSheet();style.replaceSync('.tabs{position:relative;display:flex;gap:4px;border:1px solid var(--fu-line);border-radius:14px;padding:4px;overflow:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}[role=tab]{position:relative;z-index:1;flex:1;white-space:nowrap;border:1px solid transparent;border-radius:10px;padding:9px 13px;min-height:40px;background:transparent;color:var(--fu-muted);transition:background-color var(--fu-time) var(--fu-ease),border-color var(--fu-time) var(--fu-ease),color var(--fu-time) var(--fu-ease)}[role=tab][aria-selected=true]{color:var(--fu-accent)}.indicator{position:absolute;left:0;top:4px;bottom:4px;width:0;opacity:0;border-radius:10px;pointer-events:none;background:color-mix(in srgb,var(--fu-accent) 12%,var(--fu-surface));border:1px solid color-mix(in srgb,var(--fu-accent) 45%,var(--fu-line))}.panel{padding:12px 2px 0;color:var(--fu-muted);font-size:13px}.panel:empty{display:none}');
 let sequence=0;
 class FlowTabs extends FlowControl{

@@ -1,5 +1,5 @@
-import {FlowControl} from './control-base.js?v=644cff7ac9';
-import {icon} from './components.js?v=644cff7ac9';
+import {FlowControl} from './control-base.js?v=c0c7a5b251';
+import {icon} from './components.js?v=c0c7a5b251';
 
 const sheet=new CSSStyleSheet();sheet.replaceSync(`
 :host{display:block;min-width:0}.record{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:4px;padding:8px;border:1px solid var(--fu-line);border-radius:var(--fu-radius);background:var(--fu-surface)}

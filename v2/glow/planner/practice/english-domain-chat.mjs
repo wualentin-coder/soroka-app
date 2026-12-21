@@ -1,6 +1,6 @@
-/* Native chat state/fix provenance: english.js 269b51f261122c125c949293624604ed8c47d440b88ade22dc5a40ba5819173d.
+/* Native chat state/fix provenance: english.js 3eb3e39583999468d9937af337f57ba9ec5dc76a0f020caf4056803fdb208976.
  * Provider requests use only the injected confirmed host; no legacy stream or demo transport. */
-export const nativeChatSource=Object.freeze({path:'prototypes/soroka-planner/english.js',sha256:'269b51f261122c125c949293624604ed8c47d440b88ade22dc5a40ba5819173d',functions:Object.freeze(['enChatStart','enApplyFix'])});
+export const nativeChatSource=Object.freeze({path:'prototypes/soroka-planner/english.js',sha256:'3eb3e39583999468d9937af337f57ba9ec5dc76a0f020caf4056803fdb208976',functions:Object.freeze(['enChatStart','enApplyFix'])});
 const FALLBACK='Sorry, could you say that again?';
 const fail=reason=>Error('english_chat_'+reason),copy=value=>structuredClone(value);
 const freeze=value=>{if(value&&typeof value==='object'&&!Object.isFrozen(value)){for(const child of Object.values(value))freeze(child);Object.freeze(value);}return value;};

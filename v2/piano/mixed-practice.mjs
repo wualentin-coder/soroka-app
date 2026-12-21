@@ -1,6 +1,6 @@
-import {COURSE} from './course.mjs?v=d7139bace65d';
-import {createScoreTimeline} from './score.mjs?v=d7139bace65d';
-import {songOnsetGroups} from './song-learning.mjs?v=d7139bace65d';
+import {COURSE} from './course.mjs?v=6c5e1cc913bb';
+import {createScoreTimeline} from './score.mjs?v=6c5e1cc913bb';
+import {songOnsetGroups} from './song-learning.mjs?v=6c5e1cc913bb';
 
 const clone=value=>structuredClone(value);
 const canonical=new Map(COURSE.map(lesson=>[lesson.id,lesson]));

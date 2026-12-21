@@ -1,19 +1,19 @@
-import {mountPianoPlayer} from './player.mjs?v=d7139bace65d';
-import {PLAYER_HTML} from './player-template.mjs?v=d7139bace65d';
-import {COMPOSITIONS,parseMidiComposition} from './compositions.mjs?v=d7139bace65d';
-import {COURSE,ALL_COURSE,ACTIVE_COURSE,RECOMMENDED_COURSE} from './course.mjs?v=d7139bace65d';
-export {readPracticeActivity} from './practice-journal.mjs?v=d7139bace65d';
-import * as learning from './learning-path.mjs?v=d7139bace65d';
-import * as learningGoals from './learning-goals.mjs?v=d7139bace65d';
-import {normalizePianoState,mergePianoState,toPianoProgress,samePianoProgress} from './state.mjs?v=d7139bace65d';
+import {mountPianoPlayer} from './player.mjs?v=6c5e1cc913bb';
+import {PLAYER_HTML} from './player-template.mjs?v=6c5e1cc913bb';
+import {COMPOSITIONS,parseMidiComposition} from './compositions.mjs?v=6c5e1cc913bb';
+import {COURSE,ALL_COURSE,ACTIVE_COURSE,RECOMMENDED_COURSE} from './course.mjs?v=6c5e1cc913bb';
+export {readPracticeActivity} from './practice-journal.mjs?v=6c5e1cc913bb';
+import * as learning from './learning-path.mjs?v=6c5e1cc913bb';
+import * as learningGoals from './learning-goals.mjs?v=6c5e1cc913bb';
+import {normalizePianoState,mergePianoState,toPianoProgress,samePianoProgress} from './state.mjs?v=6c5e1cc913bb';
 
 export {COURSE,ALL_COURSE,ACTIVE_COURSE,RECOMMENDED_COURSE,COMPOSITIONS,parseMidiComposition,learning,learningGoals,normalizePianoState,mergePianoState,toPianoProgress,samePianoProgress};
-export {resetPianoProgress} from './state.mjs?v=d7139bace65d';
-export {createMicroLesson} from './microlearning.mjs?v=d7139bace65d';
-export {createSongMicroLesson} from './song-microlearning.mjs?v=d7139bace65d';
-export {getMicroRun} from './microlearning-progress.mjs?v=d7139bace65d';
-export {createCompositionStudy,normalizeStudyProgress,studySummary} from './composition-study.mjs?v=d7139bace65d';
-export {putCachedComposition,getCachedComposition,listCachedCompositions} from './composition-cache.mjs?v=d7139bace65d';
+export {resetPianoProgress} from './state.mjs?v=6c5e1cc913bb';
+export {createMicroLesson} from './microlearning.mjs?v=6c5e1cc913bb';
+export {createSongMicroLesson} from './song-microlearning.mjs?v=6c5e1cc913bb';
+export {getMicroRun} from './microlearning-progress.mjs?v=6c5e1cc913bb';
+export {createCompositionStudy,normalizeStudyProgress,studySummary} from './composition-study.mjs?v=6c5e1cc913bb';
+export {putCachedComposition,getCachedComposition,listCachedCompositions} from './composition-cache.mjs?v=6c5e1cc913bb';
 export const pianoAsset=name=>new URL(name,import.meta.url).href;
 export function createTeacherFetch(call){
   return async(url,options={})=>{

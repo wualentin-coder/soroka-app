@@ -3,6 +3,7 @@ import { readWordPhotos, removeWordPhoto, saveWordPhoto, wordAnswer } from './gl
 import { label, moreEmpty } from './glow-practice-ui.mjs';
 
 const senses = word => [...new Set(String(word.ru || '').split(/\s*;\s*/).map(text => text.trim()).filter(Boolean))];
+const letterCount = value => value.normalize('NFC').match(/\p{L}/gu)?.length || 0;
 const photoImage = (src, alt) => `<img class="en-association-image" src="${label(src)}" alt="${label(alt)}">`;
 const button = (text, action, classes = 'glass') =>
   `<button class="btn ${classes}" type="button" data-photo-action="${action}">${text}</button>`;
@@ -19,7 +20,6 @@ export function connectEnglishPhotos({ current, command, changed, canSpeak }) {
     .en-photo-trigger[data-has-photo] { color: var(--a4); background: color-mix(in srgb,var(--a3) 14%,transparent); }
     .en-photo-trigger svg { width:18px; height:18px; }
     [data-practice-action="photo-practice"] { margin-top:10px; width:100%; min-height:44px; }
-    [data-practice-action="photo-practice"][hidden] { display:none; }
     .en-photo-help { color:var(--muted); }
     .phone #sySheet:has(.en-photo-editor) {
       background-color: color-mix(in srgb, var(--ink) 94%, var(--text));
@@ -47,9 +47,15 @@ export function connectEnglishPhotos({ current, command, changed, canSpeak }) {
     .en-photo-editor .en-photo-frame {padding:6px; border-radius:22px;}
     .en-photo-editor .en-photo-frame:has(img[hidden]) {display:none;}
     .en-photo-editor .en-association-image { height:clamp(90px, 34dvh, 290px); border-radius:16px; }
-    .en-photo-review .en-photo-field {display:grid; gap:7px; padding:10px 14px; border-radius:16px;}
-    .en-photo-field input { padding:5px 4px; min-height:32px; border:0; background:none; border-radius:8px; }
-    .en-photo-field input:focus-visible { outline:1px solid var(--a4); }
+    .en-photo-review .en-photo-field {display:grid; gap:2px; padding:3px 12px 8px; border-radius:16px;}
+    .en-photo-field:focus-within { box-shadow:inset 0 0 0 1px var(--a4); }
+    .en-photo-field input { padding:2px 0; min-height:40px; border:0; outline:none; background:none; }
+    .en-photo-field input::placeholder { color:var(--muted); }
+    .en-photo-slots { display:flex; flex-wrap:wrap; gap:7px; padding:0 0 2px; }
+    .en-photo-slots i { width:5px; height:5px; border-radius:50%; background:var(--muted); }
+    .en-photo-slots i.on { background:var(--a4); }
+    .en-photo-answer-actions {display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+    .en-photo-answer-actions .btn {height:44px; padding-inline:6px; font-size:13px; border-radius:16px;}
     .en-photo-review .en-photo-result {display:grid; gap:6px; padding:14px; border-radius:20px;}
     .en-photo-result b {font-size:26px; overflow-wrap:anywhere;}
     .en-photo-review form {display:grid; gap:8px;}
@@ -60,7 +66,8 @@ export function connectEnglishPhotos({ current, command, changed, canSpeak }) {
     .en-photo-progress::after {content:''; display:block; height:100%; width:var(--progress); border-radius:inherit;
       background:linear-gradient(90deg,var(--a3),var(--a4));}
     .en-photo-editor [role=status]:empty, .en-photo-review [role=status]:empty { display:none; }
-    @media(max-height:560px) { .en-photo-review .en-association-image { height:clamp(96px, 27dvh, 150px); } }
+    .phone.kbon .en-photo-review .en-association-image { height:clamp(96px,calc((100dvh - var(--kb,0px)) * .34),170px); }
+    @media(max-height:560px) { .en-photo-review .en-association-image { height:clamp(84px, 24dvh, 132px); } }
   `;
   document.head.append(style);
 
@@ -241,6 +248,7 @@ export function connectEnglishPhotos({ current, command, changed, canSpeak }) {
     }
     round = { owner: scope, cards, index: 0, correct: 0, draft: '', result: null, busy: false, graded: new Set() };
     go('enphoto');
+    review?.querySelector('input[name="answer"]')?.focus({ preventScroll: true });
   }
   function finish() { round = null; review = null; }
   function drawReview() {
@@ -255,7 +263,7 @@ export function connectEnglishPhotos({ current, command, changed, canSpeak }) {
       review.innerHTML = `<div class="glass ezhero"><b>Верно ${session.correct} из ${session.cards.length}</b></div>${button('К словарю','back','main')}`;
       return;
     }
-    const result = session.result;
+    const result = session.result, letters = letterCount(photo.en);
     review.innerHTML = `<div class="en-photo-prompt"><span><b>Напиши слово по-английски</b>
       <small>${session.index + 1} / ${session.cards.length}</small></span>
       <i class="en-photo-progress" aria-hidden="true" style="--progress:${session.index * 100 / session.cards.length}%"></i></div>
@@ -263,17 +271,28 @@ export function connectEnglishPhotos({ current, command, changed, canSpeak }) {
       ${result ? `<div class="en-photo-result glass"><span role="status">${result.correct ? 'Верно' : result.revealed ? 'Ответ' : 'Неверно'}</span>
         <b lang="en">${label(photo.en)}</b><span>${label(photo.sense)}</span>
         ${canSpeak() ? button('Послушать','speak') : ''}</div>${button('Дальше','next','main')}` : `
-      <form><label class="glass en-photo-field"><span>Слово</span>
-        <input name="answer" lang="en" aria-label="Слово по-английски" value="${label(session.draft)}" maxlength="140" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="done"></label>
-        <button class="btn main" type="submit" ${session.draft.trim() ? '' : 'disabled'}>Проверить</button>
-        ${button('Показать ответ','reveal')}<p class="synote" data-photo-notice role="status"></p></form>`}`;
+      <form><label class="glass en-photo-field">
+        <input name="answer" lang="en" aria-label="Слово по-английски" title="Букв в ответе: ${letters}" placeholder="Слово"
+          value="${label(session.draft)}" maxlength="140" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done">
+        <span class="en-photo-slots" aria-hidden="true">${'<i></i>'.repeat(letters)}</span></label>
+        <div class="en-photo-answer-actions"><button class="btn main" type="submit">Проверить</button>
+        ${button('Показать ответ','reveal')}</div><p class="synote" data-photo-notice role="status"></p></form>`}`;
     const form = $('form', review);
     if (!form) return;
-    form.oninput = () => {
-      session.draft = form.elements.answer.value;
+    const input = form.elements.answer;
+    const slots = $$('.en-photo-slots i', form);
+    let composing = false;
+    const syncAnswer = () => {
+      session.draft = input.value;
+      const entered = letterCount(session.draft);
+      slots.forEach((slot, index) => slot.classList.toggle('on', index < entered));
       $('button[type="submit"]',form).disabled = !session.draft.trim();
     };
-    form.onsubmit = event => { event.preventDefault(); void answer(false); };
+    input.oncompositionstart = () => { composing = true; };
+    input.oncompositionend = () => { composing = false; syncAnswer(); };
+    input.oninput = syncAnswer;
+    form.onsubmit = event => { event.preventDefault(); if (!composing) void answer(false); };
+    syncAnswer();
   }
   async function answer(revealed) {
     const session = round;
@@ -316,6 +335,7 @@ export function connectEnglishPhotos({ current, command, changed, canSpeak }) {
         round.result = null;
         round.draft = '';
         drawReview();
+        review?.querySelector('input[name="answer"]')?.focus({ preventScroll: true });
       }
     };
   }

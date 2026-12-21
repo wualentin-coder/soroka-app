@@ -99,8 +99,8 @@ class SongMedia extends EventTarget {
   this.message=null;this.suppressCaptions();if(!this.options.controls&&!this._muted)this.player.unMute();
   if(this.rangeLoaded){this.rangeLoaded=false;this.player.loadVideoById({videoId:this.track.youtubeId,startSeconds:this.currentTime});}else this.player.playVideo();
  }
- async playRange(start,end,{signal}={}){
-  if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start||end-start>8)throw Error('Неверный фрагмент слова');
+ async playRange(start,end,{signal,maxDuration=8}={}){
+  if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start||end-start>maxDuration)throw Error('Неверный фрагмент записи');
   if(signal?.aborted){const error=Error('Воспроизведение отменено');error.name='AbortError';throw error;}
   if(this.kind==='audio'){this.native.currentTime=start;return this.native.play();}
   const generation=this.generation;

@@ -162,6 +162,8 @@ export function connectGlowPiano(env) {
     const daily = plan(), steps = daily.tasks, task = nextTask();
     const done = steps.filter(item => item.completed).length;
     const favorite = options().song;
+    const goal = saved.studyProgress?.[favorite?.id];
+    const practicedSteps = goal?.completed?.length || 0;
     return `<div class="plate-w keys-w pnhero" style="--lvl:${progress(done, steps.length)}"><div class="halo"></div><div class="plate keys"><div class="fill"></div>
       <small>Твоё занятие · ${label(daily.minutes || 15)} мин</small><h3>${label(task?.title || 'Занятие пройдено')}</h3>
       <div class="kb" aria-hidden="true">${Array.from({ length: 14 }, () => '<i></i>').join('')}${[0, 1, 3, 4, 5, 7, 8, 10, 11, 12].map(index => `<u style="--p:${index}"></u>`).join('')}</div>
@@ -170,7 +172,8 @@ export function connectGlowPiano(env) {
       <span class="pnsync" role="status">${pnI.sync}<span id="glow-piano-status">${label(status)}</span></span></div>
       <div class="sylab"><span>Сегодня</span><span>${done} из ${steps.length}</span></div>
       <div class="glass pnroute">${steps.map((item, index) => `<div class="pnst ${item.completed ? 'done' : item.id === task?.id ? 'cur' : ''}"><span class="pndot">${item.completed ? pnI.check : index + 1}</span><span><b>${label(item.title)}</b><small>${item.completed ? 'Пройдено' : item.id === task?.id ? 'Сейчас' : 'Впереди'}</small></span></div>`).join('')}</div>
-      ${favorite ? `<button class="glass pngoal" data-practice-action="songs">${cover(favorite)}<span class="ezt"><small>Моя цель</small><b>${label(favorite.title)}</b></span>${chev()}</button>` : ''}
+      ${favorite ? `<button class="glass pngoal" data-practice-action="songs">${cover(favorite)}<span class="ezt"><small>Моя цель</small><b>${label(favorite.title)}</b>
+        ${goal?.mastery ? '<em>Сыграно самостоятельно</em>' : practicedSteps ? '<em>Пройдено шагов · ' + practicedSteps + '</em>' : ''}</span>${chev()}</button>` : ''}
       <button class="glass pngoal" data-practice-action="settings"><span class="pnri">${pnI.hand}</span><span class="ezt"><small>Перед игрой</small><b>Настроить инструмент</b></span>${chev()}</button>`;
   }
   const cover = item => pnCover({ c: ({
@@ -209,8 +212,13 @@ export function connectGlowPiano(env) {
       ['Получается', 'ok', skill => skill.ready || skill.retained], ['Пробовал', 'tried', skill => skill.covered],
       ['Впереди', 'ahead', () => true]];
     const remaining = new Set(summary.skills);
+    const last = saved.history?.[0];
+    const date = new Date(last?.at);
+    const lastDate = Number.isFinite(date.valueOf()) ? new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' }).format(date) : '';
     return `<div class="ezrow">${[[summary.coveredSkills, 'приёмов попробовал'], [summary.readySkills, 'сыграл сам'], [summary.retainedSkills, 'в разные дни']].map(([value, title]) =>
-      `<div class="glass ezstat"><b>${value}</b><small>${title}</small></div>`).join('')}</div>
+      `<div class="glass ezstat"><b>${value}${title === 'приёмов попробовал' && summary.skills.length ? '<i>/' + summary.skills.length + '</i>' : ''}</b><small>${title}</small></div>`).join('')}</div>
+      ${last ? `<div class="glass pnlast"><span class="pnri">${pnI.today}</span><span class="ezt"><small>Последняя попытка</small>
+        <b>${label(last.title)}</b><em>${lastDate ? label(lastDate) + ' · ' : ''}точность ${last.accuracy}%</em></span></div>` : ''}
       ${sections.map(([title, css, includes]) => {
         const rows = [...remaining].filter(includes);
         rows.forEach(row => remaining.delete(row));

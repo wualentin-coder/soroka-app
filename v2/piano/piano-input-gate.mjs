@@ -1,4 +1,4 @@
-import {harmonicProfile, profileSimilarity} from './harmonic-profile.mjs?v=d7139bace65d';
+import {harmonicProfile, profileSimilarity} from './harmonic-profile.mjs?v=6c5e1cc913bb';
 
 /** Target-independent periodic-attack gate. Not a speech classifier or source
  * separator. MIDI bypasses this gate. No lesson target is accepted as input.

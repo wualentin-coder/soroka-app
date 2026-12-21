@@ -60,6 +60,7 @@
 
   async function run(action, silent = false) {
     if (!available) { if (!silent) toast?.("Часы подключаются только в приложении Flow на Android."); return; }
+    if (action === "sync" && busy) return;
     busy = action;
     repaint();
     try {
@@ -144,7 +145,7 @@
     status: () => state,
     load,
     connect: () => run("connect"),
-    sync: () => run("sync"),
+    sync: (silent = false) => run("sync", silent === true),
     disconnect: () => run("disconnect"),
     settings: () => run("settings"),
   };

@@ -1,7 +1,7 @@
-import {normalizeCourseProgress} from './course.mjs?v=d7139bace65d';
-import {normalizeLearningProgress,mergeLearningProgress} from './learning-path.mjs?v=d7139bace65d';
-import {normalizeMicroProgress,mergeMicroProgress} from './microlearning-progress.mjs?v=d7139bace65d';
-import {normalizePerformanceProgress} from './learning-tempo.mjs?v=d7139bace65d';
+import {normalizeCourseProgress} from './course.mjs?v=6c5e1cc913bb';
+import {normalizeLearningProgress,mergeLearningProgress} from './learning-path.mjs?v=6c5e1cc913bb';
+import {normalizeMicroProgress,mergeMicroProgress} from './microlearning-progress.mjs?v=6c5e1cc913bb';
+import {normalizePerformanceProgress} from './learning-tempo.mjs?v=6c5e1cc913bb';
 
 const object=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
 const finite=v=>Number.isFinite(v)&&v>=0?v:0;

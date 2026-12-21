@@ -1,6 +1,6 @@
-import {FlowControl} from './control-base.js?v=644cff7ac9';
-import {icon} from './components.js?v=644cff7ac9';
-import './actions.js?v=644cff7ac9';
+import {FlowControl} from './control-base.js?v=c0c7a5b251';
+import {icon} from './components.js?v=c0c7a5b251';
+import './actions.js?v=c0c7a5b251';
 
 const sheet=new CSSStyleSheet();sheet.replaceSync(`
 :host{display:block;min-width:0}.attachments{position:relative;isolation:isolate;border:1px solid var(--fu-line);border-radius:var(--fu-radius);padding:var(--fu-pad);background:var(--fu-surface);min-width:0}.list{display:grid;gap:8px;margin:0 0 12px;padding:0;list-style:none}.list:empty{display:none}.item{display:flex;align-items:center;gap:10px;min-width:0;min-height:44px}.preview{display:grid;place-items:center;flex:0 0 56px;width:56px;height:42px;border-radius:8px;overflow:hidden;color:var(--fu-muted);background:var(--fu-bg)}.preview img{width:100%;height:100%;object-fit:cover;display:block}.preview svg{width:22px;height:22px}.filename{font-size:13px;line-height:1.5;flex:1;min-width:0;overflow-wrap:anywhere}.filename small{display:block;color:var(--fu-muted);font-size:11px}.item flow-button{flex:0 0 44px}.hint{margin:8px 0 0;min-height:0;font-size:12px;color:var(--fu-muted);overflow-wrap:anywhere}.hint:empty{display:none}.hint[data-error]{color:var(--fu-danger)}.attachments[data-invalid=true]{border-color:var(--fu-danger)}input[type=file]{display:none}

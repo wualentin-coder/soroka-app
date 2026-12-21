@@ -1,5 +1,5 @@
-import {FlowControl,observeOwners} from './control-base.js?v=644cff7ac9';
-import {motionDisabled,trackMotion} from './feedback.js?v=644cff7ac9';
+import {FlowControl,observeOwners} from './control-base.js?v=c0c7a5b251';
+import {motionDisabled,trackMotion} from './feedback.js?v=c0c7a5b251';
 
 const style=new CSSStyleSheet();style.replaceSync(`
 .trigger{width:100%;min-height:46px;display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;border:1px solid var(--fu-line);border-radius:12px;background:var(--fu-bg)}.trigger span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trigger[data-empty] span{color:var(--fu-muted)}.trigger[aria-invalid=true]{border-color:var(--fu-danger)}button{user-select:none}svg{width:20px;height:20px;flex:none}

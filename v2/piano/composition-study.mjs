@@ -1,6 +1,6 @@
-import { createArrangement } from './arrangement.mjs?v=d7139bace65d';
-import { musicalNoteKey,songFingerprint,songPhraseSections } from './song-learning.mjs?v=d7139bace65d';
-export { recommendSongRepair } from './song-learning.mjs?v=d7139bace65d';
+import { createArrangement } from './arrangement.mjs?v=6c5e1cc913bb';
+import { musicalNoteKey,songFingerprint,songPhraseSections } from './song-learning.mjs?v=6c5e1cc913bb';
+export { recommendSongRepair } from './song-learning.mjs?v=6c5e1cc913bb';
 
 export const COMPOSITION_STUDY_VERSION = 'composition-study-v3';
 const WINDOW = .035, EPSILON = 1e-9, REFERENCE_GROUPS = 8, MAX_GROUPS = 16;

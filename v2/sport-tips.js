@@ -31,9 +31,8 @@
     return "rest_day";
   }
 
-  function card(tip, date) {
+  function card(tip) {
     if (!tip) return "";
-    remember(tip.id, date);
     const cites = tip.cites.filter((s) => s.url).map((s) =>
       `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.cite)}</a></li>`).join("");
     const course = tip.cites.some((s) => !s.url) ? "<li>Курс владельца</li>" : "";
@@ -44,10 +43,16 @@
 
   const goalOf = (state) => core()?.readSport2Profile?.(state?.sport2Profile)?.goal ?? null;
 
-  function today(state, visible, date, schedule) {
+  function pickToday(state, visible, date, schedule) {
     const pick = core()?.pickCoachTip;
-    if (typeof pick !== "function") return "";
-    return card(pick(todayTrigger(state, visible, date, schedule), date, shownMap(), 21, goalOf(state)), date);
+    if (typeof pick !== "function") return null;
+    const tip = pick(todayTrigger(state, visible, date, schedule), date, shownMap(), 21, goalOf(state));
+    if (tip) remember(tip.id, date);
+    return tip;
+  }
+
+  function today(state, visible, date, schedule) {
+    return card(pickToday(state, visible, date, schedule));
   }
 
   /** Under a finished workout's analysis: hard / easy / plain. */
@@ -56,8 +61,10 @@
     if (typeof pick !== "function" || typeof trigger !== "function" || !job) return "";
     const hard = (job.safety || []).some((s) => s.level === "caution" || s.level === "stop");
     const state = window.spState?.()?.state;
-    return card(pick(trigger({ difficulty: hard ? 8 : job.difficulty ?? null }), date, shownMap(), 21, goalOf(state)), date);
+    const tip = pick(trigger({ difficulty: hard ? 8 : job.difficulty ?? null }), date, shownMap(), 21, goalOf(state));
+    if (tip) remember(tip.id, date);
+    return card(tip);
   }
 
-  window.SportTips = { today, afterSession, todayTrigger };
+  window.SportTips = { today, afterSession, todayTrigger, pickToday };
 })();

@@ -1,4 +1,4 @@
-import {sensoryGesture,stopSensory} from './sensory-feedback.js?v=644cff7ac9';
+import {sensoryGesture,stopSensory} from './sensory-feedback.js?v=c0c7a5b251';
 export const feedbackSheet=new CSSStyleSheet();feedbackSheet.replaceSync(`
 :host,*{scrollbar-width:none}*::-webkit-scrollbar{display:none;width:0;height:0}
 :where(.row,.button,.box,.frame,.tabs,.switch,.filters,.filter,.trigger){position:relative;isolation:isolate}

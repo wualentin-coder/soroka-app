@@ -1,5 +1,5 @@
-import {musicalNoteKey,songFingerprint} from './song-learning.mjs?v=d7139bace65d';
-import {createScoreTimeline} from './score.mjs?v=d7139bace65d';
+import {musicalNoteKey,songFingerprint} from './song-learning.mjs?v=6c5e1cc913bb';
+import {createScoreTimeline} from './score.mjs?v=6c5e1cc913bb';
 
 const LEARNING_MODULE_BPM = Object.freeze({ orientation: 44, 'five-notes': 52, phrases: 56,
   'left-hand': 56, 'hands-dialogue': 52, 'keyboard-range': 58, 'black-keys': 54, 'to-compositions': 58 });

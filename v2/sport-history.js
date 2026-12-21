@@ -103,9 +103,11 @@ const summary = `<div class="sh-summary"><div class="sh-f-metrics">
   function dialog(label, trigger) {
     const box = document.createElement("dialog");
     box.className = "sport-run sport-history";
+    const glow = trigger?.closest(".glow-sport2-run,.glow-sport2-history")?.closest(".phone");
+    if (glow) box.classList.add("glow-sport2-history");
     box.setAttribute("aria-label", label);
     box.tabIndex = -1;
-    document.body.append(box);
+    (glow || document.body).append(box);
     box.addEventListener("close", () => {
       box.remove();
       if (trigger?.isConnected) trigger.focus({ preventScroll: true });
@@ -643,6 +645,10 @@ const summary = `<div class="sh-summary"><div class="sh-f-metrics">
     await show();
   }
 
+  window.SportHistory = { list, preview, editor, open, result, equal, invalidate: () => { surface = null; },
+    stats: { sessionSummary, aggregate, plateauOf, feedRow, emptyHistoryMarkup } };
+  if (typeof SP_ACTIONS === "undefined") return;
+
   SP_SHEETS["sh-history-versions"] = () => {
     const versions = new Map();
     for (const detail of surface?.details?.values() || []) {
@@ -664,8 +670,6 @@ const summary = `<div class="sh-summary"><div class="sh-f-metrics">
     };
   };
 
-  window.SportHistory = { list, preview, editor, open, result, equal, invalidate: () => { surface = null; },
-    stats: { sessionSummary, aggregate, plateauOf, feedRow, emptyHistoryMarkup } };
   Object.assign(SP_ACTIONS, {
     "sp-session-detail": trigger => open(trigger.dataset.id, trigger),
     "sp-session-more": () => load({ more: true }),

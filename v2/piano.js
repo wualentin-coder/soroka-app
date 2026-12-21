@@ -1,7 +1,7 @@
 /* Native Flow navigation; the audio/score engine lives outside render(). */
 (() => {
   const base=new URL('./piano/',document.currentScript.src);
-  const revision='d7139bace65d';
+  const revision='6c5e1cc913bb';
   const state={tab:'today',module:null,index:0,busy:false,error:'',sync:'loading',profile:null,snapshot:{},library:[],daily:null,readyDate:'',player:null,engine:null,screen:null,request:0,saveTimer:0,saveBusy:false,dirty:false,serverRevision:0,loaded:false,moduleOpen:false,songQuery:'',songFilter:'all',returnTab:null,settingsReturnTab:null,focusSong:''};
   let modulePromise=null,apiModule=null,loadPromise=null,practiceFocus=false,resizeTimer=0;
   const publicStudyPlans=new Map();

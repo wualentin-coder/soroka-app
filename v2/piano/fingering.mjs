@@ -1,7 +1,7 @@
-import {ALL_COURSE as COURSE} from './course.mjs?v=d7139bace65d';
-import {COMPOSITIONS} from './compositions.mjs?v=d7139bace65d';
-import {noteInfo} from './pitch.mjs?v=d7139bace65d';
-import {COURSE_FINGERINGS,SONG_FINGERINGS} from './fingering-data.mjs?v=d7139bace65d';
+import {ALL_COURSE as COURSE} from './course.mjs?v=6c5e1cc913bb';
+import {COMPOSITIONS} from './compositions.mjs?v=6c5e1cc913bb';
+import {noteInfo} from './pitch.mjs?v=6c5e1cc913bb';
+import {COURSE_FINGERINGS,SONG_FINGERINGS} from './fingering-data.mjs?v=6c5e1cc913bb';
 
 const NAMES=['','большой палец','указательный палец','средний палец','безымянный палец','мизинец'];
 const COURSES=new Map(COURSE.map(lesson=>[lesson.id,lesson]));

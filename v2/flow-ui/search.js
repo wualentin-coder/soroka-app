@@ -1,6 +1,6 @@
-import{FlowField}from'./field.js?v=644cff7ac9';
-import{observeOwners}from'./control-base.js?v=644cff7ac9';
-import{trackMotion,motionDisabled}from'./feedback.js?v=644cff7ac9';
+import{FlowField}from'./field.js?v=c0c7a5b251';
+import{observeOwners}from'./control-base.js?v=c0c7a5b251';
+import{trackMotion,motionDisabled}from'./feedback.js?v=c0c7a5b251';
 const style=new CSSStyleSheet();style.replaceSync(`.clear{border:0;background:transparent;min-width:44px;min-height:44px;padding:10px;display:grid;place-items:center;border-radius:10px}.clear svg{width:16px;height:16px}.frame{padding-right:1px}.frame input::-webkit-search-cancel-button{appearance:none}.results{position:fixed;inset:auto;margin:0;padding:6px;border:1px solid var(--fu-line);border-radius:16px;background:var(--fu-surface);color:var(--fu-text);box-shadow:0 10px 30px #0005;overflow:auto;overscroll-behavior:contain;scrollbar-width:none}.results:popover-open{display:grid;gap:4px}.result{width:100%;min-height:44px;padding:10px 12px;border:0;border-radius:10px;background:transparent;text-align:left;font:inherit;color:inherit}.result:hover,.result[aria-selected=true]{background:color-mix(in srgb,var(--fu-accent) 12%,transparent);color:var(--fu-accent)}.empty{color:var(--fu-muted);font-size:13px;padding:8px;margin:0}`);
 let sequence=0;
 class FlowSearch extends FlowField{

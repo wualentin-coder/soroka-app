@@ -1,5 +1,5 @@
-import {getFingeringPlan} from './fingering.mjs?v=d7139bace65d';
-import {noteInfo} from './pitch.mjs?v=d7139bace65d';
+import {getFingeringPlan} from './fingering.mjs?v=6c5e1cc913bb';
+import {noteInfo} from './pitch.mjs?v=6c5e1cc913bb';
 
 const NAMES=['','большой палец','указательный палец','средний палец','безымянный палец','мизинец'];
 const validFinger=value=>Number.isInteger(value)&&value>=1&&value<=5;

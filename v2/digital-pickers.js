@@ -5,7 +5,7 @@
   if (document.documentElement.dataset.flowDesign === 'classic') return;
   const base = document.currentScript.src;
   let active = null, ready = false;
-  const loaded = import(new URL('./flow-ui/components.js?v=644cff7ac9', base).href)
+  const loaded = import(new URL('./flow-ui/components.js?v=c0c7a5b251', base).href)
     .then(() => { ready = true; bindDateFields(); }).catch(error => console.error('Flow pickers unavailable', error));
   const labelFor = element => element.getAttribute('aria-label') ||
     [...(element.labels || [])].map(label => [...label.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim()).find(Boolean) ||

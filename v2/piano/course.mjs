@@ -1,6 +1,6 @@
-import {CURRICULUM_V2,CURRICULUM_V2_RECOMMENDED} from './curriculum-v2.mjs?v=d7139bace65d';
-import { PracticeSession } from './session.mjs?v=d7139bace65d';
-import { INTRODUCTORY_LESSONS, MUSICAL_LESSONS, MUSICAL_MODULE, PRACTICAL_LESSONS, PRACTICAL_MODULES, CURRICULUM_SKILLS, CURRICULUM_MODULE_SKILLS } from './curriculum-data.mjs?v=d7139bace65d';
+import {CURRICULUM_V2,CURRICULUM_V2_RECOMMENDED} from './curriculum-v2.mjs?v=6c5e1cc913bb';
+import { PracticeSession } from './session.mjs?v=6c5e1cc913bb';
+import { INTRODUCTORY_LESSONS, MUSICAL_LESSONS, MUSICAL_MODULE, PRACTICAL_LESSONS, PRACTICAL_MODULES, CURRICULUM_SKILLS, CURRICULUM_MODULE_SKILLS } from './curriculum-data.mjs?v=6c5e1cc913bb';
 
 export const MASTERY_METRIC = 'first-attempt-v1';
 export const COURSE_PROGRESS_VERSION = 1;

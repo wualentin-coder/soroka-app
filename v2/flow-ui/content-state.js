@@ -1,6 +1,6 @@
-import {FlowControl} from './control-base.js?v=644cff7ac9';
-import {icon} from './components.js?v=644cff7ac9';
-import './actions.js?v=644cff7ac9';
+import {FlowControl} from './control-base.js?v=c0c7a5b251';
+import {icon} from './components.js?v=c0c7a5b251';
+import './actions.js?v=c0c7a5b251';
 
 const sheet=new CSSStyleSheet();sheet.replaceSync(`
 :host{display:block;min-width:0}.content-state{position:relative;isolation:isolate;display:grid;grid-template-columns:24px minmax(0,1fr) 24px;align-items:center;gap:10px;padding:var(--fu-pad);border:1px solid var(--fu-line);border-radius:var(--fu-radius);background:var(--fu-surface)}.mark{color:var(--fu-muted);display:grid;place-items:center}.copy{text-align:center;min-width:0}.mark svg{width:22px;height:22px}h3{margin:0;font-size:15px;line-height:1.5;font-weight:550;overflow-wrap:anywhere}.description{margin:4px 0 0;font-size:13px;color:var(--fu-muted);overflow-wrap:anywhere}.description:empty{display:none}flow-actions{grid-column:1/-1;margin-top:4px}.content-state[data-state=error]{border-color:var(--fu-danger)}.content-state[data-state=error] .mark{color:var(--fu-danger)}.content-state[data-state=offline]{border-style:dashed}.skeleton{display:grid;gap:7px;margin-top:12px;max-width:260px}.skeleton span{height:5px;border-radius:4px;background:var(--fu-line)}.skeleton span:last-child{width:65%}

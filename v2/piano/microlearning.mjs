@@ -1,11 +1,11 @@
-import {ALL_COURSE as COURSE} from './course.mjs?v=d7139bace65d';
-import {CURRICULUM_V2_GUIDES} from './curriculum-v2.mjs?v=d7139bace65d';
-import {createScoreTimeline} from './score.mjs?v=d7139bace65d';
-import {songOnsetGroups,songFingerprint} from './song-learning.mjs?v=d7139bace65d';
-import {MICROLESSONS,MICRO_CUES,MICRO_HAND_BLOCKS,isCompactFoundationLesson} from './microlearning-data.mjs?v=d7139bace65d';
-import {LESSON_GUIDES,FOUNDATION_TRANSITIONS} from './lesson-guides.mjs?v=d7139bace65d';
-import {createMixedPracticeStages} from './mixed-practice.mjs?v=d7139bace65d';
-import {supportLevel} from './support-policy.mjs?v=d7139bace65d';
+import {ALL_COURSE as COURSE} from './course.mjs?v=6c5e1cc913bb';
+import {CURRICULUM_V2_GUIDES} from './curriculum-v2.mjs?v=6c5e1cc913bb';
+import {createScoreTimeline} from './score.mjs?v=6c5e1cc913bb';
+import {songOnsetGroups,songFingerprint} from './song-learning.mjs?v=6c5e1cc913bb';
+import {MICROLESSONS,MICRO_CUES,MICRO_HAND_BLOCKS,isCompactFoundationLesson} from './microlearning-data.mjs?v=6c5e1cc913bb';
+import {LESSON_GUIDES,FOUNDATION_TRANSITIONS} from './lesson-guides.mjs?v=6c5e1cc913bb';
+import {createMixedPracticeStages} from './mixed-practice.mjs?v=6c5e1cc913bb';
+import {supportLevel} from './support-policy.mjs?v=6c5e1cc913bb';
 
 const MAX_NOTES=5000,MAX_STAGES=48;
 const canonical=new Map(COURSE.map(lesson=>[lesson.id,lesson]));

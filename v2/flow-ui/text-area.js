@@ -1,4 +1,4 @@
-import{FlowField}from'./field.js?v=644cff7ac9';
+import{FlowField}from'./field.js?v=c0c7a5b251';
 const style=new CSSStyleSheet();style.replaceSync('.frame{align-items:flex-start}.frame textarea{resize:none;min-height:94px;max-height:280px;overflow-y:auto}.spinner{margin-top:14px}');
 class FlowTextArea extends FlowField{
  get controlHTML(){return '<textarea rows="3" aria-describedby="hint"></textarea>'}

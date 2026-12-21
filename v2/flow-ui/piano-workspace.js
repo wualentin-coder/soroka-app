@@ -1,4 +1,4 @@
-import {feedbackSheet,pulseFeedback,stopFeedback,trackMotion,motionDisabled} from './feedback.js?v=644cff7ac9';
+import {feedbackSheet,pulseFeedback,stopFeedback,trackMotion,motionDisabled} from './feedback.js?v=c0c7a5b251';
 const copy=value=>structuredClone(value??{});
 // Source composition: digital-learning.js224–311 / digital-learning.css105–126.
 // Only presentation uses the native public paint hook; the Piano controller owns every task/action.

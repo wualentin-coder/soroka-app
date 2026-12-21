@@ -3,7 +3,7 @@ import { safeURL } from './glow-library-store.mjs';
 import { moreList, moreRow } from './glow-more-ui.mjs';
 import { createPracticeVoice, voiceAvailable } from './glow-practice-voice.mjs';
 import { createPracticeSongs } from './glow-practice-songs.mjs';
-import { tokens, timedWords } from './practice/song-word-timing.mjs';
+import { tokens, timedWords, spokenWordAt } from './practice/song-word-timing.mjs';
 import { connectEnglishPhotos } from './glow-english-photos.mjs';
 import { delegatePractice, label, moreEmpty, numberOrDash, practiceButton, practiceMessage, practiceTabs, progress,
   slug, unslug } from './glow-practice-ui.mjs';
@@ -873,8 +873,7 @@ export function connectGlowEnglish(env) {
           ? timedWords(line.en, line.time + offset, end + offset, line.words, offset) : [];
         followLyric(next, hadLine);
       } else if (follow) followLyric(next);
-      const containsTime = word => time >= word.start && time < word.end;
-      const word = wordTimes.find(word => !word.estimated && containsTime(word)) || wordTimes.find(containsTime);
+      const word = spokenWordAt(wordTimes, time);
       const token = word ? currentLine?.querySelector('[data-word-at="' + word.at + '"]') : null;
       if (token !== currentWord) {
         currentWord?.classList.remove('speaking');

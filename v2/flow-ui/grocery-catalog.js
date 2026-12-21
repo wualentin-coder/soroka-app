@@ -1,6 +1,6 @@
-import './field.js?v=644cff7ac9';
-import './flow-select.js?v=644cff7ac9';
-import {FlowControl} from './control-base.js?v=644cff7ac9';
+import './field.js?v=c0c7a5b251';
+import './flow-select.js?v=c0c7a5b251';
+import {FlowControl} from './control-base.js?v=c0c7a5b251';
 
 // Original Flow drawings and a bounded food-only catalog. No Bring assets/data copied.
 export const groceryCategories=[['produce','Овощи и фрукты'],['dairy','Молочное и яйца'],['bakery','Хлеб'],['protein','Мясо и рыба'],['pantry','Крупы и бакалея'],['drinks','Напитки'],['frozen','Заморозка'],['sweets','Сладкое']].map(([id,title])=>Object.freeze({id,title}));

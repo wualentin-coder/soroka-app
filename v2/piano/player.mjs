@@ -1,45 +1,45 @@
-import { detectPitch, noteInfo, frequencyForMidi } from './pitch.mjs?v=d7139bace65d';
-import { LESSONS, PracticeSession } from './session.mjs?v=d7139bace65d';
-import { PianoInputGate } from './piano-input-gate.mjs?v=d7139bace65d';
-import {createMicStream} from './mic-stream.mjs?v=d7139bace65d';
-import { ALL_COURSE as COURSE, ACTIVE_COURSE, RECOMMENDED_COURSE, MasterySession, normalizeCourseProgress, recordCourseAttempt, courseLessonStatus } from './course.mjs?v=d7139bace65d';
-import { COMPOSITIONS, parseMidiComposition, buildFragments, toPracticeNotes } from './compositions.mjs?v=d7139bace65d';
-import { createTeacher } from './teacher.mjs?v=d7139bace65d';
-import { createScoreTimeline } from './score.mjs?v=d7139bace65d';
-import { FollowTransport } from './transport.mjs?v=d7139bace65d';
-import { ChordSession } from './chord-session.mjs?v=d7139bace65d';
-import { createArrangement } from './arrangement.mjs?v=d7139bace65d';
-import { createAccompanimentPlayer } from './accompaniment.mjs?v=d7139bace65d';
-import { PolyphonicInputGate, requiredFrameSize } from './polyphonic.mjs?v=d7139bace65d';
-import { createMidiInput } from './midi-input.mjs?v=d7139bace65d';
-import { EarlyInputBuffer } from './early-input.mjs?v=d7139bace65d';
-import { chooseProblemSection, sectionBacking } from './practice-section.mjs?v=d7139bace65d';
-import { createKeyboardRange, keyboardViewportOptions } from './keyboard-range.mjs?v=d7139bace65d';
-import { createCompositionStudy, normalizeStudyProgress, recordStudyAttempt, isStudyStageComplete, recommendSongRepair } from './composition-study.mjs?v=d7139bace65d';
-import { createLessonIntro, createNotationGuide } from './lesson-intro.mjs?v=d7139bace65d';
-import { createLessonPresenter } from './lesson-presenter.mjs?v=d7139bace65d';
-import { drawNotation, describeStaffPosition } from './notation.mjs?v=d7139bace65d';
-import { createMicroLesson, chooseMicroRepair, chooseMicroNext } from './microlearning.mjs?v=d7139bace65d';
-import {normalizeLearningProgress} from './learning-path.mjs?v=d7139bace65d';
-import { isCompactFoundationLesson } from './microlearning-data.mjs?v=d7139bace65d';
-import { selectedPracticeDisplay } from './practice-display.mjs?v=d7139bace65d';
-import {practiceOutcome} from './practice-outcome.mjs?v=d7139bace65d';
-import {recordPracticeActivity,readPracticeActivity} from './practice-journal.mjs?v=d7139bace65d';
-import { createSongMicroLesson } from './song-microlearning.mjs?v=d7139bace65d';
-import { normalizeMicroProgress, getMicroRun, updateMicroRun } from './microlearning-progress.mjs?v=d7139bace65d';
-import { createMicrostepView } from './microstep-ui.mjs?v=d7139bace65d';
-import { supportLevel, resolveSupport, nextHelpLevel, supportLabel } from './support-policy.mjs?v=d7139bace65d';
-import { chooseNativeRoute } from './native-route.mjs?v=d7139bace65d';
-import { createPracticeFingering, selectPracticeFingerCue } from './fingering-cues.mjs?v=d7139bace65d';
-import { chooseLearningTempo, adaptLearningTempo, createPerformancePlan, advancePerformanceTempo } from './learning-tempo.mjs?v=d7139bace65d';
-import { TimedSession } from './timed-session.mjs?v=d7139bace65d';
-import { chooseFlowOutcome } from './flow-progression.mjs?v=d7139bace65d';
-import { chooseTimingAdvice } from './timing-feedback.mjs?v=d7139bace65d';
-import { practicePolicy } from './practice-policy.mjs?v=d7139bace65d';
-import { practiceVisualGeometry, noteBarBounds, buildPracticeRoute, noteBarMaterial } from './practice-visuals.mjs?v=d7139bace65d';
-import { createCoachFeedback } from './coach-feedback.mjs?v=d7139bace65d';
-import { createPostplayCoach } from './postplay-coach.mjs?v=d7139bace65d';
-import { createPracticeScene } from './practice-scene.mjs?v=d7139bace65d';
+import { detectPitch, noteInfo, frequencyForMidi } from './pitch.mjs?v=6c5e1cc913bb';
+import { LESSONS, PracticeSession } from './session.mjs?v=6c5e1cc913bb';
+import { PianoInputGate } from './piano-input-gate.mjs?v=6c5e1cc913bb';
+import {createMicStream} from './mic-stream.mjs?v=6c5e1cc913bb';
+import { ALL_COURSE as COURSE, ACTIVE_COURSE, RECOMMENDED_COURSE, MasterySession, normalizeCourseProgress, recordCourseAttempt, courseLessonStatus } from './course.mjs?v=6c5e1cc913bb';
+import { COMPOSITIONS, parseMidiComposition, buildFragments, toPracticeNotes } from './compositions.mjs?v=6c5e1cc913bb';
+import { createTeacher } from './teacher.mjs?v=6c5e1cc913bb';
+import { createScoreTimeline } from './score.mjs?v=6c5e1cc913bb';
+import { FollowTransport } from './transport.mjs?v=6c5e1cc913bb';
+import { ChordSession } from './chord-session.mjs?v=6c5e1cc913bb';
+import { createArrangement } from './arrangement.mjs?v=6c5e1cc913bb';
+import { createAccompanimentPlayer } from './accompaniment.mjs?v=6c5e1cc913bb';
+import { PolyphonicInputGate, requiredFrameSize } from './polyphonic.mjs?v=6c5e1cc913bb';
+import { createMidiInput } from './midi-input.mjs?v=6c5e1cc913bb';
+import { EarlyInputBuffer } from './early-input.mjs?v=6c5e1cc913bb';
+import { chooseProblemSection, sectionBacking } from './practice-section.mjs?v=6c5e1cc913bb';
+import { createKeyboardRange, keyboardViewportOptions } from './keyboard-range.mjs?v=6c5e1cc913bb';
+import { createCompositionStudy, normalizeStudyProgress, recordStudyAttempt, isStudyStageComplete, recommendSongRepair } from './composition-study.mjs?v=6c5e1cc913bb';
+import { createLessonIntro, createNotationGuide } from './lesson-intro.mjs?v=6c5e1cc913bb';
+import { createLessonPresenter } from './lesson-presenter.mjs?v=6c5e1cc913bb';
+import { drawNotation, describeStaffPosition } from './notation.mjs?v=6c5e1cc913bb';
+import { createMicroLesson, chooseMicroRepair, chooseMicroNext } from './microlearning.mjs?v=6c5e1cc913bb';
+import {normalizeLearningProgress} from './learning-path.mjs?v=6c5e1cc913bb';
+import { isCompactFoundationLesson } from './microlearning-data.mjs?v=6c5e1cc913bb';
+import { selectedPracticeDisplay } from './practice-display.mjs?v=6c5e1cc913bb';
+import {practiceOutcome} from './practice-outcome.mjs?v=6c5e1cc913bb';
+import {recordPracticeActivity,readPracticeActivity} from './practice-journal.mjs?v=6c5e1cc913bb';
+import { createSongMicroLesson } from './song-microlearning.mjs?v=6c5e1cc913bb';
+import { normalizeMicroProgress, getMicroRun, updateMicroRun } from './microlearning-progress.mjs?v=6c5e1cc913bb';
+import { createMicrostepView } from './microstep-ui.mjs?v=6c5e1cc913bb';
+import { supportLevel, resolveSupport, nextHelpLevel, supportLabel } from './support-policy.mjs?v=6c5e1cc913bb';
+import { chooseNativeRoute } from './native-route.mjs?v=6c5e1cc913bb';
+import { createPracticeFingering, selectPracticeFingerCue } from './fingering-cues.mjs?v=6c5e1cc913bb';
+import { chooseLearningTempo, adaptLearningTempo, createPerformancePlan, advancePerformanceTempo } from './learning-tempo.mjs?v=6c5e1cc913bb';
+import { TimedSession } from './timed-session.mjs?v=6c5e1cc913bb';
+import { chooseFlowOutcome } from './flow-progression.mjs?v=6c5e1cc913bb';
+import { chooseTimingAdvice } from './timing-feedback.mjs?v=6c5e1cc913bb';
+import { practicePolicy } from './practice-policy.mjs?v=6c5e1cc913bb';
+import { practiceVisualGeometry, noteBarBounds, buildPracticeRoute, noteBarMaterial } from './practice-visuals.mjs?v=6c5e1cc913bb';
+import { createCoachFeedback } from './coach-feedback.mjs?v=6c5e1cc913bb';
+import { createPostplayCoach } from './postplay-coach.mjs?v=6c5e1cc913bb';
+import { createPracticeScene } from './practice-scene.mjs?v=6c5e1cc913bb';
 
 export function mountPianoPlayer(root, options = {}) {
 const mountAbort=new AbortController();let embeddedActive=false,taskHelpSticky=false,homeSettings=false;
@@ -116,7 +116,7 @@ const musicFontPromise=document.fonts?document.fonts.load('40px Bravura','\uE050
 const noteGate = new PianoInputGate();
 const midiInput=createMidiInput({onNote:midi=>processNote(midi,'midi'),onDisconnect:()=>{pausePractice();toast('Синтезатор отключён. Подключи его и нажми продолжить.');}});
 let lessonGeneration=0,autoGeneration=0,autoTimer=0,keyboardRange=null,programmaticResultCloses=0,programmaticReplyCloses=0;
-let presentationGeneration=0,transitionTimer=0,carouselFrame=0,pendingNative=null,fingerTimer=0;
+let presentationGeneration=0,transitionTimer=0,carouselFrame=0,libraryFrame=0,pendingNative=null,fingerTimer=0,auditionTimer=0;
 const teacher=createTeacher({dependencies:{recordedVoices:introductionRecordings,...(options.teacherDependencies||{})},onStatus:(status,detail)=>{const node=$('#review-status');const label={thinking:'Преподаватель готовит ответ…',preparing:'Готовим голос…',speaking:'Преподаватель говорит…',listening:'Слушаю твой ответ…',transcribing:'Распознаём ответ…',unavailable:'Голос недоступен. Ответ остаётся на экране.'}[status];if(node&&label)node.textContent=label;}});
 let postplayAction=null,postplayFeedback=null,postplayNextLabel='Продолжить';
 const postplay=createPostplayCoach({teacher,voice:()=>settings.voice,
@@ -1110,7 +1110,7 @@ function auditionKey(midi) {
   if((isCourse()||state.customLesson)&&['check','flow'].includes(state.mode)&&state.source!=='demo'&&state.session&&!state.session.finished){markAssisted();state.revealed=true;}
   const ctx=ensureSynth();if(ctx){soundNote(midi,ctx.currentTime,.35);gateUntil=now()+700;resetDetector();}
   if(state.source==='demo') processNote(midi,'demo');
-  else {highlightKeys(midi);setTimeout(()=>{if(!state.running)highlightKeys();},450);}
+  else {highlightKeys(midi);clearTimeout(auditionTimer);auditionTimer=setTimeout(()=>{if(!state.running)highlightKeys();},450);}
 }
 const COVER_IMAGES=Object.fromEntries(['moon','elise','joy','star','custom'].map(id=>[id,new URL('./covers/'+id+'.svg',import.meta.url).href]));
 function compositionCover(c){const name=(c.id+' '+c.title).toLowerCase();return /moon|fly/.test(name)?'moon':/elise|fur|элиз/.test(name)?'elise':/joy|радост/.test(name)?'joy':/star|звезд/.test(name)?'star':'custom';}
@@ -1122,10 +1122,11 @@ function updateCarousel(){
 function moveCarousel(delta){const cards=[...$('#lesson-list').children],at=clamp(state.libraryPage+delta,0,cards.length-1);cards[at]?.scrollIntoView({behavior:reducedMotion.matches?'instant':'smooth',block:'nearest',inline:'center'});}
 function renderLibrary() {
   const list=allCompositions(),selected=clamp(state.libraryPage,0,list.length-1);$('#lesson-list').innerHTML=list.map(c=>`<button class="lesson-card composition-card" data-composition="${escapeHtml(c.id)}" aria-label="${escapeHtml(c.title)} · ${settings.studyProgress[c.id]?.cursor?'Продолжить изучение':'Начать изучение'}"><div class="composition-cover"><img src="${COVER_IMAGES[compositionCover(c)]}" alt="" draggable="false"></div><div class="composition-copy"><h2>${escapeHtml(c.title)}</h2><p class="author">${escapeHtml(c.author||'Твой MIDI')}</p><span class="composition-action">${settings.studyProgress[c.id]?.cursor?'Продолжить':'Начать изучение'} ${icon('play')}</span></div></button>`).join('');
-  requestAnimationFrame(()=>{if(state.view!=='library')return;$('#lesson-list').children[selected]?.scrollIntoView({behavior:'instant',block:'nearest',inline:'center'});updateCarousel();});
+  cancelAnimationFrame(libraryFrame);
+  libraryFrame=requestAnimationFrame(()=>{libraryFrame=0;if(state.view!=='library')return;$('#lesson-list').children[selected]?.scrollIntoView({behavior:'instant',block:'nearest',inline:'center'});updateCarousel();});
 }
 function readImportedCompositions(){try{const v=JSON.parse(localStorage.getItem('flow-piano-compositions-v1')||'[]');return Array.isArray(v)?v.filter(c=>c&&typeof c.id==='string'&&typeof c.title==='string'&&c.source==='midi'&&Array.isArray(c.tracks)&&c.tracks.length<=64&&c.tracks.every(t=>Array.isArray(t.notes)&&t.notes.length<=5000)).slice(0,8):[];}catch{return [];}}
-let importedCompositions=readImportedCompositions();
+let importedCompositions=options.isolatedLibrary?[]:readImportedCompositions();
 let externalCompositions=options.compositions||[];
 const allCompositions=()=>[...COMPOSITIONS,...externalCompositions,...importedCompositions].filter((c,i,a)=>a.findIndex(o=>o.id===c.id)===i);
 const studyProgress=()=>normalizeStudyProgress(state.studyPlan,settings.studyProgress[state.studyPlan.id]);
@@ -1416,6 +1417,6 @@ return {
  getState:()=>JSON.parse(JSON.stringify(settings)),getActivity:()=>readPracticeActivity(localStorage,STORE),
  getCompositions:()=>allCompositions().map(c=>({id:c.id,title:c.title,author:c.author,source:c.source})),
  addComposition:composition=>{createCompositionStudy(composition);externalCompositions=[...externalCompositions.filter(c=>c.id!==composition.id),composition];},
- destroy:()=>{pausePractice();stopPlayback();practiceScene.destroy();microView.destroy();mountAbort.abort();scoreObserver.disconnect();clearTimeout(layoutTimer);clearTimeout(toastTimer);clearTimeout(keyFeedbackTimer);embeddedActive=false;synthContext?.close().catch(()=>{});root.replaceChildren();}
+ destroy:()=>{if(mountAbort.signal.aborted)return;pausePractice();stopPlayback();practiceScene.destroy();microView.destroy();mountAbort.abort();scoreObserver.disconnect();cancelAnimationFrame(libraryFrame);cancelAnimationFrame(carouselFrame);clearTimeout(layoutTimer);clearTimeout(toastTimer);clearTimeout(keyFeedbackTimer);clearTimeout(auditionTimer);embeddedActive=false;synthContext?.close().catch(()=>{});root.replaceChildren();}
 };
 }

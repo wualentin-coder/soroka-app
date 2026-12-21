@@ -1,5 +1,5 @@
-import {detectPitch} from './pitch.mjs?v=d7139bace65d';
-import {PianoInputGate} from './piano-input-gate.mjs?v=d7139bace65d';
+import {detectPitch} from './pitch.mjs?v=6c5e1cc913bb';
+import {PianoInputGate} from './piano-input-gate.mjs?v=6c5e1cc913bb';
 /** A source check controls admission, never the expected exercise key. The
  * medium-confidence path retains the previous longer pitch confirmation. */
 export class MicDetector{
