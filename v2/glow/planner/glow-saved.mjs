@@ -194,6 +194,8 @@ function markup(html) {
   return template;
 }
 
+const ticketEdit = row => `<button class="tked" data-ticket-edit="${row.id}" aria-label="Изменить билет ${esc2(row.t)}">${eic().pen}</button>`;
+
 function ticketCard(row, index) {
   const card = markup(tkCard({ ...row, codes: row.codes.map(code => ({ ...code, text: '' })) }, index));
   const category = $('.tkk', card.content);
@@ -202,8 +204,8 @@ function ticketCard(row, index) {
   $('.tkstub', card.content).insertAdjacentHTML('afterbegin', tic()[row.k]);
   const wrapper = document.createElement('div');
   wrapper.append(card.content);
-  wrapper.firstElementChild?.insertAdjacentHTML('afterend', `<button class="mread" data-ticket-edit="${row.id}" aria-label="Изменить билет ${esc2(row.t)}">Изменить</button>`);
-  return `<div data-tk2="${row.id}">${wrapper.innerHTML.replace(' data-tk2="' + row.id + '"', '')}</div>`;
+  wrapper.firstElementChild?.insertAdjacentHTML('afterend', ticketEdit(row));
+  return `<div class="tkwrap" data-tk2="${row.id}">${wrapper.innerHTML.replace(' data-tk2="' + row.id + '"', '')}</div>`;
 }
 
 function ticketHero() {
@@ -221,8 +223,7 @@ function ticketHero() {
     const tile = (value, label) => `<span class="cdt"><b>${String(value).padStart(2, '0')}</b><small>${label}</small></span>`;
     counter.innerHTML = (days ? tile(days, dayLabel) : '') + tile(Math.floor(row.remaining % 1440 / 60), 'ч') + tile(row.remaining % 60, 'мин');
   }
-  hero.insertAdjacentHTML('afterend', `<button class="mread" data-ticket-edit="${row.id}" aria-label="Изменить билет ${esc2(row.t)}">Изменить</button>`);
-  return template.innerHTML;
+  return `<div class="tkwrap tkfirst">${template.innerHTML}${ticketEdit(row)}</div>`;
 }
 
 function ticketList() {
@@ -250,11 +251,7 @@ bindTickets = screen => {
   };
   bindCaps(screen, 'data-tkf', filter => {
     S.tk = filter;
-    const hero = $('.tkfocus', screen);
-    if (hero) {
-      if (hero.nextElementSibling?.matches('[data-ticket-edit]')) hero.nextElementSibling.remove();
-      hero.remove();
-    }
+    $('.tkfirst', screen)?.remove();
     if (filter === 'up') list.insertAdjacentHTML('beforebegin', ticketHero());
     flipSwap(list, ticketList(), 'data-tk2');
   });

@@ -190,7 +190,7 @@ export function connectGlowPiano(env) {
     }).join('') || moreEmpty('Композиции не найдены');
   }
   function songs() {
-    return `<div class="ezfind"><label class="glass syq">${pnI.search}<input id="pnQ" value="${label(query)}" placeholder="Найти композицию" autocomplete="off"></label>
+    return `<div class="ezfind"><label class="glass syq">${pnI.search}<input id="pnQ" value="${label(query)}" placeholder="Найти" aria-label="Найти композицию" autocomplete="off"></label>
       <div class="ezmini">${[['all', 'Все'], ['learn', 'Учебные'], ['mine', 'Мои']].map(([id, title]) => `<button class="${filter === id ? 'on' : ''}" data-practice-action="filter" data-id="${id}">${title}</button>`).join('')}</div></div>
       ${error ? practiceMessage(error) : ''}<div class="glass list pnsongs" id="pnSl">${songRows()}</div>`;
   }

@@ -55,6 +55,17 @@ function addExposure(buffer, width, x, y, alpha) {
   buffer[index + width + 1] += alpha * u * v;
 }
 
+// A screen is rebuilt on every visit. The trail of the same sum is taken ready made instead of being computed again.
+const drawn = new Map();
+function placeMotion(counter, canvas, { key, left, width, height }) {
+  canvas.className = 'counter-motion';
+  canvas.dataset.renderKey = key;
+  canvas.setAttribute('aria-hidden', 'true');
+  Object.assign(canvas.style, { left, width, height });
+  counter.dataset.counterMotion = '';
+  if (!canvas.parentNode) counter.append(canvas);
+}
+
 function drawCounterMotion(counter) {
   const width = counter.offsetWidth;
   const text = counter.firstChild;
@@ -70,12 +81,20 @@ function drawCounterMotion(counter) {
   const canvas = counter.querySelector('.counter-motion') || document.createElement('canvas');
   const key = [text.data, width, line, fontSize, styles.fontFamily, styles.fontWeight, letterSpacing, density, fontRevision].join('|');
   if (canvas.dataset.renderKey === key) return;
+  const ready = drawn.get(key);
+  if (ready) {
+    canvas.width = ready.bitmap.width;
+    canvas.height = ready.bitmap.height;
+    canvas.getContext('2d')?.putImageData(ready.bitmap, 0, 0);
+    placeMotion(counter, canvas, ready);
+    return;
+  }
   const mask = document.createElement('canvas');
   const sourceWidth = Math.ceil((width + padding * 2) * density);
   const sourceHeight = Math.ceil((line + 4) * density);
   mask.width = sourceWidth;
   mask.height = sourceHeight;
-  const pen = mask.getContext('2d');
+  const pen = mask.getContext('2d', { willReadFrequently: true });
   const render = canvas.getContext('2d');
   if (!pen || !render) return;
 
@@ -146,14 +165,10 @@ function drawCounterMotion(counter) {
     bitmap.data[index + 3] = opacity;
   }
   render.putImageData(bitmap, 0, 0);
-  canvas.className = 'counter-motion';
-  canvas.dataset.renderKey = key;
-  canvas.setAttribute('aria-hidden', 'true');
-  canvas.style.left = -padding + 'px';
-  canvas.style.width = canvas.width / density + 'px';
-  canvas.style.height = canvas.height / density + 'px';
-  counter.dataset.counterMotion = '';
-  if (!canvas.parentNode) counter.append(canvas);
+  const result = { key, bitmap, left: -padding + 'px', width: canvas.width / density + 'px', height: canvas.height / density + 'px' };
+  if (drawn.size >= 6) drawn.delete(drawn.keys().next().value);
+  drawn.set(key, result);
+  placeMotion(counter, canvas, result);
 }
 
 let refreshFrame = 0;

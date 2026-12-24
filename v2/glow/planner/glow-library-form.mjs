@@ -25,9 +25,10 @@ styles.textContent = `
   .glow-record :is(input,textarea,select) { width:100%; color:var(--text); color-scheme:dark; }
   .glow-record :is(textarea,select) { border:0; background:transparent; font:600 15px Manrope,sans-serif; }
   .glow-record select option { background:#211d25; }
-  .glow-record .mact { position:sticky; bottom:0; z-index:2; margin:4px 0 0; padding:6px; flex-wrap:wrap;
-    background:var(--ink, #141018); border-radius:20px; }
+  .glow-record .mact { position:sticky; bottom:-16px; z-index:2; margin:4px -16px -16px; padding:10px 22px 22px; flex-wrap:wrap;
+    background:linear-gradient(transparent, var(--ink, #141018) 14px); }
   .glow-record .mact .btn { flex:1 0 max-content; }
+  .glow-record [data-more-code] { gap:8px; }
   .glow-record [data-code-fields] { display:grid; gap:8px; }
 `;
 document.head.append(styles);

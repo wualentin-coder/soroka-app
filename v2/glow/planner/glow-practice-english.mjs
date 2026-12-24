@@ -292,7 +292,7 @@ export function connectGlowEnglish(env) {
       : moreEmpty(data().books ? 'Книг пока нет' : 'Загружаем книги…')}
       <div class="sylab" id="egMusic"><span>Песни</span><small>текст и перевод</small></div>
       <form class="glass syq ezsq2" data-song-search><button type="submit" aria-label="Найти на YouTube">${eic().search}</button>
-        <input id="egSq" value="${label(songQuery)}" placeholder="Название или ссылка YouTube" aria-label="Название или ссылка YouTube" autocomplete="off" maxlength="1500">
+        <input id="egSq" value="${label(songQuery)}" placeholder="Название или ссылка" aria-label="Название или ссылка YouTube" autocomplete="off" maxlength="1500">
         <button type="button" data-practice-action="add-song" aria-label="Добавить песню">${ic.plus}</button></form>
       ${songError === 'Сетевая медиатека недоступна' ? '<p role="status">Сетевая медиатека недоступна</p>' : ''}
       <div class="glass ezsongs" id="egSongs">${songRows(songQuery)}</div>

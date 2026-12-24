@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="preload" as="script" href="./glow/planner/bridge.js">
-<link rel="modulepreload" href="./glow/planner/glow-plan.mjs?v=94c115b854">
+<link rel="modulepreload" href="./glow/planner/glow-plan.mjs?v=39af8bef13">
 <link rel="modulepreload" href="./glow/planner/runtime-session.js">
 <link rel="modulepreload" href="./glow/planner/planner-runtime.mjs">
 <link rel="modulepreload" href="./glow/planner/planner-model.mjs">
@@ -81,7 +81,7 @@
    зерно, направленный моушн-блюр. CRT — только на отдельных плашках (.crt).
    Навигация: стеклянная панель «План · Сохранённое · ★ · Финансы · Ещё». */
 :root{
-  --ink:#060608; --plate:#0c0c10; --text:#f4f1ec; --muted:rgba(244,241,236,.58); --faint:rgba(244,241,236,.32);
+  --ink:#060608; --plate:#0c0c10; --text:#f4f1ec; --muted:rgba(244,241,236,.70); --faint:rgba(244,241,236,.52);
   --a1:#7b2cff; --a2:#ff3d6e; --a3:#ff8a1f; --a4:#ffd36b;
   --ok:#5dff9e;
   --ease:cubic-bezier(.19,1,.22,1); --ein:cubic-bezier(.4,0,1,1);
@@ -235,6 +235,8 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .btn{height:54px;border-radius:20px;font-size:15.5px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 18px;transition:transform .2s var(--ease)}
 .btn:active,.press:active{transform:scale(.97)}
 .btn.main{color:#140a08;background:linear-gradient(180deg,var(--a4),var(--a3) 60%,var(--a2));box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 10px 30px color-mix(in srgb,var(--a3) 45%,transparent)}
+/* размер значка по умолчанию: без него забытый svg растягивается на всю кнопку */
+:where(.btn > svg:not([width])){width:17px;height:17px;flex:none}
 .btn.sm{height:38px;border-radius:14px;font-size:13.5px;padding:0 14px}
 
 /* сегменты со световой «лампой» */
@@ -351,6 +353,7 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .agc .add svg{width:19px;height:19px}
 .agc .prog{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.07);overflow:hidden}
 .agc .prog i{display:block;height:100%;width:calc(var(--p,0) * 100%);border-radius:inherit;background:linear-gradient(90deg,var(--a2),var(--a3),var(--a4));box-shadow:0 0 10px var(--a3);transition:width .9s cubic-bezier(.33,1,.32,1)}
+.agc .agd{flex:none;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--faint)}
 .agc .free{flex:1;color:var(--faint);font-size:14px}
 .agc .list{position:relative;padding:0 8px}
 /* линия времени проходит через центры отметок (x = 8 + 21) */
@@ -1337,7 +1340,7 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 #fgrid .in,.screen[data-s="film"] :is(.in,.fanim){animation:none}
 /* Root tabs already move as a screen. Their rows stay visible throughout that move. */
 html[data-glow-release="true"] .screen:is([data-s="plan"],[data-s="saved"],[data-s="practice"],[data-s="more"]) .in{animation:none}
-.screen[data-s="film"] button,.screen[data-s="savedCat"] [data-film]{touch-action:manipulation}
+.screen[data-s="film"] button,.screen[data-s="savedCat"] [data-film]:not(.dcard){touch-action:manipulation}
 /* Android WebView draws this surface without backdrop filters. */
 html[data-glow-android] .fsheet{
   --glass-fill:linear-gradient(155deg,rgba(255,255,255,.09),transparent 40%),
@@ -2495,10 +2498,10 @@ input[type=range]{width:100%;accent-color:var(--a3)}
 .ezsteps .cur{color:var(--a4);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a3) 55%,transparent),0 0 14px color-mix(in srgb,var(--a3) 22%,transparent)}
 .ezsteps .ok{color:#5dff9e}
 .ezhero .sygo{gap:8px;margin-top:12px;height:50px}.ezhero .sygo svg{width:17px;height:17px}
-.ezrow{display:grid;grid-template-columns:1fr 1fr .8fr;gap:8px;margin-top:10px}
-.glass.ezstat{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;height:64px;border-radius:20px}
+.ezrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.glass.ezstat{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:64px;padding:8px 6px;border-radius:20px}
 .ezstat b{font-size:18px;font-weight:800}.ezstat b i{font-style:normal;font-size:12px;color:var(--faint)}
-.ezstat small{font-size:11px;color:var(--faint)}.ezstat>svg{width:20px;height:20px;color:var(--a4)}
+.ezstat small{font-size:11px;line-height:1.2;text-align:center;color:var(--faint)}.ezstat>svg{width:20px;height:20px;color:var(--a4)}
 .glass.ezemma{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:12px 12px 12px 14px;border-radius:22px;text-align:left}
 .ezemma .ezt b{font-size:15px}
 .ezemma .btn{flex:none;height:32px;padding:0 12px;font-size:12px;pointer-events:none}
@@ -2511,7 +2514,7 @@ input[type=range]{width:100%;accent-color:var(--a3)}
 .ezbands i{width:100%;height:calc(4px + var(--v) * 36px);border-radius:3px;background:linear-gradient(180deg,#9fd6ff,#6cb6ff);box-shadow:0 0 8px rgba(108,182,255,.45)}
 .ezbands small{font-size:8.5px;color:var(--faint)}
 .ezbtns{display:flex;gap:8px;margin-top:12px}
-.ezbtns .btn{flex:1;height:46px;gap:6px;font-size:14px;border-radius:17px}.ezbtns .btn svg{width:16px;height:16px;flex:none}
+.ezbtns .btn{flex:1 1 auto;padding-inline:12px;white-space:nowrap;height:46px;gap:6px;font-size:14px;border-radius:17px}.ezbtns .btn svg{width:16px;height:16px;flex:none}
 .ezbtns .ezsq{flex:none;width:46px;padding:0}
 .ezline{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
 .ezline small{font-size:12px;color:var(--faint)}.ezline .seg{flex:none}.ezline .seg button{height:28px;padding:0 10px}
@@ -2718,8 +2721,9 @@ html[data-glow-release][data-glow-android] .islx{height:auto;min-height:84px;pad
 .asxl time{font-size:13px;font-weight:800;color:var(--a4);font-variant-numeric:tabular-nums}.asxl b{font-size:15px}
 .asxp{display:grid;place-items:center;width:58px;height:58px;margin:0 auto;border-radius:50%;color:var(--a4);background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 0 24px color-mix(in srgb,var(--a3) 30%,transparent);animation:ascard .7s cubic-bezier(.2,.9,.3,1.1) both}
 .asxp svg{width:24px;height:24px}
-.stpal{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:200px}
-.stpal button{width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 40%,#fff),var(--c) 60%);box-shadow:inset 0 1px 0 rgba(255,255,255,.4);transition:transform .3s var(--ease),box-shadow .3s}
+.stpal{display:grid;grid-template-columns:repeat(5,26px);gap:14px 13px;padding:4px}
+.stpal button{position:relative;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 40%,#fff),var(--c) 60%);box-shadow:inset 0 1px 0 rgba(255,255,255,.4);transition:transform .3s var(--ease),box-shadow .3s}
+.stpal button::before{content:"";position:absolute;inset:-7px -6px}
 .stpal button.on{transform:scale(1.15);box-shadow:0 0 0 2px #0c0a10,0 0 0 4px var(--c),0 0 12px var(--c)}
 
 /* ── вне приложения: главный экран телефона; островок живёт поверх, Flow свёрнут ── */
@@ -3397,7 +3401,7 @@ html[data-glow-release][data-glow-android] .islx{height:auto;min-height:84px;pad
 .star .ssh{mix-blend-mode:screen}
 .phone.calm .star svg,.phone.calm .star .rays{animation:none}
 </style>
-<script src="./glow/glow-android.js?v=601d2c4c0d"></script>
+<script src="./glow/glow-android.js?v=861bb9b641"></script>
 <script>
 if ("serviceWorker" in navigator && !document.documentElement.hasAttribute("data-flow-offline-shell")) {
   let timer;
@@ -3419,7 +3423,7 @@ if ("serviceWorker" in navigator && !document.documentElement.hasAttribute("data
 </script>
 </head>
 <body>
-<script src="./glow/glow-plan-boot.js?v=94c115b854"></script>
+<script src="./glow/glow-plan-boot.js?v=39af8bef13"></script>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <filter id="glow-card-smear" x="-45%" y="-8%" width="190%" height="116%" color-interpolation-filters="sRGB"><feGaussianBlur id="glow-card-radius" stdDeviation="0 0"/></filter>
@@ -3756,7 +3760,7 @@ function agendaHTML(d,list,key){
       <span class="evt"><b>${esc2(n)}</b><small><span class="ss">${nw?'Сейчас · ':''}${esc2(s)}</span>${subChip(key(k))}</small></span>
       <div class="more"><div>${subsHTML(key(k))}<span class="acts"><button class="btn sm glass" data-act="move">Перенести</button><button class="btn sm glass" data-act="remind">За 10 мин</button></span></div></div></div>`}).join('');
   return `<div class="agc in" id="agc">
-    <div class="hd"><div class="prog" role="progressbar" aria-label="Выполнено ${doneN} из ${list.length}" id="agN"><i id="agP" style="--p:${doneN/list.length}"></i></div>${add}</div>
+    <div class="hd"><div class="prog" role="progressbar" aria-label="Выполнено ${doneN} из ${list.length}" id="agN"><i id="agP" style="--p:${doneN/list.length}"></i></div><small class="agd" id="agD" aria-hidden="true">Дела ${doneN} из ${list.length}</small>${add}</div>
     <div class="list" id="agenda"><i class="rail"></i>${rows}</div></div>`;
 }
 /* отметка «сейчас» — между делами, по времени */
@@ -4684,14 +4688,15 @@ const MK=[['all','Всё'],['link','Ссылки'],['post','Посты'],['file'
 S.mk='all';S.mat=null;
 const matById=id=>MATS.find(m=>m.id===id);
 const matTile=m=>`<span class="mtile ${m.k}" style="--p1:${m.c[0]};--p2:${m.c[1]}">${m.k==='file'?`<b>${m.ext}</b>`:m.k==='post'?`<b>${m.ch[0]}</b>`:`<b>${m.dom[0].toUpperCase()}</b>`}</span>`;
-function matRow(m,j){const meta=m.k==='link'?`${m.dom} · ${m.min} мин`:m.k==='post'?`${m.ch} · ${m.when}`:`${m.size} · ${m.when}`;
+const matMeta=(...parts)=>parts.filter(Boolean).join(' · ');
+function matRow(m,j){const meta=m.k==='link'?matMeta(m.dom,m.min&&`${m.min} мин`):matMeta(m.k==='post'?m.ch:m.size,m.when);
   return `<button class="mrw in${m.k==='link'&&!m.read?' unread':''}" data-mat="${m.id}" style="--p1:${m.c[0]};animation-delay:${j*35}ms">${matTile(m)}
     <span class="mrb"><b>${esc2(m.t)}</b><small>${m.k==='link'&&!m.read?'<i class="ud"></i>':''}${m.k==='link'&&m.sumDone?`<span class="ms">${pic().star}</span>`:''}${esc2(meta)}</small></span></button>`}
 const matHot=()=>MATS.find(m=>m.k==='link'&&!m.read);
 function matList(){const hot=matHot();const a=MATS.filter(m=>(S.mk==='all'||m.k===S.mk)&&m!==hot);/* «Дочитать» стоит отдельной карточкой сверху — в списке не повторяем */return a.length?`<div class="glass mlst">${a.map(matRow).join('')}</div>`:'<div class="glass empty">Пусто</div>'}
 function matsOverview(){const top=matHot();
   return `<div class="srow">${capsHTML(MK,S.mk,'data-mk',pic())}<button class="ib glass" data-addmat aria-label="Сохранить материал">${ic.plus}</button></div>
-  ${top?`<button class="glass mhot" data-mat="${top.id}" style="--p1:${top.c[0]};--p2:${top.c[1]}"><i class="mhg"></i>${matTile(top)}<span class="mrb"><small class="mhk">${pic().link}Дочитать · ${top.min} мин</small><b>${esc2(top.t)}</b><small>${top.dom}</small></span></button>`:''}
+  ${top?`<button class="glass mhot" data-mat="${top.id}" style="--p1:${top.c[0]};--p2:${top.c[1]}"><i class="mhg"></i>${matTile(top)}<span class="mrb"><small class="mhk">${pic().link}${matMeta('Дочитать',top.min&&`${top.min} мин`)}</small><b>${esc2(top.t)}</b><small>${top.dom}</small></span></button>`:''}
   <div id="mbox">${matList()}</div>`}
 function bindMats(el){const box=$('#mbox',el);
   const open=id=>{S.mat=id;sfx('tick');buzz(6);go('mat')};
@@ -4705,7 +4710,7 @@ R.mat=()=>{const m=matById(S.mat);
     :m.k==='post'?`<div class="glass mpost"><p>${esc2(m.t)}</p></div><div class="mact"><button class="btn main" data-mopen>${pic().ext}Открыть в чате</button></div>`
     :`<div class="mact"><button class="btn main" data-mopen>${pic().ext}Открыть</button><button class="btn glass" data-mshare>Поделиться</button></div>`;
   return `<div class="mathero" style="--p1:${m.c[0]};--p2:${m.c[1]}"><i class="fback"></i><span class="mbig ${m.k}">${m.k==='file'?`<b>${m.ext}</b><small>${m.size}</small>`:`<b>${(m.k==='post'?m.ch:m.dom)[0].toUpperCase()}</b>`}</span></div>
-    <h2 class="ftitle mtitle">${m.k==='post'?esc2(m.ch):esc2(m.t)}</h2><div class="fmeta">${m.k==='link'?`${m.dom} · ${m.min} мин чтения`:m.k==='post'?`Пост · ${m.when}`:`${m.size} · ${m.when}`}</div>${body}`};
+    <h2 class="ftitle mtitle">${m.k==='post'?esc2(m.ch):esc2(m.t)}</h2><div class="fmeta">${m.k==='link'?matMeta(m.dom,m.min&&`${m.min} мин чтения`):m.k==='post'?matMeta('Пост',m.when):matMeta(m.size,m.when)}</div>${body}`};
 const sumHTML=(m,anim)=>`<div class="msh">${pic().star}<b>Главное</b></div>${m.sum.map((s,i)=>`<p class="msl${anim?' pend':''}" data-si="${i}">${esc2(s)}</p>`).join('')}`;
 function bindMat(el){const m=matById(S.mat);
   $('[data-mopen]',el)&&($('[data-mopen]',el).onclick=()=>{if(m.k==='link'&&!m.read){m.read=1;const r=$('[data-mread]',el);r&&(r.textContent='Отметить непрочитанным')}toast(m.k==='file'?`Открываю ${m.t}`:'В прототипе ссылка не открывается')});
@@ -5137,7 +5142,7 @@ function fnShares(){const e=Object.entries(FSH),tot=e.reduce((s,[,v])=>s+v,0);
     <div class="fnlg">${[...e].sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<button class="fnlc${S.fcat===k?' on':''}" data-fcat="${k}" style="--c:${FCAT[k][1]}"><i></i>${FCAT[k][0]}<span>${Math.round(v/tot*100)}%</span></button>`).join('')}</div></div>`}
 const fnOps=()=>`<div class="glass spend">
     <div class="row"><div><small>Расходы</small><b id="spSum"></b></div>
-      <div class="seg" style="--n:3;--i:${S.fin};width:170px" id="finSeg"><i class="lamp"></i>${['День','Неделя','Месяц'].map((l,i)=>`<button class="${S.fin===i?'on':''}" data-fin="${i}">${l}</button>`).join('')}</div></div>
+      <div class="seg" style="--n:3;--i:${S.fin};width:204px" id="finSeg"><i class="lamp"></i>${['День','Неделя','Месяц'].map((l,i)=>`<button class="${S.fin===i?'on':''}" data-fin="${i}">${l}</button>`).join('')}</div></div>
     <svg viewBox="0 0 358 120" preserveAspectRatio="none" id="spC"></svg></div>
   ${fnShares()}<div id="fnHist">${fnHist()}</div>`;
 
@@ -5885,7 +5890,7 @@ function egMedia(){const c=BOOKS.find(b=>b.opened),last=SONGS.find(s=>s.id===EN.
   <div class="sylab">Книги<label class="sylink ezup">${eic().plus}Загрузить<input type="file" hidden data-eup></label></div>
   <div class="egshelf">${BOOKS.filter(b=>b!==c).sort((a,b)=>(b.mine||0)-(a.mine||0)||a.lv.localeCompare(b.lv)).map(bookCard).join('')}</div>
   <div class="sylab">Песни<small>текст и перевод</small></div>
-  <label class="glass syq ezsq2">${eic().search}<input id="egSq" placeholder="Название или ссылка YouTube" autocomplete="off"></label>
+  <label class="glass syq ezsq2">${eic().search}<input id="egSq" placeholder="Название или ссылка" aria-label="Название или ссылка YouTube" autocomplete="off"></label>
   <div class="glass ezsongs">${SONGS.map(s=>`<button class="ezsong" data-esong="${s.id}"><span class="ic" style="--c:#ff7aa8">${eic().music}</span><span><b>${s.t}</b><small>${s.a}</small></span>${s.fav?`<i class="ezfav">${eic().star}</i>`:''}</button>`).join('')}</div>`}
 
 /* ── Чат: превью разговора с Эммой ── */
@@ -7292,7 +7297,7 @@ function pnToday(){const done=PNSTEPS.filter(s=>s[1]==='done').length,song=PNSON
 
 const pnSongRows=()=>PNSONGS.filter(s=>(PN.filt==='all'||(PN.filt==='mine'?!s.b:s.b))&&(!PN.q||norm(s.t+' '+s.a).includes(norm(PN.q))));
 const pnSongRow=s=>`<button class="pnsong" data-pnsong="${s.id}">${pnCover(s)}<span><b>${s.t}</b><small>${s.a} · ${s.lv}</small><em>${s.h} · ${s.d}${s.p?` · <i class="${s.ok?'ok':''}">${s.p}</i>`:''}</em></span>${ic.chev.replace('<svg','<svg class="chev"')}</button>`;
-function pnSongs(){return `<div class="ezfind"><label class="glass syq">${pnI.search}<input id="pnQ" value="${esc2(PN.q)}" placeholder="Найти композицию" autocomplete="off"></label>
+function pnSongs(){return `<div class="ezfind"><label class="glass syq">${pnI.search}<input id="pnQ" value="${esc2(PN.q)}" placeholder="Найти" aria-label="Найти композицию" autocomplete="off"></label>
     <div class="ezmini">${[['all','Все'],['learn','Учебные'],['mine','Мои']].map(([k,l])=>`<button class="${PN.filt===k?'on':''}" data-pnf="${k}">${l}</button>`).join('')}</div></div>
   <div class="glass list pnsongs" id="pnSl">${pnSongRows().map(pnSongRow).join('')||'<div class="empty">Ничего не нашлось</div>'}</div>`}
 
@@ -7851,7 +7856,7 @@ function toggleDone(el,row,key){
   row.querySelector('.chk').setAttribute('aria-label',(nowDone?'Вернуть: ':'Выполнено: ')+row.querySelector('b').textContent);
   // счётчики и уровень свечения
   const doneN=list.filter((_,i)=>S.done.has(key(i))).length,left=list.length-doneN;
-  $('#agN',el).setAttribute('aria-label',`Выполнено ${doneN} из ${list.length}`);$('#agP',el).style.setProperty('--p',doneN/list.length);
+  $('#agN',el).setAttribute('aria-label',`Выполнено ${doneN} из ${list.length}`);$('#agP',el).style.setProperty('--p',doneN/list.length);$('#agD',el).textContent=`Дела ${doneN} из ${list.length}`;
   // перестановка после того, как зачёркивание прорисуется
   setTimeout(()=>{
     const items=[...$$('.ev,.nowl',box)],first=new Map(items.map(n=>[n,n.getBoundingClientRect().top]));
@@ -8594,6 +8599,6 @@ for(const t of ['focusin','focusout'])$('.screen[data-s="marnew"]').addEventList
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
 <script src="./glow/glow-navigation.js?v=4815c8d062"></script>
-<script src="./glow/glow-appearance.js?v=0ffc1d4842"></script>
+<script src="./glow/glow-appearance.js?v=81761fba54"></script>
 </body>
 </html>

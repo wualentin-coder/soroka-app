@@ -947,7 +947,24 @@
     #phone > .lg-fade {
       position: absolute; left: 0; right: 0; bottom: 0; z-index: 29; height: 164px;
       pointer-events: none; opacity: 0;
-      background: linear-gradient(180deg, transparent 0%, rgba(6, 6, 10, .13) 18%, rgba(6, 6, 10, .48) 38%, rgba(6, 6, 10, .78) 54%, rgba(6, 6, 10, .90) 72%, rgba(6, 6, 10, .94) 100%);
+      background: linear-gradient(180deg, transparent 0%, rgba(6, 6, 10, .13) 18%, rgba(6, 6, 10, .48) 38%, rgba(6, 6, 10, .80) 54%, rgba(6, 6, 10, .95) 72%, rgba(6, 6, 10, .99) 100%);
+    }
+    /* Так же содержимое уходит вверх, под островок, «Назад» и заголовок. Пока экран не прокручен, затемнения нет. */
+    #phone > .lg-top {
+      --edge: calc(var(--flow-top, 0px) + var(--flow-row, 50px));
+      position: absolute; left: 0; right: 0; top: 0; z-index: 7; height: calc(var(--edge) + 104px);
+      pointer-events: none; opacity: 0;
+      background: linear-gradient(180deg, rgba(6, 6, 10, .97) calc(var(--edge) + 44px), rgba(6, 6, 10, .88) calc(var(--edge) + 54px), rgba(6, 6, 10, .46) calc(var(--edge) + 74px), rgba(6, 6, 10, .13) calc(var(--edge) + 92px), transparent);
+    }
+    html[data-flow-web] #phone > .lg-top { position: fixed; }
+    /* На главных вкладках кнопок сверху нет: хватает короткого растворения у края. */
+    #phone > .head:not(.sub) ~ .lg-top {
+      height: calc(var(--edge) + 52px);
+      background: linear-gradient(180deg, rgba(6, 6, 10, .97) var(--edge), rgba(6, 6, 10, .80) calc(var(--edge) + 10px), rgba(6, 6, 10, .40) calc(var(--edge) + 26px), rgba(6, 6, 10, .12) calc(var(--edge) + 40px), transparent);
+    }
+    @supports not (animation-timeline: --lg-scroll) {
+      #phone > .lg-top { transition: opacity .2s; }
+      #phone[data-lg-scrolled] > .lg-top { opacity: 1; }
     }
     @supports (animation-timeline: --lg-scroll) {
       html[data-glow-release] #phone { timeline-scope: --lg-scroll; }
@@ -956,12 +973,15 @@
       #phone > .lg-fade {
         animation: lg-fade linear both; animation-timeline: --lg-scroll; animation-range: calc(100% - 96px) 100%;
       }
+      @keyframes lg-top { from { opacity: 0; } to { opacity: 1; } }
+      #phone > .lg-top { animation: lg-top linear both; animation-timeline: --lg-scroll; animation-range: 0 40px; }
       /* Заголовок «Ещё» уходит, когда под него заезжает список. */
       html[data-glow-release] #phone > .head.more-head:not(.sub) .tt {
         animation: lg-fade linear both; animation-timeline: --lg-scroll; animation-range: 0 36px;
       }
     }
-    #phone:is(.kbon, .cooking, .coding, .egfocus, .song-on, .enrun-on, .land, .assisting, .star-fan-open) > .lg-fade { display: none; }
+    #phone:is(.kbon, .cooking, .coding, .egfocus, .song-on, .enrun-on, .land, .assisting, .star-fan-open) > .lg-fade,
+    #phone:is(.cooking, .coding, .egfocus, .song-on, .enrun-on, .land, .assisting, .star-fan-open) > .lg-top { display: none; }
 
     /* iPhone и Telegram: рамка #phone уже поднята над полоской «домой», и панель прибавляла тот же отступ ещё раз.
        Нижние панели считаются от края экрана: 20 px на iPhone с полоской, 18 px без неё, над клавиатурой 16 px. */
@@ -979,6 +999,37 @@
     html[data-flow-web] #phone > :is(#ntool, .lbar, .mnbar) {
       bottom: calc(var(--flow-bar) + var(--kb, 0px)); left: calc(var(--flow-left) + 16px); right: calc(var(--flow-right) + 16px);
     }
+
+    /* Обложка товара и рецепта начинается от самого верха экрана, за островком. */
+    @media (max-width: 699px) {
+      /* Лишнее обрезает страница, а не #phone: он начинается ниже часов и срезал бы обложке верх.
+         overflow-clip-margin не подходит, его понимают не все Safari. */
+      html[data-flow-web], html[data-flow-web] body { overflow: clip; }
+      html[data-flow-web] #phone:not(.land) { overflow: visible; }
+      html[data-flow-web] #phone:not(.land) > main.screens > .screen:is([data-s="recipe"], [data-s="prod"]) {
+        --up: calc(var(--flow-top) + var(--flow-row)); top: calc(-1 * var(--up)); padding-top: calc(64px + var(--up));
+      }
+      html[data-flow-web] #phone:not(.land) > main.screens > .screen > .rhero { margin-top: calc(-64px - var(--up)); height: calc(330px + var(--up)); }
+      html[data-flow-web] #phone:not(.land) > main.screens > .screen > .phero { margin-top: calc(-64px - var(--up)); height: calc(320px + var(--up)); }
+    }
+    @media (min-width: 700px) {
+      html[data-flow-web] #phone > main.screens > .screen > :is(.rhero, .phero) { border-radius: 30px; }
+    }
+    /* Карандаш билета лежит на самом билете. */
+    #phone .tkwrap { position: relative; }
+    #phone .tked {
+      position: absolute; z-index: 6; top: 4px; right: 82px; width: 44px; height: 44px;
+      display: grid; place-items: center; color: var(--muted);
+    }
+    #phone .tkfirst > .tked { top: 38px; right: 2px; }
+    #phone .tked svg { width: 18px; height: 18px; }
+    #phone .tkwrap .tkk { padding-right: 34px; }
+    #phone .tkfirst .tkhb > b { padding-right: 28px; }
+
+    #phone .rqhd { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 10px; }
+    #phone .rqhd .fsl { margin: 0 8px; }
+    #phone .rqhd .btn { flex: none; height: 44px; padding-inline: 14px; gap: 8px; border-radius: 16px; font-size: 13.5px; }
+    #phone .rqhd .btn svg { width: 15px; height: 15px; }
 
     /* Полоска вкладки тянется к цели и собирается каплей, под значком едет мягкий свет. */
     @keyframes lg-drop {
@@ -1174,6 +1225,12 @@
       return node;
     };
     layer(phone, 'lg-fade');
+    layer(phone, 'lg-top');
+    if (!CSS.supports('animation-timeline', '--lg-scroll')) {
+      const mark = () => phone.toggleAttribute('data-lg-scrolled', phone.querySelector('main > .screen.on')?.scrollTop > 12);
+      phone.addEventListener('scroll', mark, { capture: true, passive: true });
+      new MutationObserver(mark).observe(phone.querySelector('#env'), { attributes: true, attributeFilter: ['data-tab'] });
+    }
 
     // Glass is a lens over the live background. Every surface shows a small copy of that background through bent rays:
     // the practice tiles are sampled here, all other cards, tiles and buttons are drawn on the GPU by optics() below.
@@ -1697,9 +1754,12 @@
         const from = tall ? limit(Math.floor((top - 320) / 128) * 128, 0, h) : 0;
         const to = tall ? limit(Math.ceil((top + innerHeight + 320) / 128) * 128, from, h) : h;
         pane.changed = pane.w !== w || pane.h !== h || pane.from !== from || pane.to !== to;
-        Object.assign(pane, { w, h, from, to, scale: tall ? Math.min(density, 2) : density });
+        // Chromium keeps a canvas of up to 128 × 129 pixels on the processor and then reads the whole sheet back for it,
+        // which stalls a phone for a tenth of a second. A small button gets enough pixels to stay on the GPU.
+        const sharp = w && h ? limit(Math.sqrt(ON_GPU / (w * h)), density, 8) : density;
+        Object.assign(pane, { w, h, from, to, scale: tall ? Math.min(density, 2) : sharp });
       };
-      const density = Math.min(devicePixelRatio || 1, android ? 2 : 3);
+      const density = Math.min(devicePixelRatio || 1, android ? 2 : 3), ON_GPU = 130 * 131;
       const paintPanes = (frame, only, still) => {
         if (!gpu || !modern() || !scene.canvas.dataset.ready) return;
         const list = [], tall = innerHeight;
@@ -1755,7 +1815,7 @@
         if (!gpu || !modern()) return false;
         let added = false;
         // Over the cover of a film or a recipe the buttons keep the plain glass: the picture shows through it.
-        const cover = phone.querySelector('main > .screen.on > :is(.fhero, .rhero)');
+        const cover = phone.querySelector('main > .screen.on > :is(.fhero, .rhero, .phero)');
         for (const root of phone.querySelectorAll('main > .screen.on, #head, #starFan, ' + BARS)) {
           if (cover && root.id === 'head') continue;
           for (const node of root.matches(GLASS) ? [root] : root.querySelectorAll(GLASS)) {
@@ -2375,6 +2435,7 @@
   function applySpeed(value) {
     speed = speedValue(value);
     const rate = speed / 100;
+    env.glowRate = rate;
     video.defaultPlaybackRate = rate;
     video.playbackRate = rate;
     for (const animation of env.getAnimations({ subtree: true })) {

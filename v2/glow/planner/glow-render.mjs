@@ -147,11 +147,13 @@ function queueBody(ctx) {
   const steps = job ? '<div class="glass rqst"><div class="rqsteps" style="--s:' + stage + '">' + STAGES.map((name, i) =>
     '<span class="' + (i < stage ? 'ok' : i === stage ? 'cur' : '') + '"><i></i>' + name + '</span>').join('')
     + '</div><small class="rqinfo">' + esc2(mediaText(job)) + '</small></div>' : '';
-  const controls = '<div class="rqctl">' + button('hold', held ? 'Продолжить очередь' : 'Пауза очереди', held ? sic().play : sic().pause, null, ready && (!!job || waiting.length > 0 || held))
-    + (managed ? button('cancel', armed === job.id ? 'Точно отменить?' : 'Отменить', sic().x, job.id, ready) : '') + '</div>';
+  const hold = button('hold', held ? 'Продолжить очередь' : 'Пауза очереди', held ? sic().play : sic().pause, null, ready && (!!job || waiting.length > 0 || held));
+  // Кнопки под карточкой относятся к текущему шоту, пауза очереди стоит у самой очереди.
   const jobPause = managed && ['paused', 'rendering'].includes(job.status)
-    ? '<div class="rqctl">' + button(job.status === 'paused' ? 'resume' : 'pause', job.status === 'paused' ? 'Продолжить задачу' : 'Пауза задачи',
-      job.status === 'paused' ? sic().play : sic().pause, job.id, ready) + '</div>' : '';
+    ? button(job.status === 'paused' ? 'resume' : 'pause', job.status === 'paused' ? 'Продолжить задачу' : 'Пауза задачи',
+      job.status === 'paused' ? sic().play : sic().pause, job.id, ready) : '';
+  const controls = managed ? '<div class="rqctl">' + jobPause
+    + button('cancel', armed === job.id ? 'Точно отменить?' : 'Отменить', sic().x, job.id, ready) + '</div>' : '';
   const rows = waiting.map((item, i) => '<div class="rw rqr" data-rq="' + item.id + '" style="--c:' + (item.app === 'ae' ? '#9b7bff' : '#ff8a3d') + '">'
     + '<span class="ic"><b>' + (item.app === 'ae' ? 'Ae' : 'K') + '</b></span><span><b' + (item.output ? ' title="' + esc2(item.output) + '"' : '')
     + '>' + esc2(item.name) + '</b><small>'
@@ -160,8 +162,8 @@ function queueBody(ctx) {
     + '" aria-label="Выше"' + (!ready || i === 0 ? ' disabled' : '') + '>' + sic().up
     + '</button><button type="button" class="ib" data-render-action="cancel" data-job="' + item.id + '" aria-label="Убрать"'
     + (ready ? '' : ' disabled') + '>' + sic().x + '</button></span></div>').join('');
-  return steps + controls + jobPause + (held ? '<div class="rqnote">Текущий рендер доработает, следующие ждут</div>' : '')
-    + '<div class="fsl">В очереди<span> · ' + waiting.length + '</span></div><div class="glass list" id="rqList">'
+  return steps + controls + (held ? '<div class="rqnote">Текущий рендер доработает, следующие ждут</div>' : '')
+    + '<div class="rqhd"><div class="fsl">В очереди<span> · ' + waiting.length + '</span></div>' + hold + '</div><div class="glass list" id="rqList">'
     + (rows || '<div class="empty">Сейчас в очереди ничего нет</div>') + '</div>';
 }
 

@@ -365,6 +365,9 @@ function updateAgendaProgress(screen, entries) {
   const completed = tasks.filter(item => item.record.done).length;
   $('#agN', screen)?.setAttribute('aria-label', `Выполнено ${completed} из ${tasks.length}`);
   $('#agP', screen)?.style.setProperty('--p', tasks.length ? completed / tasks.length : 0);
+  const count = $('#agD', screen);
+  // События в счёт не входят, поэтому число подписано. Без дел подписи нет.
+  if (count) count.textContent = tasks.length ? `Дела ${completed} из ${tasks.length}` : '';
 }
 
 const agendaPositions = agenda => new Map($$('[data-plan-entry]', agenda).map(row => [row, row.getBoundingClientRect().top]));
