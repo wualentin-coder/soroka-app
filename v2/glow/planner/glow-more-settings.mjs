@@ -9,7 +9,7 @@ const modes = [['digest', 'В сводке'], ['timed', 'По времени'], 
 const notifications = [['notifyShower', 'Душ'], ['notifyHabits', 'Привычки'], ['notifyEnglish', 'Английский'], ['notifySleep', 'Сон']];
 const times = [['digest', 'Утренняя сводка', '08:30'], ['digestEvening', 'Вечерний разбор', '21:00'],
   ['quietFrom', 'Тихие часы · с', '23:00'], ['quietTo', 'Тихие часы · до', '08:00']];
-const appearanceGroups = ['pal', 'bg', 'crt', 'mb', 'rim', 'motion', 'snd'];
+const appearanceGroups = ['pal', 'bg', 'glass', 'crt', 'mb', 'rim', 'motion', 'snd'];
 const button = (action, text) => `<button class="btn sm glass" data-more-setting-action="${action}">${text}</button>`;
 const choice = (title, key, items, value) => stLine(esc2(title),
   sseg(key, items.map(([id, name]) => [String(id), esc2(name)]), String(value))

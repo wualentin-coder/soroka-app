@@ -462,9 +462,15 @@ function updateVisibleAgenda(previous, date) {
     } else {
       $('.agc', body).replaceWith($('.agc', next.content));
     }
+    // The appearance layer may have put its glass canvas inside the card. It is not content.
+    const markup = node => {
+      const copy = node?.cloneNode(true);
+      copy?.querySelectorAll('.lg-pane').forEach(pane => pane.remove());
+      return copy?.innerHTML;
+    };
     for (const selector of ['.near', '.tix']) {
       const current = $(selector, body), nextPart = $(selector, next.content);
-      if (current?.innerHTML === nextPart?.innerHTML) continue;
+      if (markup(current) === nextPart?.innerHTML) continue;
       if (current && nextPart) current.replaceWith(nextPart);
       else if (current) current.remove();
       else if (nextPart) {

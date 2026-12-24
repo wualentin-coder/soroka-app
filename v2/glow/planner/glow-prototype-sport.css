@@ -145,7 +145,7 @@
 .glow-run-mini b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .glow-run-mini strong { font-size: 20px; font-variant-numeric: tabular-nums; }
 .glow-run-mini svg { width: 18px; height: 18px; }
-.phone:has(.glow-run-mini) .screen.on { padding-bottom: max(166px, calc(var(--safe-bottom, 0px) + 158px)); }
+.phone.has-run-mini .screen.on { padding-bottom: max(166px, calc(var(--safe-bottom, 0px) + 158px)); }
 .phone.kbon .glow-run-mini { display: none; }
 
 .prototype-sport-run .sprun.fin {

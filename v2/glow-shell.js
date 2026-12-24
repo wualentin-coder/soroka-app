@@ -15,6 +15,7 @@
     ['ice', 'Ice', ['#1d3a8a', '#3a7bd5', '#7fd1ff', '#eaf8ff']],
     ['violet', 'Violet', ['#3b1a8f', '#7b3fe4', '#b18cff', '#efe6ff']],
     ['citrus', 'Citrus', ['#4a5a00', '#9bbb00', '#e3ff4f', '#fbffe0']],
+    ['meadow', 'Meadow', ['#1c7f93', '#3a9a42', '#a8d03e', '#e6f3a6']],
     ['mono', 'Mono', ['#24242c', '#5f5f6c', '#c9c9d6', '#ffffff']]
   ];
   const BACKGROUNDS = [['light', 'Свет'], ['forms', 'Формы'], ['ellipse', 'Эллипсы'], ['caustic', 'Каустика']];

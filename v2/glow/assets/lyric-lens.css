@@ -1,4 +1,4 @@
-.phone:has(.screen.on[data-s="ensong"]) .dock { visibility: hidden; }
+.phone.song-on .dock { visibility: hidden; }
 .screen[data-s="ensong"] { overflow: hidden; padding-bottom: 24px; }
 
 .eg-song-view { display: grid; height: 100%; min-height: 0; gap: 8px; grid-template-rows: auto auto minmax(0,1fr) auto; }

@@ -872,6 +872,7 @@ export function prototypeWorkout({ request, refresh, lastWeight, watch, review }
   function compact(model, dispatch) {
     if (!model) {
       mini?.remove();
+      phone.classList.remove('has-run-mini');
       mini = compactState = compactAction = null;
       return;
     }
@@ -886,6 +887,7 @@ export function prototypeWorkout({ request, refresh, lastWeight, watch, review }
         if (button) void compactAction(button.dataset.mini);
       };
       phone.append(mini);
+      phone.classList.add('has-run-mini');
     }
     const phase = model.phase, slot = model.current;
     const state = [phase, model.paused, slot?.plan_exercise_id, slot?.set_index].join('|');

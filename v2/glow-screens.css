@@ -2288,6 +2288,7 @@ html[data-flow-skin=glow] .gw [data-pal="rose"]{--a1:#7a1846; --a2:#d6336c; --a3
 html[data-flow-skin=glow] .gw [data-pal="ice"]{--a1:#1d3a8a; --a2:#3a7bd5; --a3:#7fd1ff; --a4:#eaf8ff;}
 html[data-flow-skin=glow] .gw [data-pal="violet"]{--a1:#3b1a8f; --a2:#7b3fe4; --a3:#b18cff; --a4:#efe6ff;}
 html[data-flow-skin=glow] .gw [data-pal="citrus"]{--a1:#4a5a00; --a2:#9bbb00; --a3:#e3ff4f; --a4:#fbffe0;}
+html[data-flow-skin=glow] .gw [data-pal="meadow"]{--a1:#1c7f93; --a2:#3a9a42; --a3:#a8d03e; --a4:#e6f3a6;}
 html[data-flow-skin=glow] .gw [data-pal="mono"]{--a1:#24242c; --a2:#5f5f6c; --a3:#c9c9d6; --a4:#ffffff;}
 html[data-flow-skin=glow] .gw .bgf,html[data-flow-skin=glow] .gw .bge,html[data-flow-skin=glow] .gw .bgc{position:absolute;inset:0;opacity:0;transition:opacity 1.4s ease;pointer-events:none}
 html[data-flow-skin=glow] .gw .bgf .fl{position:absolute;left:50%;top:47%;width:560px;height:560px;margin:-280px 0 0 -280px;border-radius:50%;

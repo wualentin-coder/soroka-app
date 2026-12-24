@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link rel="preload" as="script" href="./glow/planner/bridge.js">
-<link rel="modulepreload" href="./glow/planner/glow-plan.mjs?v=b35c0b9d5d">
+<link rel="modulepreload" href="./glow/planner/glow-plan.mjs?v=e774d3e786">
 <link rel="modulepreload" href="./glow/planner/runtime-session.js">
 <link rel="modulepreload" href="./glow/planner/planner-runtime.mjs">
 <link rel="modulepreload" href="./glow/planner/planner-model.mjs">
@@ -53,8 +53,11 @@
 <link rel="modulepreload" href="./glow/planner/practice/flow-ui/sensory-feedback.js">
 <link rel="modulepreload" href="./glow/planner/practice/flow-ui/dialog-header.js">
 <title>Flow · Glow</title>
+<link rel="icon" href="./glow/assets/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="./glow/assets/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Flow">
 <link href="./glow/assets/manrope.css" rel="stylesheet">
-<link href="./glow/assets/lyric-lens.css?v=5ea6eec582" rel="stylesheet">
+<link href="./glow/assets/lyric-lens.css?v=d94ba93c6c" rel="stylesheet">
 <script src="./glow/assets/lyric-lens.js?v=985cc95c79" defer></script>
 <style>
 /* ── Flow · Glow · v2 ─────────────────────────────────────────────
@@ -137,7 +140,7 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 /* в разделах «Сохранённого» поиск стоит в шапке, справа от «Назад»: шапка пропускает нажатия к полю */
 .head.sub{pointer-events:none}
 .head.sub .ib{pointer-events:auto}
-.screen[data-s="savedCat"]:has(> .srow:first-child){padding-top:2px}
+.screen.srow-first{padding-top:2px}
 .screen[data-s="savedCat"] > .srow:first-child{margin-left:56px;min-height:48px}
 .screen[data-s="savedCat"] > .srow:first-child .search{height:48px;border-radius:18px}
 .screen[data-s="savedCat"] > .srow:first-child .ib{width:48px;height:48px;border-radius:18px}
@@ -734,7 +737,7 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .hvsug{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:10px 16px 2px;max-height:0;opacity:0;transition:max-height .35s var(--ease),opacity .25s;
   -webkit-mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}
 .hvsug::-webkit-scrollbar{display:none}
-.screen:has(#hv:focus) .hvsug{max-height:60px;opacity:1}
+.hvbox.typing + .hvsug{max-height:60px;opacity:1}
 .hvs{height:32px;padding:0 12px;font-size:12.5px}
 /* время — тонкая строка переключателей */
 .rtime{display:flex;align-items:center;gap:4px;margin:12px 2px 0;color:var(--faint)}
@@ -1418,7 +1421,7 @@ html[data-glow-android] #fsscrim{background:color-mix(in srgb,var(--ink) 86%,tra
 .phone.marnewing #mnbar{opacity:1;pointer-events:auto;transform:none}
 .phone.marnewing.kbon #mnbar{display:none}
 @media(pointer:coarse) and (max-height:580px){
-  .phone.marnewing:has(.screen[data-s="marnew"] input:focus) #mnbar{display:none}
+  .phone.marnewing.mntyping #mnbar{display:none}
 }
 .phone.marnewing .dock{transform:translateY(140%);opacity:0;pointer-events:none}
 .phone .screen[data-s="marnew"]{padding-bottom:calc(var(--kb) + 120px)}
@@ -2102,7 +2105,6 @@ input[type=range]{width:100%;accent-color:var(--a3)}
 .nrout code{display:block;margin-top:3px;font:600 12.5px ui-monospace,Menlo,Consolas,monospace;color:var(--text);word-break:break-all}
 
 /* в разделах «Ещё» с вкладками капсула стоит в шапке вместо названия — между «Назад» и «+» */
-.screen.sub:has(> .srow.hsrow:first-child){padding-top:2px}
 .screen.sub > .srow.hsrow:first-child{margin:0 56px;min-height:48px}
 .screen.sub > .srow.hsrow:first-child + *{margin-top:14px}
 /* в шапке капсула занимает всё место между «Назад» и «+»; без «+» — до правого края */
@@ -2552,6 +2554,7 @@ input[type=range]{width:100%;accent-color:var(--a3)}
 [data-pal="ice"]{ --a1:#1d3a8a; --a2:#3a7bd5; --a3:#7fd1ff; --a4:#eaf8ff; }
 [data-pal="violet"]{ --a1:#3b1a8f; --a2:#7b3fe4; --a3:#b18cff; --a4:#efe6ff; }
 [data-pal="citrus"]{ --a1:#4a5a00; --a2:#9bbb00; --a3:#e3ff4f; --a4:#fbffe0; }
+[data-pal="meadow"]{ --a1:#1c7f93; --a2:#3a9a42; --a3:#a8d03e; --a4:#e6f3a6; }
 [data-pal="mono"]{ --a1:#24242c; --a2:#5f5f6c; --a3:#c9c9d6; --a4:#ffffff; }
 
 /* ── фоны по видео из библии: свет (пятна), формы (тёмные объёмы и световой шов), эллипсы (дыхание), каустика (световые петли) ── */
@@ -3371,7 +3374,7 @@ html[data-glow-release][data-glow-android] .islx{height:auto;min-height:84px;pad
 .star .ssh{mix-blend-mode:screen}
 .phone.calm .star svg,.phone.calm .star .rays{animation:none}
 </style>
-<script src="./glow/glow-android.js?v=2d4e45a541"></script>
+<script src="./glow/glow-android.js?v=706ee2b684"></script>
 <script>
 if ("serviceWorker" in navigator && !document.documentElement.hasAttribute("data-flow-offline-shell")) {
   let timer;
@@ -3393,7 +3396,7 @@ if ("serviceWorker" in navigator && !document.documentElement.hasAttribute("data
 </script>
 </head>
 <body>
-<script src="./glow/glow-plan-boot.js?v=b35c0b9d5d"></script>
+<script src="./glow/glow-plan-boot.js?v=e774d3e786"></script>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <filter id="glow-card-smear" x="-45%" y="-8%" width="190%" height="116%" color-interpolation-filters="sRGB"><feGaussianBlur id="glow-card-radius" stdDeviation="0 0"/></filter>
@@ -3569,7 +3572,7 @@ if ("serviceWorker" in navigator && !document.documentElement.hasAttribute("data
 <aside class="panel">
   <h2>Flow · Glow</h2>
   <p>Нижняя панель: «План · Сохранённое · ★ · Занятия · Ещё». В «Занятиях» три плашки сверху переключают Спорт, Английский и Пианино. Из «Ещё» открываются «Финансы» и «Рендер». CRT только на плашках таймера, баланса и рендера.</p>
-  <div class="prow"><span>Палитра</span><div class="pseg" id="pal"><button class="on" data-v="ember">Ember</button><button data-v="abyss">Abyss</button><button data-v="signal">Signal</button><button data-v="aurora">Aurora</button><button data-v="rose">Rose</button><button data-v="ice">Ice</button><button data-v="violet">Violet</button><button data-v="citrus">Citrus</button><button data-v="mono">Mono</button></div></div>
+  <div class="prow"><span>Палитра</span><div class="pseg" id="pal"><button class="on" data-v="ember">Ember</button><button data-v="abyss">Abyss</button><button data-v="signal">Signal</button><button data-v="aurora">Aurora</button><button data-v="rose">Rose</button><button data-v="ice">Ice</button><button data-v="violet">Violet</button><button data-v="citrus">Citrus</button><button data-v="meadow">Meadow</button><button data-v="mono">Mono</button></div></div>
   
   <div class="prow"><span>Фон</span><div class="pseg" id="bg"><button class="on" data-v="light">Свет</button><button data-v="forms">Формы</button><button data-v="ellipse">Эллипсы</button><button data-v="caustic">Каустика</button></div></div>
   <div class="prow"><span>Спорт · скелет</span><div class="pseg" id="skel"><button class="on" data-v="glow">Свечение</button><button data-v="thin">Тонкий</button><button data-v="dots">Суставы</button><button data-v="volume">Объём</button></div></div>
@@ -3583,6 +3586,7 @@ if ("serviceWorker" in navigator && !document.documentElement.hasAttribute("data
   <div class="prow"><span>Движение<b id="sysNote" style="font-weight:500"></b></span><div class="pseg" id="motion"><button class="on" data-v="full">Полное</button><button data-v="calm">Меньше</button></div></div>
   <div class="prow"><span>Звук и вибрация</span><div class="pseg" id="snd"><button class="on" data-v="1">Вкл</button><button data-v="0">Выкл</button></div></div>
   <div class="prow"><span>Моушн-блюр переходов</span><div class="pseg" id="mb"><button data-v="0">Выкл</button><button class="on" data-v="1">Вкл</button><button data-v="2">Сильно</button></div></div>
+  <div class="prow"><span>Стекло</span><div class="pseg" id="glass"><button class="on" data-v="new">Новое</button><button data-v="old">Прежнее</button></div></div>
   <div class="prow"><span>Перелив края плашек</span><div class="pseg" id="rim"><button class="on" data-v="1">Вкл</button><button data-v="0">Выкл</button></div></div>
 </aside>
 
@@ -4366,6 +4370,7 @@ function recipesOverview(){
   <div class="rgrid" id="rgrid">${recGrid()}</div>`}
 function bindRecipes(el){
   const grid=$('#rgrid',el),hv=$('#hv',el),box=$('#hvbox',el),sug=$('#hvsug',el);
+  for(const t of ['focus','blur'])hv.addEventListener(t,()=>box.classList.toggle('typing',t==='focus'));
   // сетка перестраивается без скачков: оставшиеся карточки переезжают (FLIP), новые проявляются
   const regrid=()=>{const first=new Map($$('[data-rec]',grid).map(c=>[c.dataset.rec,c.getBoundingClientRect()]));
     grid.innerHTML=recGrid();instantRimgs(grid);
@@ -5282,6 +5287,8 @@ let SIC0;const sic=()=>SIC0||(SIC0={
 
 const syChev=()=>ic.chev.replace('<svg','<svg class="chev"');
 const sw=(on,attr)=>`<button class="sysw${on?' on':''}" ${attr} role="switch" aria-checked="${!!on}"></button>`;
+/* Подпись кнопки: последним узлом может стоять canvas со стеклом */
+const lastText=b=>[...b.childNodes].findLast(n=>n.nodeName!=='CANVAS');
 const sseg=(id,list,cur)=>{const i=list.findIndex(([v])=>v===cur);return `<div class="seg syseg" data-sseg="${id}" style="--n:${list.length};--i:${Math.max(0,i)}"><i class="lamp"></i>${list.map(([v,l])=>`<button class="${v===cur?'on':''}" data-v="${v}">${l}</button>`).join('')}</div>`};
 const gauge=(k,v,l,c)=>`<div class="syg" style="--c:${c||'var(--a3)'}"><span class="fnring"><svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="24" class="bg"/><circle cx="28" cy="28" r="24" class="fg" pathLength="100" stroke-dasharray="${v} 100" data-gk="${k}"/></svg><b data-gv="${k}">${v}%</b></span><small>${l}</small></div>`;
 function gaugeSet(el,k,v){const c=$(`[data-gk="${k}"]`,el),b=$(`[data-gv="${k}"]`,el);if(!c)return;c.setAttribute('stroke-dasharray',`${v} 100`);b.textContent=v+'%'}
@@ -5376,7 +5383,7 @@ function bindRender(el){
   bindCaps(el,'data-rt',k=>{const o=RTAB.map(x=>x[0]),dir=o.indexOf(k)>o.indexOf(S.rt)?1:-1;S.rt=k;rSwap(el,dir)});bindRBody(el);
   el.onclick=e=>{const t=e.target;let b;
     if(t.closest('#rqPause')){S.rpause=S.rpause?0:1;sfx('tick');buzz(8);$('#rjS',el).textContent=S.rpause?'очередь на паузе':'≈ 6 мин';const bd=$('#rBody',el);bd.innerHTML=rBody();if(!S.rpause&&!RJ.total&&RQ.length)rNextJob();rPaintJob();toast(S.rpause?'Очередь на паузе':'Очередь продолжена');return}
-    if(b=t.closest('#rqCancel')){if(!b.dataset.arm){b.dataset.arm=1;b.classList.add('arm');b.lastChild.textContent='Точно отменить?';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.classList.remove('arm');b.lastChild.textContent='Отменить'}},2600);return}
+    if(b=t.closest('#rqCancel')){if(!b.dataset.arm){b.dataset.arm=1;b.classList.add('arm');lastText(b).textContent='Точно отменить?';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.classList.remove('arm');lastText(b).textContent='Отменить'}},2600);return}
       toast(`Отменено · ${RJ.t}`);rNextJob();return}
     if(b=t.closest('[data-rqup]')){const i=RQ.findIndex(j=>j.id===b.dataset.rqup);if(i>0){[RQ[i-1],RQ[i]]=[RQ[i],RQ[i-1]];flipSwap($('#rqList',el),RQ.map(rqRow).join(''),'data-rq');sfx('tick')}return}
     if(b=t.closest('[data-rqx]')){const i=RQ.findIndex(j=>j.id===b.dataset.rqx),r=b.closest('[data-rq]');RQ.splice(i,1);
@@ -5637,9 +5644,9 @@ function bindVPN(el){vpCurve(el);
   el.onclick=e=>{const t=e.target;let b;
     if(b=t.closest('[data-vxr]')){const L=VP.ex[S.vex||'vpn'];L.splice(L.indexOf(b.dataset.vxr),1);fnRowOut(b.closest('[data-vx]'),()=>flipSwap($('#vpExs',el),vpEx(),'data-vx'));return}
     if(b=t.closest('[data-vkc]')){toast('Скопировано. В Happ или Incy: «+» → «Вставить из буфера»');return}
-    if(b=t.closest('[data-vkd]')){if(!b.dataset.arm){b.dataset.arm=1;b.classList.add('arm');b.lastChild.textContent='Точно удалить?';return}
+    if(b=t.closest('[data-vkd]')){if(!b.dataset.arm){b.dataset.arm=1;b.classList.add('arm');lastText(b).textContent='Точно удалить?';return}
       const r=b.closest('[data-vk]'),k=VP.keys.find(x=>x.id===r.dataset.vk);VP.keys.splice(VP.keys.indexOf(k),1);fnRowOut(r,()=>{r.remove()});toast(`Ключ «${k.t}» удалён`);return}
-    if(t.closest('#vpRe')){const b2=t.closest('#vpRe');b2.disabled=true;b2.lastChild.textContent='Перезапускаю…';setTimeout(()=>{b2.disabled=false;b2.lastChild.textContent='Перезапустить VPN';toast('VPN перезапущен · 3 с простоя')},1800);return}
+    if(t.closest('#vpRe')){const b2=t.closest('#vpRe');b2.disabled=true;lastText(b2).textContent='Перезапускаю…';setTimeout(()=>{b2.disabled=false;lastText(b2).textContent='Перезапустить VPN';toast('VPN перезапущен · 3 с простоя')},1800);return}
     if(b=t.closest('[data-vk]')){if(t.closest('.sysw,.rdx'))return;S.vko=S.vko===b.dataset.vk?null:b.dataset.vk;$$('[data-vk]',el).forEach(r=>r.classList.toggle('open',r.dataset.vk===S.vko))}}}
 function openNewKey(){const K={t:'',ic:'phone'};
   const html=`<div class="syh">Новый ключ<small>Отдельный на каждое устройство — его можно отключить, не трогая остальные</small></div>
@@ -5666,6 +5673,7 @@ const STP={
   look:{t:'Оформление',i:'sun',c:'#ff8a5c',v:()=>(PALS.find(x=>x[0]===sideVal('pal'))||[0,''])[1],
     h:()=>`<div class="glass list stv">${stLine('Палитра',`<span class="stpal">${PALS.map(([k,l,c])=>`<button data-stpal="${k}" class="${sideVal('pal')===k?'on':''}" style="--c:${c}" aria-label="${l}" title="${l}"></button>`).join('')}</span>`)}
       ${stLine('Фон',sseg('bg',[['light','Свет'],['forms','Формы'],['ellipse','Эллипсы'],['caustic','Каустика']],sideVal('bg')))}
+      ${stLine('Стекло',sseg('glass',[['new','Новое'],['old','Прежнее']],sideVal('glass')))}
       ${stLine('CRT на плашках',sseg('crt',[['0','Выкл'],['.6','Мягко'],['1','Сильно']],sideVal('crt')))}
       ${stLine('Моушн-блюр переходов',sseg('mb',[['0','Выкл'],['1','Вкл'],['2','Сильно']],sideVal('mb')).replace('data-sseg=', 'role="group" aria-label="Моушн-блюр переходов" data-sseg='))}
       ${stLine('Перелив края плашек',sw(sideVal('rim')==='1','data-stsw="rim" aria-label="Перелив края плашек"'))}
@@ -5928,7 +5936,7 @@ function bindPhr(el){const pl=()=>flipSwap($('#egPl',el),ePh().map(eProw).join('
   el.onclick=e=>{const t=e.target;let x;
     if(x=t.closest('[data-esay]')){say(x.dataset.esay);return}
     if(x=t.closest('[data-epf]')){EN.pf=x.dataset.epf;$$('[data-epf]',el).forEach(q=>q.classList.toggle('on',q===x));pl();return}
-    if(x=t.closest('[data-ephd]')){if(!x.dataset.arm){x.dataset.arm=1;x.classList.add('arm');x.lastChild.textContent='Точно?';return}PH.splice(PH.findIndex(p=>p.id===x.dataset.ephd),1);fnRowOut(x.closest('[data-eph]'),pl);toast('Фраза удалена');return}
+    if(x=t.closest('[data-ephd]')){if(!x.dataset.arm){x.dataset.arm=1;x.classList.add('arm');lastText(x).textContent='Точно?';return}PH.splice(PH.findIndex(p=>p.id===x.dataset.ephd),1);fnRowOut(x.closest('[data-eph]'),pl);toast('Фраза удалена');return}
     if(x=t.closest('[data-eph]')){if(t.closest('.rdx'))return;EN.po=EN.po===x.dataset.eph?null:x.dataset.eph;$$('[data-eph]',el).forEach(r=>r.classList.toggle('open',r.dataset.eph===EN.po))}}}
 R.enprog=()=>{const days=Array.from({length:28},(_,i)=>i===27?18:Math.round(Math.max(0,(Math.sin(i*1.3)+1)*14+(i%7===6?-10:0))));const mx=Math.max(...days);
   return `<div class="glass syres egmet"><div><b>${EN.streak}</b><small>дней подряд</small></div><div><b>${fmt(EN.words.known)}</b><small>слов знаю</small></div><div><b>${PH.filter(p=>p.learned).length}</b><small>фраз закреплено</small></div></div>
@@ -6423,7 +6431,7 @@ function egVideo(){openSy(`<div class="syh">Видео с YouTube<small>Урок
   $('#evGo',s).onclick=()=>{closeSy();toast('Открываем упражнение…');EN.song=SONGS[0];setTimeout(()=>egRun('lyrics'),400)}})}
 
 /* ══ Островок · Ассистент · Фоны ══ */
-const PALS=[['ember','Ember','#ff8a1f'],['abyss','Abyss','#3fa2ff'],['signal','Signal','#5dff7e'],['aurora','Aurora','#2ec4b6'],['rose','Rose','#ff7aa8'],['ice','Ice','#7fd1ff'],['violet','Violet','#b18cff'],['citrus','Citrus','#e3ff4f'],['mono','Mono','#d6d6e0']];
+const PALS=[['ember','Ember','#ff8a1f'],['abyss','Abyss','#3fa2ff'],['signal','Signal','#5dff7e'],['aurora','Aurora','#2ec4b6'],['rose','Rose','#ff7aa8'],['ice','Ice','#7fd1ff'],['violet','Violet','#b18cff'],['citrus','Citrus','#e3ff4f'],['meadow','Meadow','#a8d03e'],['mono','Mono','#d6d6e0']];
 const STARG='<svg viewBox="0 0 100 100"><path fill="currentColor" d="M50 2C53 36 64 47 98 50C64 53 53 64 50 98C47 64 36 53 2 50C36 47 47 36 50 2Z"/></svg>';
 
 /* ── островок: одна чёрная капсула в строке статуса; состояние приходит от владельца процесса ── */
@@ -7588,13 +7596,15 @@ $('#hAct').onclick=()=>{
 
 /* ── поведение экранов после отрисовки ── */
 function curve(svg,pts,peak){
-  const W=358,H=+svg.getAttribute('viewBox').split(' ')[3],pad=18,max=Math.max(...pts);
+  // На широком экране координаты идут по реальной ширине: иначе точки и свечение растягиваются в полосы.
+  const W=innerWidth<700?358:Math.max(358,Math.round(svg.getBoundingClientRect().width)),H=+svg.getAttribute('viewBox').split(' ')[3],pad=18*W/358,max=Math.max(...pts),dense=pts.length>32;
+  if(W!==358||svg.dataset.wide){svg.dataset.wide='1';svg.setAttribute('viewBox',`0 0 ${W} ${H}`)}
   const xy=pts.map((v,i)=>[pad+i*(W-2*pad)/(pts.length-1),H-14-(v/max)*(H-36)]);
   let d=`M${xy[0][0]},${xy[0][1]}`;for(let i=1;i<xy.length;i++){const[x0,y0]=xy[i-1],[x1,y1]=xy[i],cx=(x0+x1)/2;d+=` C${cx},${y0} ${cx},${y1} ${x1},${y1}`}
   const pk=peak??pts.indexOf(max);
-  svg.innerHTML=xy.map(([x,y])=>`<line x1="${x}" x2="${x}" y1="${y}" y2="${H}" stroke="rgba(255,255,255,.07)"/>`).join('')+
-    `<path class="ln" d="${d}" fill="none" stroke="url(#lg)" stroke-width="3" filter="url(#glow)" vector-effect="non-scaling-stroke"/>`+
-    xy.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${i===pk?6.5:3.5}" fill="${i===pk?'#fff':'var(--a3)'}" filter="url(#glowd)"/>`).join('');
+  svg.innerHTML=(dense?[]:xy).map(([x,y])=>`<line x1="${x}" x2="${x}" y1="${y}" y2="${H}" stroke="rgba(255,255,255,.07)"/>`).join('')+
+    `<path class="ln" d="${d}" fill="none" stroke="url(#lg)" stroke-width="3" filter="url(#glow)" vector-effect="non-scaling-stroke"${W>358?` style="stroke-dasharray:${W*3};stroke-dashoffset:${W*3}"`:''}/>`+
+    xy.map(([x,y],i)=>dense&&i!==pk?'':`<circle cx="${x}" cy="${y}" r="${i===pk?6.5:3.5}" fill="${i===pk?'#fff':'var(--a3)'}" filter="url(#glowd)"/>`).join('');
 }
 const fmt=n=>n.toLocaleString('ru-RU').replace(/ /g,' ');
 function after(id,el){
@@ -8536,16 +8546,30 @@ pseg('out',v=>homeSet(v==='home'));
 pseg('asc',v=>{if(S.sub)pop();setTimeout(()=>asStart(+v),S.sub?450:0)});
 pseg('crt',v=>phone.style.setProperty('--crt',v));
 pseg('mb',v=>mbK=+v);
+pseg('glass',v=>phone.dataset.glass=v);
 pseg('rim',v=>phone.classList.toggle('rim-off',v==='0'));
 pseg('snd',v=>{SND.on=v==='1';if(SND.on)sfx('tick')});
 pseg('motion',v=>{reduce=v==='calm';phone.classList.toggle('calm',reduce)});
 if(sysReduce)$('#sysNote').textContent=' · в системе включено «меньше движения»';
 $('#gr').oninput=e=>{phone.style.setProperty('--grain',e.target.value/100);$('#gv').textContent=e.target.value};
 
+/* Состояние экрана — классом. :has() на .phone и .screen перепроверял всё дерево
+   при каждой вставке и смене фокуса: до половины стилей перехода между вкладками. */
+function markScreen(s){
+  const first=s.firstElementChild;
+  s.classList.toggle('srow-first',!!first&&first.classList.contains('srow')&&(s.dataset.s==='savedCat'||first.classList.contains('hsrow')));
+  s.classList.toggle('has-deck',!!s.querySelector('#deck'));
+}
+const screenMarks=new MutationObserver(list=>new Set(list.map(m=>m.target)).forEach(markScreen));
+$$('main > .screen').forEach(s=>{screenMarks.observe(s,{childList:true});markScreen(s)});
+const songScreen=$('.screen[data-s="ensong"]');
+new MutationObserver(()=>phone.classList.toggle('song-on',songScreen.classList.contains('on'))).observe(songScreen,{attributes:true,attributeFilter:['class']});
+for(const t of ['focusin','focusout'])$('.screen[data-s="marnew"]').addEventListener(t,e=>phone.classList.toggle('mntyping',t==='focusin'&&e.target.matches('input')));
+
 /* старт */
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
 <script src="./glow/glow-navigation.js?v=4815c8d062"></script>
-<script src="./glow/glow-appearance.js?v=c38d0f4103"></script>
+<script src="./glow/glow-appearance.js?v=729f301666"></script>
 </body>
 </html>

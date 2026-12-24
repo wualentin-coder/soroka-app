@@ -14,7 +14,6 @@ export function connectGlowAssistant({ upcoming, openRecord, openDocument, openN
   hints.setAttribute('aria-label', 'Подсказки');
   hints.hidden = true;
   let generation = 0, capture = 'idle', opener, speech, adding = false, clearTimer;
-  let holdSource = null, holdStartedAt = 0;
   let attachments = [], lastSpeech = '', rest = null;
   const native = () => window.SorokaAndroid;
   const nativePopup = () => native()?.assistantPopup?.() === true;
@@ -552,17 +551,12 @@ export function connectGlowAssistant({ upcoming, openRecord, openDocument, openN
     else if (recording()) finishVoice();
     else close();
   };
-  bindAssistantHold(star, () => AS.state !== 'think' && !adding && !phone.classList.contains('star-fan-open'));
-  connectStarFan({
-    star, phone, openNote, navigationReady,
-    canHandoffFromVoice: () => holdSource === star && AS.state === 'listen' && !AS.locked
-      && Date.now() - holdStartedAt < 1200 && !heard.textContent.trim(),
-    cancelVoice: () => close(false, false),
-  });
+  // Inside Flow the star opens quick access. It stays the assistant's own control in the external popup
+  // and while a conversation started from the island is on screen.
+  bindAssistantHold(star, () => nativePopup() && AS.state !== 'think' && !adding);
+  connectStarFan({ star, phone, openNote, navigationReady, ready: () => AS.state === 'off' && !nativePopup() });
   asHoldStart = (source = island) => {
     if (AS.state === 'think' || adding || phone.classList.contains('star-fan-open')) return;
-    holdSource = source;
-    holdStartedAt = Date.now();
     open(source);
     if (!recording()) startVoice();
     if (!recording() || AS.locked) return;

@@ -48,7 +48,7 @@
     }
     /* Экран с колодой (Фильмы) едет по частям. Когда анимация заканчивается, WebView
        пересобирает их слои и на один кадр теряет «Смотреть», «+» и марафоны. Слои постоянные. */
-    #phone main > .screen:has(#deck) > * { will-change: transform, opacity; }
+    #phone main > .screen.has-deck > :nth-child(n) { will-change: transform, opacity; }
     .phone .dock {
       background: linear-gradient(172deg, rgba(255, 255, 255, .13) 0%, rgba(13, 16, 25, .82) 38%, rgba(8, 10, 17, .90) 100%);
     }

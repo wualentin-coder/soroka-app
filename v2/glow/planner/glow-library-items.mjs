@@ -60,7 +60,7 @@ export function adoptLibraryItems(snapshot) {
 
 const fileStyles = document.createElement('style');
 fileStyles.textContent = `
-  .live-file { position:fixed;inset:0;z-index:500;display:flex;flex-direction:column;background:#161018;color:var(--text);font:600 15px Manrope,sans-serif; }
+  .live-file { position:fixed;inset:0;z-index:500;padding:var(--flow-top,0px) var(--flow-right,0px) var(--flow-bottom,0px) var(--flow-left,0px);display:flex;flex-direction:column;background:#161018;color:var(--text);font:600 15px Manrope,sans-serif; }
   .live-file > header { display:flex;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid #ffffff24; }
   .live-file > header strong { flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
   .live-file-close { border:0;border-radius:16px;padding:10px;background:#ffffff1c;color:inherit;font:inherit; }

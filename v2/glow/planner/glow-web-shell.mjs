@@ -29,15 +29,25 @@ function preventZoom() {
 
 function connectTelegram(tg, root) {
   const supported = version => typeof tg.isVersionAtLeast !== 'function' || tg.isVersionAtLeast(version);
+  const pixels = value => Math.max(0, Number(value) || 0) + 'px';
+  // The device cutout and Telegram's own buttons are two separate rows. Clients can
+  // report either one late or as zero, so CSS adds them up and keeps a floor for each.
   const syncInsets = () => {
     const safe = tg.safeAreaInset || {};
     const content = tg.contentSafeAreaInset || {};
     for (const side of ['top', 'bottom', 'left', 'right']) {
-      const pixels = Math.max(0, Number(safe[side]) || 0) + Math.max(0, Number(content[side]) || 0);
-      root.style.setProperty('--flow-inset-' + side, pixels + 'px');
+      root.style.setProperty('--flow-safe-' + side, pixels(safe[side]));
+      root.style.setProperty('--flow-content-' + side, pixels(content[side]));
     }
     root.toggleAttribute('data-flow-fullscreen', !!tg.isFullscreen);
   };
+  const { width = 0, height = 0 } = window.screen || {};
+  root.toggleAttribute('data-flow-notch', tg.platform === 'ios' && Math.min(width, height) < 500 && Math.max(width, height) >= 812);
+  tg.onEvent?.('fullscreenChanged', () => {
+    for (const name of ['web_app_request_safe_area', 'web_app_request_content_safe_area']) {
+      try { window.Telegram.WebView?.postEvent?.(name); } catch { /* optional */ }
+    }
+  });
   for (const name of ['safeAreaChanged', 'contentSafeAreaChanged', 'fullscreenChanged', 'fullscreenFailed', 'viewportChanged']) {
     tg.onEvent?.(name, syncInsets);
   }
@@ -101,7 +111,9 @@ function edgeSwipe(canBack, back) {
 
 export function connectGlowWeb({state, openTab}) {
   const root = document.documentElement;
-  const tg = window.Telegram?.WebApp?.initData ? window.Telegram.WebApp : null;
+  // Some launch buttons carry no initData. Telegram still draws its controls over the page.
+  const host = window.Telegram?.WebApp;
+  const tg = host && (host.initData || (host.platform && host.platform !== 'unknown')) ? host : null;
   if (!tg && window.SorokaAndroid) return; // The native app dispatches its own Back.
   root.dataset.flowWeb = 'true';
   preventZoom();
@@ -118,7 +130,7 @@ export function connectGlowWeb({state, openTab}) {
   const button = tg && connectTelegram(tg, root);
   const phone = document.querySelector('#phone');
   const tabs = ['plan'];
-  const layer = () => phone.classList.contains('assisting') ||
+  const layer = () => phone.matches('.assisting, .star-fan-stay') ||
     phone.querySelector('[role="dialog"].on, #imenu.on, #isl.open, dialog[open]');
   const canBack = () => !!(state().sub || state().tab !== 'plan' || layer());
   let shown = false;
