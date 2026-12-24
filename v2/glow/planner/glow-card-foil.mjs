@@ -2,6 +2,8 @@ import { auraModel, auraOf, epicOf, tierName, formName } from './glow-plants-epi
 export { auraOf, epicOf, tierName, formName };
 import { softwareGL } from './glow-plants-light.mjs';
 import { FACES, MATTERS, SHAPES, GLASS, STRIDE, plantModel } from './glow-plant-model.mjs';
+import { toonModel } from './glow-plant-toon.mjs';
+import { isToon } from './glow-plants-toon.mjs';
 
 // Карточка растения одним холстом: голографическая рамка, в ней окно в коробочку, внутри объёмное растение.
 // Взгляд поворачивается вместе с карточкой, поэтому края окна закрывают растение, а стены видны сбоку.
@@ -365,6 +367,28 @@ void main(){
   }
   alpha=clamp(alpha,0.,1.);gl_FragColor=vec4(clamp(color,0.,1.)*alpha,alpha);
 }`];
+// Рисованное растение: мягкий пластилиновый свет, блик на горшке. Движение у него то же, что у стеклянного.
+const TOON = [PLANT[0], `precision highp float;varying vec3 vNormal,vColor,vAt,vRaw;varying vec2 vScreen;varying float vKind,vAge,vRoot;uniform vec3 eye,e1,sun,aura;uniform vec4 win;uniform float corner,droop,wilt,epic,flash,clock;
+${BOX}
+void main(){
+  if(box(vScreen-win.xy,win.zw,corner)>0.&&(epic<.3||vKind>2.95||vScreen.y<win.y-win.w+34.))discard;
+  vec3 view=normalize(eye-vAt),n=normalize(vNormal);if(dot(n,view)<0.)n=-n;
+  if(vKind>2.5&&vKind<3.5||vKind>7.5&&vKind<8.5){gl_FragColor=vec4(vColor,1.);return;}
+  bool pot=vKind>3.5&&vKind<4.5;float light=dot(n,sun),wrap=light*.5+.5,soft=1.-max(0.,dot(n,view));
+  vec3 base=vColor;
+  if(vKind<2.5){
+    float lum=dot(base,vec3(.3,.59,.11)),ill=clamp(wilt*1.6-(1.-vAge)*.6,0.,1.)*(1.-.6*smoothstep(.06,.28,max(base.r-base.g,base.b-base.g)));
+    base=mix(base,mix(vec3(.62,.40,.08),vec3(1.,.88,.46),smoothstep(.10,.80,lum)),ill*.85);
+  }
+  vec3 color=base*(.56+.62*wrap*wrap+.14*max(0.,n.y));
+  color+=e1*pow(soft,3.)*.26;
+  color+=vec3(1.)*pow(max(0.,dot(n,normalize(sun+view))),pot?46.:22.)*(pot?.55:.2);
+  if(vKind<2.5){
+    color+=aura*pow(soft,2.4)*epic*.75*(1.-wilt)+aura*.10*epic*(.6+.4*sin(vRoot*.09-clock*2.3+vAge*5.))*(1.-wilt);
+    color=mix(color,mix(vec3(1.,1.,.88),mix(aura,vec3(1.),.7),step(.1,epic)),flash);
+  }
+  gl_FragColor=vec4(clamp(color,0.,1.),1.);
+}`];
 const rgb = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255);
 /** Название вида по кругу: белым по прозрачному, цвет даёт стена. */
 function ringPicture(text) {
@@ -387,7 +411,7 @@ function create() {
   const gl = canvas.getContext('webgl', { alpha: true, antialias: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
   if (gl && softwareGL(gl)) { gl.getExtension('WEBGL_lose_context')?.loseContext(); return null; } // 3D на процессоре подвешивает телефон: растение рисуется плоским
   if (!gl) return null;
-  let room, plant, quad, mesh, specks, texture, scene, target;
+  let room, plant, toon, quad, mesh, specks, texture, scene, target;
   function program([vertex, fragment]) {
     const made = gl.createProgram();
     for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
@@ -402,8 +426,8 @@ function create() {
     return { made, set(values) { for (const [name, value] of Object.entries(values)) if (at[name]) Array.isArray(value) ? gl['uniform' + value.length + 'f'](at[name], ...value) : gl.uniform1f(at[name], value); } };
   }
   function prepare() {
-    room = program(ROOM); plant = program(PLANT);
-    if (!room || !plant) return false;
+    room = program(ROOM); plant = program(PLANT); toon = program(TOON);
+    if (!room || !plant || !toon) return false;
     quad = gl.createBuffer(); mesh = gl.createBuffer(); specks = gl.createBuffer(); texture = gl.createTexture();
     gl.bindBuffer(gl.ARRAY_BUFFER, quad);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -420,13 +444,18 @@ function create() {
   if (!prepare()) return null;
   let look = null, count = 0, droop = 0, level = 1, clock = 0, last = 0, slow = .03, hop = 0, pose = [0, 0, 0], gaze = [0, 0], glance = [0, 0], nextGlance = 0, lifted = 0, lift = 0, raise_ = 0, blush_ = .6;
   const models = new Map(), FACE_ROOM = 4e6; let loaded = null, loadedDust = null, wilt = 0, faceCount = 0, seen = 0, room_ = 0;
-  let spare = '', pad = 0, epic = 0, spot = 0, thin_ = 1;
+  let spare = '', potCount = 0, pad = 0, epic = 0, spot = 0, thin_ = 1;
   function fit(next) { if (next === pad && canvas.width) return; pad = next; canvas.width = (WIDTH + pad * 2) * dense * thin_; canvas.height = (HEIGHT + pad * 2) * dense * thin_; canvas.style.cssText = pad ? `position:absolute;left:${-pad}px;top:${-pad}px;width:calc(100% + ${pad * 2}px);height:calc(100% + ${pad * 2}px);max-width:none` : ''; }
+  // Лейка и капли общие для обеих рисовок: берутся из модели стеклянного горшка.
+  const canModel = () => { const all = plantModel({ species: 'monstera', stage: 1, face: 'none' }, 'calm', GLASS, 'can'), out = [], size = STRIDE * 3; for (let i = 0; i < all.length; i += size) if (all[i + 14] > 19.5 && all[i + 14] < 22.5) out.push(...all.subarray(i, i + size)); return new Float32Array(out); };
   function load() {
     fit(look.frame !== 'tile' && (scene_?.to || epicOf(look.plant.stage)) ? 64 : 0);
     const mood = mime || look.mood, { species, need, kind, stage = 0, face = 'smile', tint = '', shape = 'ball', matter = 'smoke' } = look.plant, keep = (key, make) => { if (!models.has(key)) models.set(key, make()); return models.get(key); };
-    const key_ = [species, need, kind, stage].join('|'); spare = models.has(key_) ? '' : key_;
-    const body = keep(key_, () => plantModel(look.plant, look.mood, GLASS)), head = keep(['face', face, mood, tint, shape, matter].join('|'), () => plantModel(look.plant, mood, GLASS, 'face'));
+    const drawn = isToon(matter), key_ = [drawn, species, need, kind, stage].join('|'); spare = models.has(key_) ? '' : key_;
+    const body = keep(key_, () => drawn ? toonModel(look.plant, look.mood) : plantModel(look.plant, look.mood, GLASS));
+    let head = drawn ? keep(['toon', face, mood, tint, shape, need, kind, look.plant.clay].join('|'), () => toonModel(look.plant, mood, 'face')) : keep(['face', face, mood, tint, shape, matter].join('|'), () => plantModel(look.plant, mood, GLASS, 'face'));
+    potCount = drawn ? head.length / STRIDE : 0;
+    if (drawn) { const can = keep('can', () => canModel()), both = new Float32Array(head.length + can.length); both.set(head); both.set(can, head.length); head = both; }
     count = body.length / STRIDE; faceCount = head.length / STRIDE; if (models.size > 60) models.clear();
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh);
     if (loaded !== body || head.byteLength > room_) { loaded = body; room_ = Math.max(FACE_ROOM, head.byteLength); gl.bufferData(gl.ARRAY_BUFFER, body.byteLength + room_, gl.DYNAMIC_DRAW); gl.bufferSubData(gl.ARRAY_BUFFER, 0, body); }
@@ -553,12 +582,14 @@ function create() {
     if (look.frame === 'mini') { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } else gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND);
     gl.bindTexture(gl.TEXTURE_2D, scene);
-    gl.useProgram(plant.made); gl.bindBuffer(gl.ARRAY_BUFFER, mesh);
-    attributes(plant.made, [['place', 3], ['normal', 3], ['color', 3], ['pivot', 3], ['move', 3], ['rim', 4]], STRIDE);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh);
+    const drawn = isToon(look.plant.matter), use = one => { gl.useProgram(one.made); attributes(one.made, [['place', 3], ['normal', 3], ['color', 3], ['pivot', 3], ['move', 3], ['rim', 4]], STRIDE); one.set(values); };
     const lamp = [-.42 - x * .5, .62 + y * .3, .66], size = Math.hypot(...lamp);
-    plant.set({ ...shared, area, suck: 0, grow: 1, flash: 0, turn: [Math.sin(clock * .6) * .05, 0], clock, droop, wilt, reach: look.plant.shape === 'bowl' ? 2.6 : 1, flat_: (SHAPES[look.plant.shape] || [])[3] || 0, matter: Math.max(0, MATTERS.findIndex(([id]) => id === (look.plant.matter || 'smoke'))), potTint: rgb(look.plant.tint || '#f3e9e1'), level, ...alive, gaze, blink: wink * (1 + Math.max(0, jump) * .10), brow: lift, blush: look.plant.face === 'none' || look.plant.face === 'portrait' ? 0 : blush_, hop: jump * .4, sun: lamp.map(n => n / size) });
+    const values = { ...shared, area, suck: 0, grow: 1, flash: 0, turn: [Math.sin(clock * .6) * .05, 0], clock, droop, wilt, reach: look.plant.shape === 'bowl' ? 2.6 : 1, flat_: (SHAPES[look.plant.shape] || [])[3] || 0, matter: Math.max(0, MATTERS.findIndex(([id]) => id === (look.plant.matter || 'smoke'))), potTint: rgb(look.plant.tint || '#f3e9e1'), level, ...alive, gaze, blink: wink * (1 + Math.max(0, jump) * .10), brow: lift, blush: look.plant.face === 'none' || look.plant.face === 'portrait' ? 0 : blush_, hop: jump * .4, sun: lamp.map(n => n / size) };
+    if (drawn) { gl.disable(gl.BLEND); use(toon); gl.drawArrays(gl.TRIANGLES, count, potCount); gl.drawArrays(gl.TRIANGLES, 0, count); gl.enable(gl.BLEND); }
+    use(plant);
     // Сначала горшок: полупрозрачные листья ложатся поверх него.
-    gl.drawArrays(gl.TRIANGLES, count, faceCount); gl.drawArrays(gl.TRIANGLES, 0, count);
+    if (drawn) gl.drawArrays(gl.TRIANGLES, count + potCount, faceCount - potCount); else { gl.drawArrays(gl.TRIANGLES, count, faceCount); gl.drawArrays(gl.TRIANGLES, 0, count); }
     if (spot && look.frame !== 'mini') { gl.depthMask(false); gl.bindBuffer(gl.ARRAY_BUFFER, specks); attributes(plant.made, [['place', 3], ['normal', 3], ['color', 3], ['pivot', 3], ['move', 3], ['rim', 4]], STRIDE); gl.drawArrays(gl.TRIANGLES, 0, spot); gl.depthMask(true); }
   }
   canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); canvas.hidden = true; });

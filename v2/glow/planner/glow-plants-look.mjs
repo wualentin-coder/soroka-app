@@ -1,5 +1,6 @@
 import { FACES, MATTERS, SCENES, SHAPES, foilLook, foilMini, foilStaging, foilStill, foilWorks, stillReady } from './glow-card-foil.mjs';
 import { plantArt } from './glow-plants-art.mjs';
+import { glassMatter, isToon, toonMatter } from './glow-plants-toon.mjs';
 
 // Снимки рисует тот же холст, что и карточка. Чтобы она не дёргалась, снимки готовятся по одному и только видимые.
 const jobs = new Map(), waiting = [];
@@ -66,17 +67,20 @@ const field = (title, body) => `<div class="plfield"><h3>${title}</h3>${body}</d
 const pick = (plant, key, id, name, inside, kind = '') => `<button type="button" role="radio" class="${kind}" aria-checked="${plant[key] === id}" aria-label="${name}" data-look="${key}" data-v="${id}">${inside}</button>`;
 const own = (plant, key, label, known) => { const mine = /^#/.test(plant[key]) && !known; return `<label class="plown${mine ? ' on' : ''}" title="${label}"><input type="color" data-own="${key}" value="${mine ? plant[key] : '#ff9a5c'}" aria-label="${label}"></label>`; };
 
-export const LOOK_PARTS = [['face', 'Мордочка'], ['pot', 'Горшок'], ['room', 'Фон']];
+export const LOOK_PARTS = [['style', 'Вид'], ['face', 'Мордочка'], ['pot', 'Горшок'], ['room', 'Фон']];
 /** Выбор облика. Каждое нажатие сразу видно на карточке. */
 export function lookPicker(plant, part) {
+  const toon = isToon(plant.matter);
+  if (part === 'style') return `<div class="plstyles" role="radiogroup">${[[glassMatter(plant.matter), 'Стекло'], [toonMatter(plant.matter), 'Рисунок']].map(([id, name]) =>
+    pick(plant, 'matter', id, name, still(foilLook({ ...plant, id: 'style' + plant.id, matter: id, scene: plant.scene }, 'top', 1, 0, 'calm', .5, 0)) + `<span>${name}</span>`)).join('')}</div>`;
   if (part === 'face') {
     const faces = real => `<div class="plfaces" role="radiogroup">${FACES.filter(item => !!item[2] === real).map(([id, name]) =>
-      pick(plant, 'face', id, name, still(sample('monstera', 1, { face: id, shape: 'cup' }), 'mug') + `<span>${name}</span>`)).join('')}</div>`;
-    return faces(false) + field('Живые', faces(true));
+      pick(plant, 'face', id, name, still(sample('monstera', 1, { face: id, ...(toon ? { matter: plant.matter } : { shape: 'cup' }) }), 'mug') + `<span>${name}</span>`)).join('')}</div>`;
+    return toon ? faces(false) : faces(false) + field('Живые', faces(true));
   }
   if (part === 'room') return `<div class="plswatches" role="radiogroup">${Object.entries(SCENES).map(([id, [name, , dark, light]]) => pick(plant, 'scene', id, name,
     `<i style="background:${id === 'foil' ? 'linear-gradient(120deg,#9f86ff,#ff9ff0 35%,#7ff0ff 65%,#6a5cff)' : `linear-gradient(135deg,${light},${dark})`}"></i><span>${name}</span>`)).join('')}${own(plant, 'scene', 'Свой цвет фона')}</div>`;
   return field('Форма', `<div class="plfaces shapes" role="radiogroup">${Object.entries(SHAPES).map(([id, [name, rows]]) => pick(plant, 'shape', id, name, outline(id, rows) + `<span>${name}</span>`)).join('')}</div>`)
-    + field('Материал', `<div class="plswatches" role="radiogroup">${MATTERS.map(([id, name]) => pick(plant, 'matter', id, name, `<i style="background:${SWATCH[id]}"></i><span>${name}</span>`)).join('')}</div>`)
-    + field('Цвет', `<div class="pltints" role="radiogroup">${TINTS.map(([id, name]) => pick(plant, 'tint', id, name, `<i style="background:${id}"></i>`)).join('')}${own(plant, 'tint', 'Свой цвет горшка', TINTS.some(([id]) => id === plant.tint))}</div>`);
+    + (toon ? '' : field('Материал', `<div class="plswatches" role="radiogroup">${MATTERS.map(([id, name]) => pick(plant, 'matter', id, name, `<i style="background:${SWATCH[id]}"></i><span>${name}</span>`)).join('')}</div>`))
+    + field('Цвет', `<div class="pltints" role="radiogroup">${TINTS.map(([id, name], i) => pick(plant, 'tint', id, toon && !i ? 'Обычный' : name, `<i style="background:${toon && !i ? 'linear-gradient(135deg,#fff1d8,#ffab57 60%,#d2673f)' : id}"></i>`)).join('')}${own(plant, 'tint', 'Свой цвет горшка', TINTS.some(([id]) => id === plant.tint))}</div>`);
 }

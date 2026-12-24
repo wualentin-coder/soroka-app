@@ -1,11 +1,14 @@
 import { PALETTE, flora, hasForm } from './glow-plants-flora.mjs';
 import { grown } from './glow-plants-growth.mjs';
+import { isToon, toonArt } from './glow-plants-toon.mjs';
 
 // Персонаж растения. Лист рисуется двумя половинами, чтобы у него были свет и тень.
 // Позу и настроение задают переменные CSS: --droop 0…1 опускает листья, остальное делает класс mood-*.
 let serial = 0;
 
-export function plantArt({ id = '', species = '', kind = '', need = 'top', clay = false, stage = 0 } = {}, mood = 'calm') {
+export function plantArt(plant = {}, mood = 'calm') {
+  if (isToon(plant.matter)) return toonArt(plant, mood);
+  const { species = '', kind = '', need = 'top', clay = false, stage = 0 } = plant;
   const key = 'pla' + ++serial, defs = new Set();
   const paint = name => { defs.add(name); return `url(#${key}${name})`; };
   const draw = hasForm(species, stage) ? flora(species, paint, stage) : grown(flora(species, paint), stage);

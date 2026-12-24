@@ -7,10 +7,10 @@ import { VARIEGATED } from './glow-plants-epic.mjs';
 // Вершина: место 3, нормаль 3, цвет 3, точка вращения 3, движение 3 (сторона, фаза, вид).
 export const STRIDE = 19;
 const LEAF = 1, STIFF = 2, EYE = 3;
-const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
-const put = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
-const numbers = text => (text.match(/-?(?:\d+\.\d+|\.\d+|\d+)/g) || []).map(Number);
-function matrix(text) {
+export const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+export const put = (m, x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+export const numbers = text => (text.match(/-?(?:\d+\.\d+|\.\d+|\d+)/g) || []).map(Number);
+export function matrix(text) {
   let m = [1, 0, 0, 1, 0, 0];
   for (const [, name, args] of (text || '').matchAll(/(\w+)\(([^)]*)\)/g)) {
     const [a, b = name === 'scale' ? a : 0, c = 0] = numbers(args);
@@ -21,7 +21,7 @@ function matrix(text) {
   return m;
 }
 /** Ломаные линии пути. Прямые тоже делятся, чтобы лист мог изогнуться. */
-function outlines(d, steps = 7) {
+export function outlines(d, steps = 7) {
   const lines = []; let line, x = 0, y = 0;
   const to = (nx, ny) => { x = nx; y = ny; line.push([x, y]); };
   const straight = (nx, ny) => { const fx = x, fy = y, n = Math.max(1, Math.min(9, Math.round(Math.hypot(nx - fx, ny - fy) / 11))); for (let i = 1; i <= n; i++) to(fx + (nx - fx) * i / n, fy + (ny - fy) * i / n); };
@@ -46,8 +46,8 @@ function outlines(d, steps = 7) {
   }
   return lines;
 }
-const area = p => p.reduce((sum, [x, y], i) => { const [a, b] = p[(i + 1) % p.length]; return sum + x * b - a * y; }, 0) / 2;
-function triangulate(points) {
+export const area = p => p.reduce((sum, [x, y], i) => { const [a, b] = p[(i + 1) % p.length]; return sum + x * b - a * y; }, 0) / 2;
+export function triangulate(points) {
   const ring = points.map((_, i) => i), out = [], sign = Math.sign(area(points)) || 1;
   const cross = (a, b, c) => ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) * sign;
   for (let guard = 0; ring.length > 3 && guard < 4000; guard++) {
@@ -85,10 +85,10 @@ function relax(points, faces) {
   return T.flat();
 }
 // Матовый гель: у тонкого края молочный, в толще густой.
-const hex = text => { let h = text.slice(1); if (h.length === 3) h = [...h].map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255); };
+export const hex = text => { let h = text.slice(1); if (h.length === 3) h = [...h].map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255); };
 const GEL = Object.fromEntries(Object.entries(PALETTE).map(([name, tones]) => [name, tones.map(hex)]));
 const MILKY = new Set(['tineke', 'ruby', 'garnet', 'black', 'dragon', 'scaled', 'lunar', 'raven', 'obsidian', 'moon', 'santa', 'desert', 'rubber', 'lily', 'zz', 'velvet', 'prickly']), PIGMENT = .12, inked = part => ({ ...part, move: [part.move[0], part.move[1], Math.round(part.move[2]) + PIGMENT] });
-const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+export const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 /** Радиус горшка на высоте y рисунка. */
 const POT = [[148, 40.6], [160, 40.2], [175, 39], [188, 37.6], [198, 35.6], [205, 32], [212, 22]];
 const potRadius = y => { for (let i = 1; i < POT.length; i++) if (y <= POT[i][0]) { const [a, b] = [POT[i - 1], POT[i]]; return a[1] + (b[1] - a[1]) * Math.max(0, (y - a[0]) / (b[0] - a[0])); } return 24; };

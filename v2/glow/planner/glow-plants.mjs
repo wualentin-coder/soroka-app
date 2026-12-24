@@ -3,6 +3,7 @@ import { HEIGHT, TONES, WIDTH, auraOf, epicOf, evolveFoil, foilLook, foilStaging
 import { tiltCard } from './glow-card-tilt.mjs';
 import { plantSheet } from './glow-plants-add.mjs';
 import { plantArt } from './glow-plants-art.mjs';
+import { isToon } from './glow-plants-toon.mjs';
 import { LEVEL_NAMES } from './glow-plants-growth.mjs';
 import { lightSlow, paintLight, seedOf } from './glow-plants-light.mjs';
 import { LOOK_PARTS, fillStills, lookPicker, mini, sample, still, trimMinis } from './glow-plants-look.mjs';
@@ -196,10 +197,10 @@ export function connectPlants() {
       const { points, next, share, level, streak } = grown(plant), now = stage(plant), waits = level > now;
       return `<div class="glass plgrow"><div><b>${esc2(formOf(plant, now))}</b><span>${next ? points + ' из ' + next : points}</span></div><div class="plxp"><i style="--w:${waits ? 1 : share}"></i></div>
         <p>${waits ? 'Готово к новому уровню' : next ? `До «${esc2(formOf(plant, level + 1))}» осталось опыта: ${next - points}` : 'Это вершина роста'}${streak > 1 ? `<br>Полито вовремя подряд: ${streak}` : ''}</p></div>
-        <div class="plpath" role="list" aria-label="Уровни">${LEVEL_NAMES.map((_, i) => `<div role="listitem" class="${i + 1 > now ? 'later' : ''}${i + 1 === now ? ' now' : ''}${epicOf(i + 1) ? ' epic' : ''}"${i + 1 === now ? ' aria-current="step"' : ''}>${still(sample(plant.species, i + 1))}<b>${i + 1}</b><span>${esc2(formOf(plant, i + 1))}</span></div>`).join('')}</div>
+        <div class="plpath" role="list" aria-label="Уровни">${LEVEL_NAMES.map((_, i) => `<div role="listitem" class="${i + 1 > now ? 'later' : ''}${i + 1 === now ? ' now' : ''}${epicOf(i + 1) ? ' epic' : ''}"${i + 1 === now ? ' aria-current="step"' : ''}>${still(sample(plant.species, i + 1, isToon(plant.matter) ? { matter: plant.matter, need: plant.need, kind: plant.kind } : {}))}<b>${i + 1}</b><span>${esc2(formOf(plant, i + 1))}</span></div>`).join('')}</div>
         <div class="gap"></div>${moreList(moreRow(ic.leaf, 'За что даётся опыт', '', 'data-plant-rules'))}`;
     },
-    look: plant => sseg('plant-look', LOOK_PARTS, part) + `<div class="pllook">${lookPicker(plant, part)}</div>`,
+    look: plant => sseg('plant-look', LOOK_PARTS, part) + `<div class="pllook">${lookPicker({ ...plant, stage: stage(plant) }, part)}</div>`,
   };
   const button = plant => `<button type="button" class="btn ${due(plant) ? 'main' : 'glass'} plwater" data-plant-water>${drop}<span><b>${plant.kind === 'air' ? 'Намочить' : 'Полить'}</b><small>${amount(plant.volume)}${plant.last && !due(plant) ? ' · ' + range(plant) : ''}</small></span></button>`;
   function body(plant) {
@@ -226,7 +227,7 @@ export function connectPlants() {
     bindSyBits(root, null, (name, value) => {
       const plant = current();
       if (name === 'plant-tab') { tab = value; $('.pltab', root).innerHTML = tabs[tab](plant); arrange(); }
-      else { part = value; const list = $('.pllook', root); list.innerHTML = lookPicker(plant, part); list.scrollTop = 0; fillStills(root); return; }
+      else { part = value; const list = $('.pllook', root); list.innerHTML = lookPicker({ ...plant, stage: stage(plant) }, part); list.scrollTop = 0; fillStills(root); return; }
       bind($('.pltab', root));
       fillStills(root);
       showStep(root);
@@ -690,6 +691,10 @@ style.textContent = `
   .plfaces.shapes button { padding-top:9px; } .plfaces.shapes svg { display:block; width:50px; height:40px; margin:0 auto 4px; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
   .plfaces .mug { height:62px; margin-bottom:6px; background-position:50% 59%; background-size:300% auto; }
   .plfaces span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .plstyles { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .plstyles button { min-width:0; padding:0 0 10px; border:0; border-radius:22px; overflow:hidden; font:inherit; font-size:14px; font-weight:500; text-align:center; color:var(--text); background:rgba(255,255,255,.07); }
+  .plstyles .plstill { height:158px; margin-bottom:9px; background-size:128% auto; background-position:50% -9px; }
+  .plstyles [aria-checked=true] { background:color-mix(in srgb,var(--a3) 26%,transparent); box-shadow:inset 0 0 0 2px var(--a3); }
   .plswatches { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
   .plswatches button { min-width:0; text-align:center; padding:0; border:0; border-radius:18px; font:inherit; font-size:12.5px; font-weight:500; color:var(--text); background:none; }
   .plswatches button i { display:block; height:58px; margin-bottom:6px; border-radius:18px; }
