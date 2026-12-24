@@ -11,7 +11,7 @@ let answered = false;
  *  Без анимаций в системе она не движется сама, но руку слушается.
  *  paint(x, y, spin, time) рисует плёнку под новый угол, turns прокручивает карточку: −.5 показывает сначала рубашку. */
 export function tiltCard(stage, card, { paint = () => {}, turns = 0 } = {}) {
-  let neutral = null, frame = 0, timer = 0, held = false, x = 0, y = 0, goalX = 0, goalY = 0, lastTime = 0, lastPaint = 0, clock = 0, sway = 0, spin = turns, rest = 0, grip = null, turned = false;
+  let drift = [0, 0], lean_ = null, neutral = null, frame = 0, timer = 0, held = false, x = 0, y = 0, goalX = 0, goalY = 0, lastTime = 0, lastPaint = 0, clock = 0, sway = 0, spin = turns, rest = 0, grip = null, turned = false;
   const screen_ = card.closest('.screen');
   const still = () => reduced.matches || document.hidden || !!document.querySelector('#phone.calm');
   const away = () => still() || (screen_ && !screen_.classList.contains('on'));
@@ -22,6 +22,13 @@ export function tiltCard(stage, card, { paint = () => {}, turns = 0 } = {}) {
     lastTime = time;
     clock += Math.min(64, step) / 1000;
     sway += (idle - sway) * (1 - Math.exp(-step / 500));
+    // Поза, в которой телефон держат, за пару секунд становится прямой: карточка не остаётся перекошенной.
+    if (lean_ && !held) {
+      const ease = 1 - Math.exp(-step / 1800);
+      drift = drift.map((value, i) => value + (lean_[i] - value) * ease);
+      goalX = Math.max(-1, Math.min(1, lean_[0] - drift[0]));
+      goalY = Math.max(-1, Math.min(1, lean_[1] - drift[1]));
+    }
     const follow = 1 - Math.exp(-step / 90);
     x += (goalX - x) * follow;
     y += (goalY - y) * follow;
@@ -34,7 +41,7 @@ export function tiltCard(stage, card, { paint = () => {}, turns = 0 } = {}) {
     const done = away() && sway < .01 && !spin && !held && Math.abs(goalX - x) + Math.abs(goalY - y) < .004; // последний кадр рисуется всегда
     if (quick || done || time - lastPaint > 30) {
       lastPaint = time;
-      const angleX = x + Math.sin(clock * .85) * .5 * sway, angleY = y + Math.sin(clock * .57 + 1) * .24 * sway;
+      const angleX = x + Math.sin(clock * .85) * .3 * sway, angleY = y + Math.sin(clock * .57 + 1) * .15 * sway;
       card.style.setProperty('--tx', angleX.toFixed(3));
       card.style.setProperty('--ty', angleY.toFixed(3));
       card.style.setProperty('--spin', spin.toFixed(4));
@@ -64,7 +71,8 @@ export function tiltCard(stage, card, { paint = () => {}, turns = 0 } = {}) {
       return;
     }
     const tilt = lean(neutral, pose, rotation);
-    aim(tilt.x * 2.4, tilt.y * 2.4);
+    lean_ = [tilt.x * 2.4, tilt.y * 2.4];
+    aim(lean_[0] - drift[0], lean_[1] - drift[1]);
   }
   const point = event => {
     const box = stage.getBoundingClientRect();
@@ -72,7 +80,7 @@ export function tiltCard(stage, card, { paint = () => {}, turns = 0 } = {}) {
   };
   const release = () => {
     if (grip?.turning) rest = Math.round(spin + Math.max(-1, Math.min(1, grip.speed * 260)));
-    grip = null; held = false; neutral = null; aim(0, 0);
+    grip = null; held = false; neutral = lean_ = null; drift = [0, 0]; aim(0, 0);
   };
   stage.addEventListener('pointerdown', event => {
     if (event.button) return;

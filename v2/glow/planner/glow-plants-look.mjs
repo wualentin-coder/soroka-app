@@ -52,7 +52,7 @@ export const LOOK_PARTS = [['face', 'Мордочка'], ['pot', 'Горшок']
 export function lookPicker(plant, part) {
   if (part === 'face') {
     const faces = real => `<div class="plfaces" role="radiogroup">${FACES.filter(item => !!item[2] === real).map(([id, name]) =>
-      pick(plant, 'face', id, name, still(sample('monstera', 9, { face: id, shape: 'cup' }), 'mug') + `<span>${name}</span>`)).join('')}</div>`;
+      pick(plant, 'face', id, name, still(sample('monstera', 1, { face: id, shape: 'cup' }), 'mug') + `<span>${name}</span>`)).join('')}</div>`;
     return faces(false) + field('Живые', faces(true));
   }
   if (part === 'room') return `<div class="plswatches" role="radiogroup">${Object.entries(SCENES).map(([id, [name, , dark, light]]) => pick(plant, 'scene', id, name,

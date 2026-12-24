@@ -1,7 +1,7 @@
 import { getModuleHost } from './runtime-session.js';
-import { TONES, auraOf, epicOf, evolveFoil, foilLook, foilStaging, foilWorks, formName, holdFoil, mountFoil, petFoil, pourFoil, releaseFoil, tierName, waterFoil } from './glow-card-foil.mjs';
+import { HEIGHT, TONES, WIDTH, auraOf, epicOf, evolveFoil, foilLook, foilStaging, foilWorks, formName, holdFoil, mountFoil, petFoil, pourFoil, releaseFoil, tierName, waterFoil } from './glow-card-foil.mjs';
 import { tiltCard } from './glow-card-tilt.mjs';
-import { LIGHT_NAME, plantSheet } from './glow-plants-add.mjs';
+import { plantSheet } from './glow-plants-add.mjs';
 import { plantArt } from './glow-plants-art.mjs';
 import { LEVEL_NAMES } from './glow-plants-growth.mjs';
 import { lightSlow, paintLight, seedOf } from './glow-plants-light.mjs';
@@ -99,8 +99,8 @@ export function connectPlants() {
   const mood = plant => acting(plant)?.mood || (!plant.last ? 'wonder' : until(plant) < 0 ? 'thirst' : due(plant) ? 'wonder' : night() ? 'sleep' : 'calm');
   // До полива листья опускаются понемногу каждый день, после срока быстрее и желтеют.
   const late = plant => Math.max(0, -(until(plant) ?? 0));
-  const droop = plant => plant.last ? Math.min(1, plant.progress * .4 + late(plant) * .075).toFixed(2) : 0;
-  const wilt = plant => late(plant) ? 1 - Math.exp(-late(plant) * .2) : 0;
+  const droop = plant => plant.last ? Math.min(.8, plant.progress * .4 + late(plant) * .05).toFixed(2) : 0;
+  const wilt = plant => late(plant) ? .62 * (1 - Math.exp(-late(plant) * .14)) : 0; // желтеют старые листья, растение остаётся узнаваемым
   const picture = plant => plantArt({ ...plant }, mood(plant));
   const speech = plant => {
     const left = until(plant);
@@ -115,7 +115,7 @@ export function connectPlants() {
   const bar = (plant, from = water(plant)) => `<div class="plbar${due(plant) ? ' low' : ''}" role="meter" aria-label="Вода" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${water(plant) ?? 0}"><i style="--w:${(from ?? 0) / 100}"></i></div>`;
   const short = plant => {
     const left = until(plant);
-    return left === null ? 'Проверить' : left < 0 ? 'Пора полить' : left === 0 ? 'Сегодня' : left === 1 ? 'Завтра' : days(left);
+    return left === null ? 'Проверить' : left < 0 ? 'Ждёт ' + days(-left) : left === 0 ? 'Сегодня' : left === 1 ? 'Завтра' : days(left);
   };
   const look = (plant, level = stage(plant)) => foilLook({ ...plant, stage: level }, element(plant), stars(plant), Number(droop(plant)), mood(plant), (water(plant) ?? 30) / 100, wilt(plant));
   // Карточка сама показывает запас воды: до его уровня стекло наполнено преломлённым светом темы.
@@ -158,8 +158,6 @@ export function connectPlants() {
   const move = (icon, name, detail, data, state = '') => `<button type="button" class="glass plmove press ${state}" ${data}><span class="ic">${icon}</span><span><b>${name}</b><small>${detail}</small></span></button>`;
   const badge = plant => epicOf(stage(plant)) ? `<span class="plstars epic">${tierName(stage(plant))}</span>` : `<span class="plstars" aria-hidden="true">${icons.flow.repeat(stars(plant))}</span>`;
   const ring = plant => `<span class="pllevel" style="--share:${ripe(plant) ? 1 : grown(plant).share}" aria-label="Уровень ${stage(plant)}"><b>${stage(plant)}</b><small>ур.</small></span>`;
-  const facts = plant => `<div><dt>Запас</dt><dd>${late(plant) ? 'Просрочен' : plant.last ? days(until(plant)) : 'Неизвестно'}</dd></div><div><dt>Свет</dt><dd>${LIGHT_NAME[plant.light]}</dd></div>
-    <div><dt>Вовремя</dt><dd>${grown(plant).streak ? grown(plant).streak + ' ' + fnPl(grown(plant).streak, 'раз', 'раза', 'раз') : '—'}</dd></div>`;
   const percent = plant => water(plant) === null ? '?' : water(plant) + '%';
   const classes = plant => `plcard el-${element(plant)} tier-${stars(plant)} mood-${mood(plant)}${epicOf(stage(plant)) ? ' epic' : ''}`;
   let paint = () => {};
@@ -181,7 +179,6 @@ export function connectPlants() {
       gauge.firstChild.style.setProperty('--w', acting(real)?.full ? 1 : (water(plant) ?? 0) / 100);
       $('.plhp > b', box).textContent = acting(real)?.full ? '100%' : percent(plant);
     }
-    $('dl', box).innerHTML = facts(plant);
     const view = look(plant);
     if (acting(real)?.full) Object.assign(view, { level: 1, droop: 0, wilt: 0, fade: 0 });
     if (foilWorks()) paint = mountFoil($('.plfoil', box), view); else $('.plscene', box).innerHTML = picture(plant);
@@ -190,7 +187,7 @@ export function connectPlants() {
   const chores = plant => (plant.chores || []).map(item => move(icons[item.kind], CHORE[item.kind][0], item.ready ? 'Пора' + (item.points ? ' · +' + item.points : '') : item.rest ? 'Весной' : 'Через ' + days(gap(state.today, item.next)),
     `data-plant-care="${item.kind}"`, item.ready ? 'ready' : 'wait')).join('');
   const tabs = {
-    care: plant => `<div class="plmoves">${plant.last ? move(icons.finger, 'Проверить', grown(plant).check ? 'Грунт на ощупь · +' + grown(plant).check : 'Грунт на ощупь', 'data-plant-wet', grown(plant).check ? 'ready' : '') : ''}${chores(plant)}</div>
+    care: plant => `<div class="plmoves">${plant.last ? move(icons.finger, 'Проверить', grown(plant).check ? 'Грунт · +' + grown(plant).check : 'Грунт', 'data-plant-wet', grown(plant).check ? 'ready' : '') : ''}${chores(plant)}</div>
       <div class="gap"></div>${moreList(moreRow(ic.leaf, 'Почему такой срок', known(plant), 'data-plant-why') + moreRow(ic.reset, 'Дневник', '', 'data-plant-history'))}`,
     grow: plant => {
       const { points, next, share, level, streak } = grown(plant), now = stage(plant), waits = level > now;
@@ -205,16 +202,23 @@ export function connectPlants() {
   function body(plant) {
     return `<div class="plact">${button(plant)}</div>${sseg('plant-tab', [['care', 'Уход'], ['grow', 'Рост'], ['look', 'Облик']], tab)}<div class="pltab">${tabs[tab](plant)}</div>`;
   }
-  // На вкладке облика карточка меньше и стоит на месте, а листается только выбор под ней.
+  // Карточка вписана так, чтобы полив и вкладки были видны без прокрутки. На вкладке облика она меньше,
+  // стоит на месте, а листается только выбор под ней.
   function arrange() {
-    const looking = tab === 'look', list = $('.pllook', plantScreen);
+    const looking = tab === 'look', list = $('.pllook', plantScreen), box = card();
     plantScreen.classList.toggle('looking', looking);
-    if (!looking || !list) return;
-    plantScreen.scrollTop = 0;
-    const box = card(), top = box.offsetTop + box.offsetHeight * .6 + list.offsetTop;
-    plantScreen.style.setProperty('--lift', box.offsetHeight * -.4 + 'px');
-    list.style.height = Math.max(200, plantScreen.clientHeight - top - 108) + 'px';
+    if (!box?.offsetWidth) return;
+    if (looking) plantScreen.scrollTop = 0;
+    const dock = $('#dock').getBoundingClientRect(), floor = dock.height && dock.top > innerHeight / 2 ? dock.top : innerHeight;
+    const top = plantScreen.getBoundingClientRect().top + box.offsetTop;
+    const fit = Math.min(1, (box.offsetWidth - 8) / WIDTH, Math.max(.78, (floor - top - 146 - (box.offsetHeight - HEIGHT)) / HEIGHT)), size = looking ? .5 : fit;
+    plantScreen.style.setProperty('--k', size.toFixed(4));
+    plantScreen.style.setProperty('--lift', (size - 1) * box.offsetHeight + 'px');
+    box.style.opacity = '';
+    if (looking && list) list.style.height = Math.max(150, floor - list.getBoundingClientRect().top - 6) + 'px';
+    if (!box.classList.contains('set')) setTimeout(() => box.classList.add('set'), 80);
   }
+  addEventListener('resize', () => { if (curId() === 'plant') arrange(); });
   function bind(root) {
     bindSyBits(root, null, (name, value) => {
       const plant = current();
@@ -244,11 +248,11 @@ export function connectPlants() {
         <i class="pledge" aria-hidden="true"></i><i class="plfoil" aria-hidden="true"></i>${ring(plant)}${badge(plant)}
         <button type="button" class="plscene" data-plant-pet aria-label="Погладить">${foilWorks() ? '' : picture(plant)}</button>
         <div class="plplates"><div class="plname"><b>${esc2(plant.name)}</b><p>${speech(plant)}</p></div>
-          <div class="plhp"><span>${drop}</span><span>${bar(plant)}</span><b>${percent(plant)}</b></div><dl>${facts(plant)}</dl></div>
+          <div class="plhp"><span>${drop}</span><span>${bar(plant)}</span><b>${percent(plant)}</b></div></div>
         <i class="plglare" aria-hidden="true"></i><i class="plback" aria-hidden="true">${icons.flow}</i></article><div class="plburst" aria-hidden="true"></div><div class="plgains" role="status"></div></div>
       <div class="plbody">${body(plant)}</div>`;
   };
-  const known = plant => plant.last ? 'Полить ' + range(plant) : 'После первого полива';
+  const known = plant => late(plant) ? 'Срок был ' + shortDay(plant.due) : plant.last ? 'Полить ' + range(plant) : 'После первого полива';
 
   // ── Сцены: полив, награда, эволюция ──
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -361,6 +365,8 @@ export function connectPlants() {
   });
   for (const name of ['pointerup', 'pointercancel']) window.addEventListener(name, () => { clearTimeout(press); press = 0; release(); });
   for (const name of ['plants', 'plant']) { const screen = $(`.screen[data-s="${name}"]`); screen.addEventListener('scroll', () => screen.classList.toggle('away', screen.scrollTop > 20), { passive: true }); }
+  // При прокрутке карточка гаснет и не проходит под кнопками шапки.
+  plantScreen.addEventListener('scroll', () => { const box = card(); if (box) box.style.opacity = Math.max(0, 1 - Math.max(0, plantScreen.scrollTop - 10) / 210).toFixed(3); }, { passive: true });
   plantScreen.addEventListener('contextmenu', event => { if (event.target.closest('[data-plant-water]')) event.preventDefault(); });
 
   // ── Облик: виден сразу, сохраняется после паузы ──
@@ -404,7 +410,7 @@ export function connectPlants() {
     let sent = false;
     const event = crypto.randomUUID(); // повтор после обрыва связи отправит ту же запись
     let ago = 0;
-    openSy(`<div class="syh">Какой был грунт?<small>${plant.kind === 'air' ? 'По ответу' : TOUCH[plant.need] + (plant.holes ? '. По ответу' : '. Отверстий нет, лишнюю воду слей. По ответу')} Flow уточнит срок</small></div>
+    openSy(`<div class="syh">Какой был грунт?<small>${plant.kind !== 'air' && !plant.holes ? 'Отверстий нет, лишнюю воду слей. ' : ''}Ответ уточнит следующий срок</small></div>
       <div class="plfeel">${[['wet', 'Ещё влажный', 1], ['ok', 'В самый раз', .5], ['dry', 'Пересох', .06]].map(([feel, title, fill]) =>
         `<button type="button" class="glass press" data-feel="${feel}"><i style="--fill:${fill}"></i><b>${title}</b></button>`).join('')}</div>
       ${poured ? '' : sseg('ago', [['0', 'Сейчас'], ['1', 'Вчера'], ['2', 'Позавчера']], '0')}
@@ -601,23 +607,24 @@ style.textContent = `
   .pl-line { fill:none; stroke:#1a1230; stroke-width:3; stroke-linecap:round; }
   .pl-leaf { transform-origin:0 0; rotate:calc(var(--side)*var(--droop,0)*46deg); transition:rotate 1.4s cubic-bezier(.3,1.5,.5,1); }
   .pl-leaf.stiff { rotate:calc(var(--side)*var(--droop,0)*11deg); }
-  .plgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(156px,1fr)); gap:12px; }
-  #phone .pltile { position:relative; display:block; min-width:0; width:100%; height:132px; padding:0; border-radius:28px; overflow:hidden; color:var(--text); font:inherit; text-align:left; }
-  .pltext { position:absolute; inset:0; text-shadow:0 1px 9px rgba(0,0,0,.55); display:flex; flex-direction:column; justify-content:flex-end; padding:0 16px 14px; }
-  #phone .pltext :is(b,small) { margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:inherit; }
-  #phone .pltext b { font-size:18px; font-weight:650; line-height:1.25; letter-spacing:-.02em; } #phone .pltext small { font-size:14px; font-weight:600; line-height:1.35; }
+  .plgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(148px,1fr)); gap:10px; }
+  #phone .pltile { position:relative; display:block; min-width:0; width:100%; height:112px; padding:0; border-radius:28px; overflow:hidden; color:var(--text); font:inherit; text-align:left; }
+  .pltext { position:absolute; inset:0; text-shadow:0 1px 9px rgba(0,0,0,.55); display:flex; flex-direction:column; padding:13px 16px; }
+  @media (max-width:479px) { .pltile:last-child:nth-child(odd) { grid-column:1/-1; } }
+  #phone .pltext :is(b,small) { margin:0; overflow:hidden; color:inherit; }
+  #phone .pltext b { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; font-size:17px; font-weight:650; line-height:1.2; letter-spacing:-.02em; } #phone .pltext small { margin-top:3px; font-size:13.5px; font-weight:600; line-height:1.35; }
   .pllight { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-  .plain .pltile { background:linear-gradient(0deg,color-mix(in srgb,var(--a2) 34%,transparent),color-mix(in srgb,var(--a3) 78%,transparent)) 0 100%/100% var(--h) no-repeat,rgba(255,255,255,.05); }
-  #phone .pltile.due { box-shadow:inset 0 0 0 2px var(--a3),0 0 26px color-mix(in srgb,var(--a3) 34%,transparent); } #phone .pltile.due > .pltext small { color:var(--a4); }
-  .plstill { display:block; background-repeat:no-repeat; background-position:50% 22%; background-size:132% auto; opacity:0; transition:opacity .3s; }
+  .plain .pltile { background:linear-gradient(0deg,color-mix(in srgb,var(--a2) 34%,transparent),color-mix(in srgb,var(--a3) 78%,transparent)) 0 100%/100% max(var(--h),8%) no-repeat,rgba(255,255,255,.05); }
+  #phone .pltile.due > .pltext small { color:var(--a4); }
+  .plstill { display:block; background-repeat:no-repeat; background-position:50% 30%; background-size:132% auto; opacity:0; transition:opacity .3s; }
   .plstill.on,.plstill:has(svg) { opacity:1; }
   .plcard { --plate:rgba(29,29,54,.84); }
   .plbar { position:relative; height:8px; border-radius:9px; overflow:hidden; background:rgba(255,255,255,.17); }
   .plbar i { position:absolute; inset:0; border-radius:inherit; background:linear-gradient(90deg,#4f9dff,#7fe6ff); transform-origin:0 50%; transform:scaleX(var(--w)); transition:transform 1.5s .5s cubic-bezier(.2,.8,.2,1); }
-  .plbar.low { background:color-mix(in srgb,var(--a2) 46%,transparent); }
+  .plbar.low i { background:linear-gradient(90deg,#ff8a5c,#ffc46b); transform:scaleX(max(var(--w),.045)); }
 
-  .plstage { position:relative; display:grid; place-items:center; padding:2px 0 16px; perspective:1000px; touch-action:pan-y; }
-  .plcard { --tx:0; --ty:0; position:relative; width:min(100%,348px); border-radius:38px; color:#fff; transform-style:preserve-3d; transform:rotateX(calc(var(--ty)*-14deg)) rotateY(calc(var(--tx)*22deg + var(--spin,0)*360deg)); }
+  .plstage { position:relative; display:grid; grid-template-columns:minmax(0,1fr); place-items:center; padding:2px 0 16px; perspective:1000px; touch-action:pan-y; }
+  .plcard { --tx:0; --ty:0; position:relative; width:${WIDTH}px; height:${HEIGHT}px; border-radius:38px; color:#fff; transform-style:preserve-3d; transform:rotateX(calc(var(--ty)*-9deg)) rotateY(calc(var(--tx)*14deg + var(--spin,0)*360deg)); }
   .plcard > * { position:relative; backface-visibility:hidden; -webkit-backface-visibility:hidden; }
   .plstage::before { content:''; position:absolute; left:50%; top:-70px; bottom:-50px; width:560px; margin-left:-280px; pointer-events:none; background:radial-gradient(40% 40% at 40% 40%,color-mix(in srgb,var(--glow) 50%,transparent),transparent),radial-gradient(40% 40% at 60% 60%,rgba(150,70,255,.36),transparent); }
   .plcard > :is(.pledge,.plfoil,.plglare) { position:absolute; inset:0; border-radius:inherit; pointer-events:none; }
@@ -635,19 +642,17 @@ style.textContent = `
   .plstars svg { width:14px; height:14px; }
   #phone .plscene { display:block; width:100%; height:300px; padding:40px 0 14px; border:0; background:none; box-shadow:none; color:#fff; overflow:visible; transform-style:preserve-3d; }
   .plscene .pl-art { position:relative; filter:saturate(calc(1 - var(--droop,0)*.4)); backface-visibility:hidden; -webkit-backface-visibility:hidden; }
-  .plplates { display:grid; gap:4px; padding:0 14px 14px; transform:translate(calc(var(--tx)*5px),calc(var(--ty)*4px)) translateZ(22px); }
-  .plplates > .plname, .plhp > *, .plplates dl { border-radius:20px; background:var(--plate); }
-  .plname { padding:9px 16px 10px; }
+  .plcard > .plplates { position:absolute; left:14px; right:14px; bottom:14px; }
+  .plplates { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; transform:translate(calc(var(--tx)*5px),calc(var(--ty)*4px)) translateZ(22px); }
+  .plplates > .plname, .plhp > * { border-radius:20px; background:var(--plate); }
+  .plname { height:60px; padding:7px 16px; }
   .plname b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:23px; font-weight:600; letter-spacing:-.03em; line-height:1.15; }
-  .plname p { margin:1px 0 0; font-size:13.5px; line-height:1.35; color:rgba(255,255,255,.84); }
+  .plname p { margin:1px 0 0; font-size:13.5px; line-height:1.35; color:rgba(255,255,255,.84); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .plhp { display:grid; grid-template-columns:48px 1fr 64px; gap:4px; height:38px; }
   .plhp > * { display:grid; align-items:center; padding:0 14px; } .plhp > :is(:first-child,b) { place-items:center; padding:0; }
   .plhp svg { width:20px; height:20px; color:#9adcff; }
   .plhp .plbar { height:10px; }
   .plhp b { font-size:15.5px; font-weight:700; font-variant-numeric:tabular-nums; }
-  .plcard dl { display:grid; grid-template-columns:repeat(3,auto); justify-content:space-between; margin:0; padding:8px 16px 9px; }
-  .plcard dt { font-size:11.5px; color:rgba(255,255,255,.7); }
-  .plcard dd { margin:1px 0 0; font-size:14.5px; font-weight:600; white-space:nowrap; }
   .plcard > .plglare { overflow:hidden; transform:translateZ(17px); }
   .plglare::before { content:''; position:absolute; inset:-60%; background:linear-gradient(112deg,transparent 42%,rgba(255,255,255,.34) 49%,rgba(255,255,255,.08) 53%,transparent 60%); transform:translate(calc(var(--tx)*46%),calc(var(--ty)*20%)); opacity:calc(.25 + max(var(--tx),0 - var(--tx))*.75); }
 
@@ -670,16 +675,16 @@ style.textContent = `
   .plpath .now { box-shadow:0 0 0 2px var(--a3); }
   .phone .head .tt { transition:opacity .2s; }
   .phone:has(.screen.on:is([data-s="plants"],[data-s="plant"]).away) .head .tt { opacity:0; }
-  .screen[data-s="plant"] .plstage { transform-origin:50% 0; transition:scale .35s cubic-bezier(.2,.8,.2,1); }
-  .screen[data-s="plant"].looking { overflow:hidden; }
-  .looking .plstage { scale:.6; } .looking .plbody { margin-top:var(--lift); }
+  .screen[data-s="plant"] .plstage { scale:var(--k,1); margin-bottom:var(--lift,0); transform-origin:50% 0; } .plstage.set { transition:scale .35s cubic-bezier(.2,.8,.2,1); }
+  .screen[data-s="plant"] { overflow-x:hidden; } .screen[data-s="plant"].looking { overflow:hidden; }
+  .plstage:has(.plcard.epic) { padding-top:24px; } .looking .plstage:has(.plcard.epic) { padding-top:12px; }
   .looking .plact { display:none; }
   .looking .pllook { margin-inline:-6px; padding:6px 6px 24px; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; -webkit-mask:linear-gradient(#0000,#000 10px,#000 calc(100% - 28px),#0000); mask:linear-gradient(#0000,#000 10px,#000 calc(100% - 28px),#0000); }
   .pllook { align-content:start; display:grid; grid-template-columns:minmax(0,1fr); gap:16px; margin-top:12px; }
   .plfaces { display:grid; grid-template-columns:repeat(auto-fill,minmax(74px,1fr)); gap:8px; }
   .plfaces button { min-width:0; text-align:center; padding:0 2px 8px; border:0; border-radius:18px; overflow:hidden; font:inherit; font-size:12px; font-weight:500; color:var(--text); background:rgba(255,255,255,.07); }
   .plfaces.shapes button { padding-top:9px; } .plfaces.shapes svg { display:block; width:50px; height:40px; margin:0 auto 4px; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
-  .plfaces .mug { height:62px; margin-bottom:6px; background-position:50% 51.500%; background-size:300% auto; }
+  .plfaces .mug { height:62px; margin-bottom:6px; background-position:50% 59%; background-size:300% auto; }
   .plfaces span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .plswatches { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
   .plswatches button { min-width:0; text-align:center; padding:0; border:0; border-radius:18px; font:inherit; font-size:12.5px; font-weight:500; color:var(--text); background:none; }
@@ -692,7 +697,7 @@ style.textContent = `
   .plfaces [aria-checked=true] { background:color-mix(in srgb,var(--a3) 26%,transparent); box-shadow:inset 0 0 0 2px var(--a3); }
   :is(.plswatches,.pltints) [aria-checked=true] i, .plown.on { box-shadow:0 0 0 2.5px var(--bg,#121118),0 0 0 5px var(--a3); }
   .pllook button:focus-visible, .plown:focus-within { outline:2px solid var(--a4); outline-offset:3px; }
-  .plmoves { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .plmoves { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
   #phone .plwater { width:100%; touch-action:pan-y; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; display:flex; align-items:center; justify-content:center; gap:12px; height:64px; border-radius:24px; }
   .plwater svg { width:26px; height:26px; }
   .plwater span { text-align:left; }
@@ -738,7 +743,9 @@ style.textContent = `
   .plfeel.two { grid-template-columns:1fr 1fr; }
   #phone .plfeel button { display:grid; justify-items:center; align-content:center; gap:2px; min-height:126px; padding:12px 6px; border-radius:22px; color:var(--text); }
   .plfeel i { width:44px; height:52px; margin-bottom:8px; background:linear-gradient(0deg,#5ab4ff calc(var(--fill)*100%),rgba(255,255,255,.16) 0); -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 52'%3E%3Cpath d='M22 1C35 16 42 25 42 34a20 17 0 0 1-40 0C2 25 9 16 22 1Z'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 52'%3E%3Cpath d='M22 1C35 16 42 25 42 34a20 17 0 0 1-40 0C2 25 9 16 22 1Z'/%3E%3C/svg%3E") center/contain no-repeat; }
-  .plfeel b { font-size:13.5px; font-weight:600; } .plfeel small { font-size:12px; color:var(--muted); }
+  .plfeel :is(b,small) { text-align:center; } .plfeel b { font-size:13.5px; font-weight:600; } .plfeel small { font-size:12px; color:var(--muted); }
+  /* На телефоне шторка не размывает фон: яркая карточка просвечивала бы сквозь текст. */
+  #phone:has(.screen.on:is([data-s="plants"],[data-s="plant"])) #sySheet { background-color:#11131b!important; }
   .plfull { width:100%; margin-top:12px; }
   .rw.plwhy { grid-template-columns:1fr auto; }
   .rw.plwhy em { font-style:normal; font-size:14.5px; font-weight:500; font-variant-numeric:tabular-nums; }

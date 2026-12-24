@@ -111,13 +111,63 @@ export const SHAPES = {
   ears: ['Ушки', [[150, 37.4], [157, 39.2], [167, 40.6], [178, 40.8], [189, 38.8], [199, 34.4], [207, 26.6], [211.6, 17], [213.2, 0]]],
 };
 export const MATTERS = [['smoke', 'Дымка'], ['clear', 'Хрусталь'], ['foil', 'Фольга'], ['matte', 'Матовый'], ['glaze', 'Глазурь'], ['stone', 'Терраццо']];
+/** Растущий список чисел: миллионы вершин обычным массивом телефон собирает секунды. */
+class Numbers {
+  constructor() { this.data = new Float64Array(1 << 16); this.length = 0; }
+  vertex(at, nx, ny, nz, tint, pivot, move, rim) {
+    if (this.length + STRIDE > this.data.length) { const more = new Float64Array(this.data.length * 2); more.set(this.data); this.data = more; }
+    const d = this.data; let i = this.length;
+    d[i++] = at[0]; d[i++] = at[1]; d[i++] = at[2]; d[i++] = nx; d[i++] = ny; d[i++] = nz; d[i++] = tint[0]; d[i++] = tint[1]; d[i++] = tint[2];
+    d[i++] = pivot[0]; d[i++] = pivot[1]; d[i++] = pivot[2]; d[i++] = move[0]; d[i++] = move[1]; d[i++] = move[2]; d[i++] = rim[0]; d[i++] = rim[1]; d[i++] = rim[2]; d[i++] = rim[3];
+    this.length = i;
+  }
+  floats() { return new Float32Array(this.data.subarray(0, this.length)); }
+}
+const NO_RIM = [0, 0, 0, 99], FORMS = new Map();
+/** Сетка листа по контуру. У одного растения десятки одинаковых листьев, форма считается один раз. */
+function leafForm(outline, detail) {
+  const key = detail + '|' + outline.join(';'), known = FORMS.get(key);
+  if (known) return known;
+  let faces = [];
+  const points = [...outline], half = new Map(), queue = relax(points, triangulate(points)), far = (a, b) => Math.hypot(points[a][0] - points[b][0], points[a][1] - points[b][1]);
+  let head = 0;
+  while (head < queue.length) {
+    const a = queue[head++], b = queue[head++], c = queue[head++], sizes = [far(a, b), far(b, c), far(c, a)], long = Math.max(...sizes);
+    if (long <= detail || points.length > 6000) { faces.push(a, b, c); continue; }
+    const [p, q, r] = [[a, b, c], [b, c, a], [c, a, b]][sizes.indexOf(long)], key = Math.min(p, q) + ':' + Math.max(p, q);
+    if (!half.has(key)) half.set(key, points.push([(points[p][0] + points[q][0]) / 2, (points[p][1] + points[q][1]) / 2]) - 1);
+    const m = half.get(key);
+    queue.push(p, m, r, m, q, r);
+  }
+  faces = relax(points, faces);
+  const turn = Math.sign(area(outline)) || 1;
+  const edges = points.map((p, i) => {
+    let far = 1e9, gx = 0, gy = 0;
+    for (let k = 0; k < outline.length; k++) {
+      const a = outline[k], b = outline[(k + 1) % outline.length], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l / l));
+      const ox = a[0] + dx * t - p[0], oy = a[1] + dy * t - p[1], d = Math.hypot(ox, oy);
+      if (d < far - 1e-6) { far = d; [gx, gy] = d > .4 ? [ox / d, oy / d] : [dy / l * turn, -dx / l * turn]; }
+    }
+    return [i < outline.length ? 0 : far, gx, gy];
+  });
+  let deep = edges.map(([e]) => Math.min(1, e / 15));
+  for (let pass = 0; pass < 5; pass++) {
+    const sum = deep.map(v => v * 2), n = deep.map(() => 2);
+    for (let i = 0; i < faces.length; i += 3) for (let k = 0; k < 3; k++) { const a = faces[i + k], b = faces[i + (k + 1) % 3]; sum[a] += deep[b]; sum[b] += deep[a]; n[a]++; n[b]++; }
+    deep = sum.map((v, i) => v / n[i]);
+  }
+  const made = { points, faces, edges, deep };
+  if (FORMS.size > 80) FORMS.delete(FORMS.keys().next().value);
+  FORMS.set(key, made);
+  return made;
+}
 /** Растение с горшком и мордочка собираются отдельно: смена лица не трогает тяжёлую зелень. */
 export function plantModel(plant, mood, style = GLASS, section = 'body') {
   const soft = style === SOFT;
   const own_form = hasForm(plant.species || '', plant.stage || 0);
   const holder = document.createElement('template');
   holder.innerHTML = plantArt(plant, mood);
-  const root = holder.content.querySelector('svg'), body = root.querySelector('.pl-body'), out = [];
+  const root = holder.content.querySelector('svg'), body = root.querySelector('.pl-body'), out = new Numbers();
   const still = { pivot: [0, 0, 0], move: [0, 0, 0] };
   function color(element, name, points) {
     const value = element.getAttribute(name);
@@ -134,51 +184,25 @@ export function plantModel(plant, mood, style = GLASS, section = 'body') {
   function mesh(vertices, colors, faces, part, rims) {
     const normals = vertices.map(() => [0, 0, 0]);
     for (let i = 0; i < faces.length; i += 3) {
-      const [a, b, c] = [vertices[faces[i]], vertices[faces[i + 1]], vertices[faces[i + 2]]];
-      const u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]);
+      const a = vertices[faces[i]], b = vertices[faces[i + 1]], c = vertices[faces[i + 2]];
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
       let n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
       if (!part.solid && n[2] < 0) n = n.map(v => -v);
-      for (const k of [faces[i], faces[i + 1], faces[i + 2]]) normals[k] = normals[k].map((v, j) => v + n[j]);
+      for (let j = 0; j < 3; j++) { const sum = normals[faces[i + j]]; sum[0] += n[0]; sum[1] += n[1]; sum[2] += n[2]; }
     }
-    for (const k of faces) { const n = normals[k], len = Math.hypot(...n) || 1; out.push(...vertices[k], n[0] / len, n[1] / len, n[2] / len, ...colors[k], ...part.pivot, ...part.move, ...(rims ? rims[k] : [0, 0, 0, 99])); }
+    for (const k of faces) { const n = normals[k], len = Math.hypot(...n) || 1; out.vertex(vertices[k], n[0] / len, n[1] / len, n[2] / len, colors[k], part.pivot, part.move, rims ? rims[k] : NO_RIM); }
   }
   /** Надутая форма по контуру: спереди и сзади подушка, у края крутая. Закругление досчитывает шейдер. */
   function sheet(outline, tint, place, part, detail = 15, thick = .62, wide = 5.5, gel_ = {}) {
     if (outline.length < 3) return;
     outline = outline.filter((p, i) => { const q = outline[(i || outline.length) - 1]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > .05; });
-    let faces = [];
-    const points = [...outline], half = new Map(), queue = relax(points, triangulate(points)), far = (a, b) => Math.hypot(points[a][0] - points[b][0], points[a][1] - points[b][1]);
-    while (queue.length) {
-      const [a, b, c] = queue.splice(0, 3), sizes = [far(a, b), far(b, c), far(c, a)], long = Math.max(...sizes);
-      if (long <= detail || points.length > 6000) { faces.push(a, b, c); continue; }
-      const [p, q, r] = [[a, b, c], [b, c, a], [c, a, b]][sizes.indexOf(long)], key = Math.min(p, q) + ':' + Math.max(p, q);
-      if (!half.has(key)) half.set(key, points.push([(points[p][0] + points[q][0]) / 2, (points[p][1] + points[q][1]) / 2]) - 1);
-      const m = half.get(key);
-      queue.push(p, m, r, m, q, r);
-    }
-    faces = relax(points, faces);
-    const turn = Math.sign(area(outline)) || 1;
-    const edges = points.map((p, i) => {
-      let far = 1e9, gx = 0, gy = 0;
-      for (let k = 0; k < outline.length; k++) {
-        const a = outline[k], b = outline[(k + 1) % outline.length], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l / l));
-        const ox = a[0] + dx * t - p[0], oy = a[1] + dy * t - p[1], d = Math.hypot(ox, oy);
-        if (d < far - 1e-6) { far = d; [gx, gy] = d > .4 ? [ox / d, oy / d] : [dy / l * turn, -dx / l * turn]; }
-      }
-      return [i < outline.length ? 0 : far, gx, gy];
-    });
+    const { points, faces, edges, deep } = leafForm(outline, detail);
     const R = Math.min(wide, Math.max(...edges.map(e => e[0])) || 1), flat = points.map(p => place(p)), base = flat.map(() => [0, 0, 0]);
     for (let i = 0; i < faces.length; i += 3) {
-      const [a, b, c] = [flat[faces[i]], flat[faces[i + 1]], flat[faces[i + 2]]], u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]);
+      const a = flat[faces[i]], b = flat[faces[i + 1]], c = flat[faces[i + 2]], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
       let n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
       if (n[2] < 0) n = n.map(v => -v);
-      for (const k of [faces[i], faces[i + 1], faces[i + 2]]) base[k] = base[k].map((v, j) => v + n[j]);
-    }
-    let deep = edges.map(([e]) => Math.min(1, e / 15));
-    for (let pass = 0; pass < 5; pass++) {
-      const sum = deep.map(v => v * 2), n = deep.map(() => 2);
-      for (let i = 0; i < faces.length; i += 3) for (let k = 0; k < 3; k++) { const a = faces[i + k], b = faces[i + (k + 1) % 3]; sum[a] += deep[b]; sum[b] += deep[a]; n[a]++; n[b]++; }
-      deep = sum.map((v, i) => v / n[i]);
+      for (let j = 0; j < 3; j++) { const sum = base[faces[i + j]]; sum[0] += n[0]; sum[1] += n[1]; sum[2] += n[2]; }
     }
     const broad = Math.max(...points.map(p => Math.abs(p[0]))) || 1, tall = Math.max(...points.map(p => -p[1])) || 1, tones_ = GEL[gel_.tone] || GEL.leaf, tones = plant.stage === 10 && !own_form ? [blend(tones_[0], [1, .52, .95], .8), tones_[1], tones_[2]] : tones_, most = Math.max(...deep) || 1, narrow = gel_.small && Math.max(...outline.map(p => Math.abs(p[0]))) < 14;
     let thick_ = points.map((p, i) => { const up_ = Math.max(0, Math.min(1, -p[1] / tall)), rib_ = i < outline.length && Math.abs(p[0]) > .5; if (gel_.bent && gel_.small && most > .3) { const c_ = Math.min(1, deep[i] / most); return Math.max(0, Math.min(1, (c_ * 1.30 + .04 - .46 * up_ ** 1.5) * (.42 + .58 * Math.min(1, deep[i] * 3.2)))); } if (gel_.bent) return most < .42 ? .74 - .34 * up_ : Math.min(1, .16 + deep[i] / most * (.95 - .5 * up_)); if (gel_.small && narrow) return .80 - .34 * up_; if (gel_.small) return (.84 - .46 * up_) * (rib_ ? .62 : 1); const along = Math.max(0, Math.min(1, -p[1] / tall)), mid = 1 - Math.min(1, Math.abs(p[0]) / broad), t = Math.max(0, Math.min(1, (mid * 1.32 + .02 - .60 * along ** 1.5) * (.42 + .58 * Math.min(1, deep[i] * 3.2)))); return t; });
@@ -191,7 +215,7 @@ export function plantModel(plant, mood, style = GLASS, section = 'body') {
     for (const face of [-1, 1]) {
       const up = edges.map(([e]) => { const k = 1 - Math.min(1, e / R); return face * R * thick * Math.sqrt(Math.max(0, 1 - k * k)); }), at = points.map((p, i) => place(p, up[i]));
       const rims = points.map((p, i) => { const q = place([p[0] + edges[i][1], p[1] + edges[i][2]]), v = q.map((n, k) => n - flat[i][k]), l = Math.hypot(...v) || 1; return [...v.map(n => n / l), Math.min(1, edges[i][0] / R + (narrow ? .5 : 0))]; });
-      for (const k of faces) { const n = base[k], l = (Math.hypot(...n) || 1) * face; out.push(...at[k], n[0] / l, n[1] / l, n[2] / l, ...gel[k], ...part.pivot, ...part.move, ...rims[k]); }
+      for (const k of faces) { const n = base[k], l = (Math.hypot(...n) || 1) * face; out.vertex(at[k], n[0] / l, n[1] / l, n[2] / l, gel[k], part.pivot, part.move, rims[k]); }
     }
     return p => R * thick * .97;
   }
@@ -410,7 +434,7 @@ export function plantModel(plant, mood, style = GLASS, section = 'body') {
   };
   if (section === 'face') {
     const face = plant.face || 'smile', y = 168, gap = 14, sad = mood === 'thirst', shut = mood === 'sleep' || mood === 'bliss', joy = mood === 'joy', INK = dark ? NAVY : [.10, .07, .08];
-    if (face === 'none') return new Float32Array(out);
+    if (face === 'none') return out.floats();
     const eye = x => ({ pivot: [x, y, 0], move: [0, 0, 3] }), raised = base => (p, up = 0) => on(p, base + Math.max(0, up));
     const closed = x => arc([[x - 5.4, y - 1.8], [x, y + 6.4], [x + 5.4, y - 1.8]], 1.2), happy = x => arc([[x - 5.4, y + 2], [x, y - 7.2], [x + 5.4, y + 2]], 1.2);
     const dot = (x, k = 1) => dome(oval(x, y, 3.2 * k, 3.6 * k, 28), 1.7, () => NAVY, raised(.4), eye(x));
@@ -535,7 +559,7 @@ export function plantModel(plant, mood, style = GLASS, section = 'body') {
         if (!sad) { for (const dx of [-6, -3, 0, 3, 6]) line(`M${100 + dx} ${m + .8}L${100 + dx * .92} ${m + h * (1 - Math.abs(dx) * .05) - .6}`, .28, [.66, .58, .56], null, ink, .7); line(`M${100 - w * .9} ${m + h * .46}Q100 ${m + h * .62} ${100 + w * .9} ${m + h * .46}`, .28, [.66, .58, .56], null, ink, .7); }
       },
     };
-    if (REAL[face] && REAL[face]() !== true) return new Float32Array(out);
+    if (REAL[face] && REAL[face]() !== true) return out.floats();
     if (!REAL[face]) for (const side of [-1, 1]) {
       const x = 100 + side * gap;
       if (shut) closed(x);
@@ -570,7 +594,7 @@ export function plantModel(plant, mood, style = GLASS, section = 'body') {
     else if (face === 'cat') { arc([[93.8, m + 3.4], [97, m + 7.6], [100, m + 2.8]], .8); arc([[100, m + 2.8], [103, m + 7.6], [106.2, m + 3.4]], .8); }
     else if (face === 'moustache') arc([[97, m + 2.6], [100, m + 5.6], [103, m + 2.6]], .75);
     else { arc([[94.8, m], [100, m + 6.2], [105.2, m]], .95); if (face === 'wink') dome(oval(101.6, m + 5, 2.3, 2.7, 20), 1.1, () => [1, .48, .47], raised(.4), { pivot: [0, 0, 0], move: [0, 0, 8] }); }
-    return new Float32Array(out);
+    return out.floats();
   }
   // Ручки крутятся в плече, ножки стоят на полу и тянутся за горшком.
   const MILK = [.965, .915, .875];
@@ -606,11 +630,12 @@ export function plantModel(plant, mood, style = GLASS, section = 'body') {
     const dice = n => { const q = Math.sin(i * 91.7 + n * 47.3) * 43758.5; return q - Math.floor(q); };
     mesh(v, v.map(() => [.5, .85, 1]), faces, { solid: true, pivot: [dice(1), dice(2) * 2 - 1, dice(3) * 2 - 1], move: [0, 0, splash ? 22 : 21] });
   }
-  if (soft) return new Float32Array(out);
+  if (soft) return out.floats();
 
   // Дальние треугольники рисуются первыми, чтобы стекло просвечивало правильно.
-  const size = STRIDE * 3, order = Array.from({ length: out.length / size }, (_, i) => [i, out[i * size + 2] + out[i * size + STRIDE + 2] + out[i * size + STRIDE * 2 + 2]]).sort((a, b) => a[1] - b[1]);
+  const raw = out.data, size = STRIDE * 3, far = Float64Array.from({ length: out.length / size }, (_, i) => raw[i * size + 2] + raw[i * size + STRIDE + 2] + raw[i * size + STRIDE * 2 + 2]);
+  const order = Uint32Array.from(far, (_, i) => i).sort((a, b) => far[a] - far[b]);
   const sorted = new Float32Array(out.length);
-  order.forEach(([from], to) => { for (let k = 0; k < size; k++) sorted[to * size + k] = out[from * size + k]; });
+  order.forEach((from, to) => sorted.set(raw.subarray(from * size, (from + 1) * size), to * size));
   return sorted;
 }

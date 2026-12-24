@@ -22,8 +22,10 @@ export const TONES = {
   moist: ['#a9ecff', '#2f8dff', '#0b1d5c'], top: ['#d8ff9a', '#22a56a', '#06302f'], dry: ['#ffe2a0', '#f0853c', '#4a1430'],
   cactus: ['#ffc6a8', '#d94c86', '#3a0f4c'], air: ['#f3d4ff', '#8a62ff', '#1c1158'],
 };
-const WIDTH = 348, HEIGHT = 474, DEPTH = 190;
-const WINDOW = { card: [0, 80, 162, 145, 28], tile: [0, 77, 160, 146, 48] };
+// Размер карточки в точках макета. Экран показывает её целиком в масштабе, поэтому холст и подписи не расходятся.
+export const WIDTH = 348, HEIGHT = 424;
+const DEPTH = 190;
+const WINDOW = { card: [0, 55, 162, 145, 28], tile: [0, 52, 160, 146, 48] };
 const BOX = 'float box(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}';
 const ROOM = ['attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,.999,1.);}', `precision highp float;varying vec2 v;
 uniform vec2 tilt,area;uniform vec3 aura;uniform float epic,clock,boom,wave;uniform vec3 e1,e2,e3,eye;uniform vec4 win;uniform float corner,tier,fade,seed,water,sceneKind;uniform vec3 dark_,pale_;uniform sampler2D ring;
@@ -68,7 +70,7 @@ void main(){
   float rim_=box(at,vec2(${WIDTH / 2}.,${HEIGHT / 2}.),38.);
   if(rim_>.6){
     // За краем карточки: сияние ложится прямо на экран.
-    vec2 c_=at-vec2(0.,60.);float glow=exp(-rim_*.075)*.42+rays(c_)*exp(-rim_*.045)*.34;glow*=smoothstep(area.x*.5-${WIDTH / 2}.,0.,rim_);
+    vec2 c_=at-vec2(0.,win.y-20.);float glow=exp(-rim_*.075)*.42+rays(c_)*exp(-rim_*.045)*.34;glow*=smoothstep(area.x*.5-${WIDTH / 2}.,0.,rim_);
     gl_FragColor=vec4(aura*glow*epic*(1.+boom*2.)+vec3(1.)*boom*exp(-rim_*.05)*.5,0.);return;
   }
   float dim=smoothstep(.2,1.,epic);
@@ -99,16 +101,18 @@ void main(){
     }
     if(t!=far.z){color*=mix(vec3(1.),vec3(.34,.30,.50),dim);float low_=1.-smoothstep(0.,150.,length(vec2(in2.x,hit.z+92.)));color+=aura*epic*(t==far.y&&ray.y<0.?low_*.75:.10+.16*inside);}
     color*=mix(shadeTone(vec3(.62,.54,.86)),vec3(1.),smoothstep(0.,12.,-hole+lamp.y*3.));
+    // Последняя точка окна переходит в фаску: без этого край идёт ступеньками.
+    vec2 lip=normalize((at-win.xy)/win.zw+1e-4);color=mix(color,mix(vec3(.18,.12,.42),vec3(1.),smoothstep(-.7,.8,-dot(lip,lamp))),smoothstep(-1.1,0.,hole)*.85);
   }else{
     color=film(at);
     float bevel=1.-smoothstep(1.5,5.5,hole);vec2 out2=normalize((at-win.xy)/win.zw+1e-4);
     color=mix(color,mix(vec3(.18,.12,.42),vec3(1.),smoothstep(-.7,.8,-dot(out2,lamp))),bevel*.85);
-    float d=-box(at,vec2(${WIDTH / 2}.,${HEIGHT / 2}.),38.),run=pow(max(0.,dot(normalize(at/vec2(174.,237.)+1e-4),lamp)),3.);
+    float d=-box(at,vec2(${WIDTH / 2}.,${HEIGHT / 2}.),38.),run=pow(max(0.,dot(normalize(at/vec2(${WIDTH / 2}.,${HEIGHT / 2}.)+1e-4),lamp)),3.);
     color=mix(color,vec3(1.),(1.-smoothstep(1.,2.6,d))*(.35+.65*run));
     color+=exp(-d*.13)*run*.5;
     color=mix(color,color*mix(vec3(1.),aura,.55),dim*.6);color+=aura*epic*(exp(-hole*.28)*.75+exp(-d*.35)*.5*(.7+.3*sin(clock*2.+at.y*.03)));
   }
-  color+=(hash(floor(v*vec2(348.,474.))+seed*7.)-.5)*.06;
+  color+=(hash(gl_FragCoord.xy+seed*7.)-.5)*.035;
   float gray=dot(color,vec3(.3,.59,.11));
   color=mix(color,vec3(gray)*vec3(.74,.74,.9),fade*.5);
   color=mix(color,vec3(1.),boom);float in_=1.-smoothstep(-.6,.6,rim_);
@@ -377,7 +381,8 @@ let foil;
 function create() {
   const canvas = document.createElement('canvas');
   canvas.className = 'plfilm';
-  canvas.width = WIDTH * 2; canvas.height = HEIGHT * 2;
+  const dense = Math.min(3, Math.max(2, devicePixelRatio || 1));
+  canvas.width = WIDTH * dense; canvas.height = HEIGHT * dense;
   const gl = canvas.getContext('webgl', { alpha: true, antialias: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
   if (gl && softwareGL(gl)) { gl.getExtension('WEBGL_lose_context')?.loseContext(); return null; } // 3D на процессоре подвешивает телефон: растение рисуется плоским
   if (!gl) return null;
@@ -415,7 +420,7 @@ function create() {
   let look = null, count = 0, droop = 0, level = 1, clock = 0, last = 0, slow = .03, hop = 0, pose = [0, 0, 0], gaze = [0, 0], glance = [0, 0], nextGlance = 0, lifted = 0, lift = 0, raise_ = 0, blush_ = .6;
   const models = new Map(), FACE_ROOM = 4e6; let loaded = null, loadedDust = null, wilt = 0, faceCount = 0, seen = 0, room_ = 0;
   let pad = 0, epic = 0, spot = 0, thin_ = 1;
-  function fit(next) { if (next === pad && canvas.width) return; pad = next; canvas.width = (WIDTH + pad * 2) * 2 * thin_; canvas.height = (HEIGHT + pad * 2) * 2 * thin_; canvas.style.cssText = pad ? `position:absolute;left:${-pad}px;top:${-pad}px;width:calc(100% + ${pad * 2}px);height:calc(100% + ${pad * 2}px);max-width:none` : ''; }
+  function fit(next) { if (next === pad && canvas.width) return; pad = next; canvas.width = (WIDTH + pad * 2) * dense * thin_; canvas.height = (HEIGHT + pad * 2) * dense * thin_; canvas.style.cssText = pad ? `position:absolute;left:${-pad}px;top:${-pad}px;width:calc(100% + ${pad * 2}px);height:calc(100% + ${pad * 2}px);max-width:none` : ''; }
   function load() {
     fit(look.frame === 'card' && (scene_?.to || epicOf(look.plant.stage)) ? 64 : 0);
     const mood = mime || look.mood, { species, need, kind, stage = 0, face = 'smile', tint = '', shape = 'ball', matter = 'smoke' } = look.plant, keep = (key, make) => { if (!models.has(key)) models.set(key, make()); return models.get(key); };
@@ -511,8 +516,9 @@ function create() {
     const step = now && last ? Math.min(.1, (now - last) / 1000) : 0;
     last = now; clock += step; if (now) seen = performance.now();
     // Слабый телефон: лучше ровное движение на холсте попроще.
-    if (step) slow += (step - slow) * .05;
-    if (slow > .055 && thin_ === 1) { thin_ = .5; const now_ = pad; pad = -1; fit(now_); slow = .03; }
+    // Одиночная запинка (открытие экрана, снимки) не в счёт: холст упрощается, только когда медленно всё время.
+    if (step) slow += (Math.min(step, .075) - slow) * .02;
+    if (slow > .055 && thin_ > .5) { thin_ = thin_ === 1 && dense > 2 ? 2 / dense : .5; const now_ = pad; pad = -1; fit(now_); slow = .03; }
     droop = now ? droop + (look.droop - droop) * (1 - Math.exp(-step * (scene_ ? 1.05 : 2.4))) : look.droop;
     wilt = now ? wilt + (look.wilt - wilt) * (1 - Math.exp(-step * (scene_ ? 1 : 2.4))) : look.wilt;
     level = now ? level + (look.level - level) * (1 - Math.exp(-step * (scene_ ? 1.1 : 1.6))) : look.level;
@@ -529,7 +535,7 @@ function create() {
     const warmth = { joy: .9, bliss: .95, sleep: .75, thirst: .12 }[mime || look.mood] ?? .62; blush_ += (warmth - blush_) * (now ? 1 - Math.exp(-step * 5) : 1);
     raise_ = clock < lifted ? 1 : 0; lift += ((raise_ + (hop > 0 ? 1.6 : 0)) * 1.5 - lift) * (now ? 1 - Math.exp(-step * 12) : 1);
     // Взгляд в осях карточки. Угол внутри чуть больше настоящего: глубина читается и при слабом наклоне.
-    const around = x * 22 * 1.35 * Math.PI / 180 + spin * Math.PI * 2, up = Math.max(.18, y * 14 * 1.35 * Math.PI / 180 + .17), front = Math.max(.32, Math.cos(around));
+    const around = x * 24 * Math.PI / 180 + spin * Math.PI * 2, up = Math.max(.18, y * 15 * Math.PI / 180 + .17), front = Math.max(.32, Math.cos(around));
     const eye = [-Math.sin(around) * 1000 * Math.cos(up), Math.sin(up) * 1000, front * Math.cos(up) * 1000];
     const tones = TONES[look.element].map(rgb), win = WINDOW[look.frame], jump = hop > 0 ? Math.sin((.7 - hop) * 18) * hop * 1.5 : (mime || look.mood) === 'joy' ? Math.max(0, Math.sin(clock * 7)) * .5 : 0;
     const area = [WIDTH + pad * 2, HEIGHT + pad * 2], glow_ = { epic: epic * (1 - .75 * wilt), aura: rgb(auraOf(look.plant.species)), clock };
@@ -591,8 +597,8 @@ export function foilStill(card) {
   foil.wear({ ...card, ring: '', frame: 'tile' });
   foil.draw(-.32, .05);
   const small = document.createElement('canvas');
-  small.width = 366; small.height = 498;
-  small.getContext('2d').drawImage(foil.canvas, 0, 0, foil.canvas.width, foil.canvas.height, 0, 0, 366, 498);
+  small.width = 366; small.height = 446;
+  small.getContext('2d').drawImage(foil.canvas, 0, 0, foil.canvas.width, foil.canvas.height, 0, 0, 366, 446);
   if (before && place) { foil.wear(before); foil.draw(); }
   const url = small.toDataURL('image/jpeg', .86);
   if (stills.size > 220) stills.delete(stills.keys().next().value);

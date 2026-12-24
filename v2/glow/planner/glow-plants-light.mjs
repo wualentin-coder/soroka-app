@@ -24,7 +24,6 @@ const FRAGMENT = `precision highp float;
     return mix(c, vec3(1.), .5 * smoothstep(1.2, 1.6, v));
   }
   void main() {
-    if (level < .005) { gl_FragColor = vec4(0.); return; }
     vec2 px = gl_FragCoord.xy / dense, mid = size * .5, at = px - mid;
     vec2 q = max(abs(at) - mid + radius, 0.);
     float depth = radius - length(q);
@@ -34,24 +33,25 @@ const FRAGMENT = `precision highp float;
     float edge = pow(max(0., 1. - depth / 24.), 2.2);
     // Кромка гнёт свет внутрь, синий сильнее красного.
     vec3 v;
-    float line = level * size.y + 2.2 * sin(px.x * .045 + time * .5 + seed * 9.);
+    // Сухая карточка остаётся стеклом: на дне последние капли света, выше слабые отсветы.
+    float line = max(level * size.y, 9.) + 2.2 * sin(px.x * .045 + time * .5 + seed * 9.);
+    float under = line - px.y, wet = smoothstep(-.6, .8, under);
     for (int i = 0; i < 3; i++) {
       vec2 p = (px - away * edge * (40. + 7. * float(i))) / size.y;
-      v[i] = light(vec2(p.x, (line / size.y - p.y) / mix(max(line / size.y, .2), 1., .3)));
+      v[i] = light(vec2(p.x, mix(1.12 - p.y, (line / size.y - p.y) / mix(max(line / size.y, .2), 1., .3), wet)));
     }
     float mean = dot(v, vec3(.34));
     vec3 c = tone(mean) * (.08 + .92 * smoothstep(.16, 1.05, mean));
     // Радужная кайма остаётся в пределах цветов темы.
     c += (v.r - v.b) * .9 * (v.r > v.b ? a2 : -a4) ;
-    float under = line - px.y, wet = smoothstep(-.6, .8, under);
-    c *= wet;
+    c *= mix(.5, 1., wet);
     // Под надписью стекло темнее, а грань воды гаснет, чтобы не зачёркивать слова.
-    vec2 text = (px - vec2(size.x * .34, 30.)) / vec2(size.x * .50, 40.);
+    vec2 text = (px - vec2(62., size.y - 38.)) / vec2(92., 40.);
     // Поверхность: тонкая яркая грань, свет под ней рассеивается, над ней слабый отсвет.
     float top = smoothstep(1.02, .97, level) * (1. - .8 * exp(-pow(dot(text, text), 2.)));
     c += top * wet * (mix(a3, a4, .6) * .50 * exp(-under / 7.) + mix(a4, vec3(1.), .5) * .75 * exp(-abs(under - .8) * 1.3));
     c += top * (1. - wet) * a3 * .20 * exp(under / 15.);
-    c += wet * a3 * edge * .30;
+    c += mix(.5, 1., wet) * a3 * edge * .30;
     c *= 1. - .62 * exp(-dot(text, text) * 1.1);
     c *= clamp(depth * dense + .5, 0., 1.);
     c = clamp(c, 0., 1.);
