@@ -1,0 +1,63 @@
+import { FACES, MATTERS, SCENES, SHAPES, foilLook, foilStaging, foilStill, foilWorks, stillReady } from './glow-card-foil.mjs';
+import { plantArt } from './glow-plants-art.mjs';
+
+// Снимки рисует тот же холст, что и карточка. Чтобы она не дёргалась, снимки готовятся по одному и только видимые.
+const jobs = new Map(), waiting = [];
+let serial = 0, timer = 0;
+const css = url => `url(${url})`;
+const wanted = new IntersectionObserver(list => {
+  for (const { target, isIntersecting } of list) if (isIntersecting) { wanted.unobserve(target); waiting.push(target); }
+  drain();
+}, { rootMargin: '160px' });
+function drain() {
+  if (timer || !waiting.length) return;
+  timer = setTimeout(() => {
+    timer = 0;
+    if (foilStaging()) { setTimeout(drain, 400); return; }
+    const place = waiting.shift(), look = jobs.get(place.dataset.still);
+    jobs.delete(place.dataset.still);
+    if (place.isConnected && look) { place.style.backgroundImage = css(foilStill(look)); place.classList.add('on'); }
+    drain();
+  }, 30);
+}
+/** Место под снимок. Уже нарисованный появляется сразу. */
+export function still(look, extra = '') {
+  if (!foilWorks()) return `<i class="plstill ${extra}">${plantArt(look.plant, look.mood)}</i>`;
+  const ready = stillReady(look);
+  if (ready) return `<i class="plstill on ${extra}" style="background-image:${css(ready)}"></i>`;
+  jobs.set(String(++serial), look);
+  return `<i class="plstill ${extra}" data-still="${serial}"></i>`;
+}
+export function fillStills(root) {
+  if (jobs.size > 400) for (const key of [...jobs.keys()].slice(0, 200)) if (!document.querySelector(`[data-still="${key}"]`)) jobs.delete(key);
+  root.querySelectorAll('[data-still]:not([data-seen])').forEach(place => { place.dataset.seen = '1'; wanted.observe(place); });
+}
+/** Одинаковый белый горшок: сравнить виды и уровни. */
+export const sample = (species, stage = 9, extra = {}) => foilLook({ id: 'sample', species, species_name: '', need: 'top', kind: '', face: 'beads', tint: '#f3e9e1', scene: 'studio', shape: 'ball', matter: 'matte', stage, ...extra }, 'top', 1, 0, 'calm', .5, 0);
+
+const TINTS = [['#f3e9e1', 'Молочный'], ['#f6c4b0', 'Персиковый'], ['#d27a55', 'Терракота'], ['#f3d27a', 'Медовый'], ['#b9cfae', 'Шалфей'], ['#a9cdea', 'Небесный'], ['#c9b6ec', 'Лавандовый'], ['#3b3f5c', 'Ночной']];
+const SWATCH = { smoke: 'radial-gradient(circle at 30% 20%,#8f86ff,#24234a 45%,#17172e 70%,#4fc6e8)', clear: 'linear-gradient(130deg,#eafcff,#b9a8ff 45%,#ffd3f0 70%,#aef1ff)', foil: 'linear-gradient(115deg,#8f7bff,#ffa2ee 30%,#fff 42%,#6fe9ff 60%,#6a5cff)',
+  matte: 'linear-gradient(#f7efe8,#d8c9bf)', glaze: 'linear-gradient(#5f52c8 45%,#f3e9e1 46%)', stone: 'radial-gradient(circle at 20% 30%,#f5857a 9%,#0000 10%),radial-gradient(circle at 65% 25%,#4d9e99 10%,#0000 11%),radial-gradient(circle at 85% 60%,#fac761 8%,#0000 9%),radial-gradient(circle at 40% 65%,#736bb8 9%,#0000 10%),#e8dfd8' };
+const outline = (id, rows) => {
+  const point = ([y, r], side) => `${22 + side * r * (id === 'cube' ? 1.12 : 1) * .32} ${4 + (y - 150) * .42}`;
+  const mark = { ribs: 'M15 8v17M22 7v20M29 8v17', hexa: 'M16 5l1 23M28 5l-1 23', ears: 'M11 5l1-5 6 4M33 5l-1-5-6 4' }[id];
+  return `<svg viewBox="0 -2 44 35" aria-hidden="true"><path d="M${rows.map(row => point(row, -1)).join('L')}L${rows.map(row => point(row, 1)).reverse().join('L')}Z${mark || ''}"/></svg>`;
+};
+const field = (title, body) => `<div class="plfield"><h3>${title}</h3>${body}</div>`;
+const pick = (plant, key, id, name, inside, kind = '') => `<button type="button" role="radio" class="${kind}" aria-checked="${plant[key] === id}" aria-label="${name}" data-look="${key}" data-v="${id}">${inside}</button>`;
+const own = (plant, key, label, known) => { const mine = /^#/.test(plant[key]) && !known; return `<label class="plown${mine ? ' on' : ''}" title="${label}"><input type="color" data-own="${key}" value="${mine ? plant[key] : '#ff9a5c'}" aria-label="${label}"></label>`; };
+
+export const LOOK_PARTS = [['face', 'Мордочка'], ['pot', 'Горшок'], ['room', 'Фон']];
+/** Выбор облика. Каждое нажатие сразу видно на карточке. */
+export function lookPicker(plant, part) {
+  if (part === 'face') {
+    const faces = real => `<div class="plfaces" role="radiogroup">${FACES.filter(item => !!item[2] === real).map(([id, name]) =>
+      pick(plant, 'face', id, name, still(sample('monstera', 9, { face: id, shape: 'cup' }), 'mug') + `<span>${name}</span>`)).join('')}</div>`;
+    return faces(false) + field('Живые', faces(true));
+  }
+  if (part === 'room') return `<div class="plswatches" role="radiogroup">${Object.entries(SCENES).map(([id, [name, , dark, light]]) => pick(plant, 'scene', id, name,
+    `<i style="background:${id === 'foil' ? 'linear-gradient(120deg,#9f86ff,#ff9ff0 35%,#7ff0ff 65%,#6a5cff)' : `linear-gradient(135deg,${light},${dark})`}"></i><span>${name}</span>`)).join('')}${own(plant, 'scene', 'Свой цвет фона')}</div>`;
+  return field('Форма', `<div class="plfaces shapes" role="radiogroup">${Object.entries(SHAPES).map(([id, [name, rows]]) => pick(plant, 'shape', id, name, outline(id, rows) + `<span>${name}</span>`)).join('')}</div>`)
+    + field('Материал', `<div class="plswatches" role="radiogroup">${MATTERS.map(([id, name]) => pick(plant, 'matter', id, name, `<i style="background:${SWATCH[id]}"></i><span>${name}</span>`)).join('')}</div>`)
+    + field('Цвет', `<div class="pltints" role="radiogroup">${TINTS.map(([id, name]) => pick(plant, 'tint', id, name, `<i style="background:${id}"></i>`)).join('')}${own(plant, 'tint', 'Свой цвет горшка', TINTS.some(([id]) => id === plant.tint))}</div>`);
+}

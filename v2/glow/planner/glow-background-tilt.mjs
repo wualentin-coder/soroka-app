@@ -1,8 +1,18 @@
 // DeviceOrientation uses intrinsic Z-X-Y rotations. Compare the screen's axes
 // to the holding pose so turning an upright phone still produces lateral travel.
-function attitude(alpha, beta, gamma) {
+export function attitude(alpha, beta, gamma) {
   return new DOMMatrix().rotateAxisAngle(0, 0, 1, alpha)
     .rotateAxisAngle(1, 0, 0, beta).rotateAxisAngle(0, 1, 0, gamma);
+}
+
+/** Наклон относительно исходной позы в осях экрана, в долях радиана. */
+export function lean(neutral, pose, rotation = 0) {
+  const relative = neutral.inverse.multiply(pose);
+  // A sideways lean also rotates around the screen normal when held upright.
+  const sideways = -relative.m31 + neutral.up * relative.m12;
+  const vertical = -relative.m32 - neutral.right * relative.m12;
+  const radians = rotation * Math.PI / 180;
+  return { x: sideways * Math.cos(radians) - vertical * Math.sin(radians), y: sideways * Math.sin(radians) + vertical * Math.cos(radians) };
 }
 
 export function connectBackgroundTilt(phone, env, onChange) {
@@ -81,13 +91,8 @@ export function connectBackgroundTilt(phone, env, onChange) {
       angle = rotation;
       return;
     }
-    const relative = neutral.inverse.multiply(pose);
-    // A sideways lean also rotates around the screen normal when held upright.
-    const sideways = -relative.m31 + neutral.up * relative.m12;
-    const vertical = -relative.m32 - neutral.right * relative.m12;
-    const radians = rotation * Math.PI / 180;
-    const dx = (sideways * Math.cos(radians) - vertical * Math.sin(radians)) * 88;
-    const dy = (sideways * Math.sin(radians) + vertical * Math.cos(radians)) * 88;
+    const tilt = lean(neutral, pose, rotation);
+    const dx = tilt.x * 88, dy = tilt.y * 88;
     const scale = Math.max(1, Math.hypot(dx, dy) / limit);
     const nextX = Math.round(dx / scale / step) * step, nextY = Math.round(dy / scale / step) * step;
     if (nextX === targetX && nextY === targetY) return;
