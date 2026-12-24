@@ -480,6 +480,25 @@ function create() {
   const swell = (t, long, soft_ = .45) => { const k = Math.max(0, Math.min(1, Math.min(t, long - t) / soft_)); return k * k * (3 - 2 * k); };
   // Каждое действие добавляет своё к позе покоя: k плавно растёт и спадает.
   const ACTS = {
+    tap: [1, (p, k, t, s) => {
+      const jump = Math.sin(Math.PI * ease(.08, .58, t));
+      p.up += 10 * jump;
+      p.roll += s * .12 * jump;
+      p.arms = [1.4 * jump, 1.4 * jump];
+      p.feet = [jump * .55, -jump * .55];
+    }],
+    pet: [2.2, (p, k, t, s) => {
+      const nuzzle = s * Math.sin(t * 4.8) * k;
+      p.roll = nuzzle * .14;
+      p.y -= .95 * k;
+      p.x += nuzzle * .36;
+      p.fold = [1.2, 1.2];
+      p.tall += Math.cos(t * 9.6) * k * .028;
+    }],
+    turned: [1.9, (p, k, t, s) => { p.x = s * 1.45 * k; p.y -= .85 * k; p.eye = [s * k, -k]; }],
+    fed: [1.9, (p, k, t) => { p.y += Math.sin(t * 9) * k; p.tall -= .045 * k; p.fold = [1.4, 1.4]; }],
+    cleaned: [1.8, (p, k, t) => { p.roll = Math.sin(t * 14) * .17 * k; p.arms = [1.6 * k, 1.6 * k]; }],
+    check: [1.6, (p, k) => { p.y += k; p.roll -= .14 * k; p.arms[1] += .9 * k; }],
     look: [2.8, (p, k, t, s) => { p.x += s * .8 * k; p.eye = [s * k, 0]; }],
     leaves: [3.4, (p, k, t, s) => { p.y -= 1.3 * k; p.x += s * .45 * k; p.eye = [s * .5 * k, -1 * k]; }], // любуется листьями
     tilt: [2.6, (p, k, t, s) => { p.roll += s * .10 * k; p.arms = p.arms.map(a => a + .12 * k); }],
@@ -492,7 +511,7 @@ function create() {
     wave: [2.3, (p, k, t, s) => { p.arms[s > 0 ? 1 : 0] += (1.9 + Math.sin(t * 10) * .3) * k; p.roll -= s * .04 * k; }],
   };
   const DAILY = ['look', 'leaves', 'tilt', 'feet', 'hum', 'stretch', 'scratch', 'shake', 'look', 'doze', 'leaves', 'hum'], SAD = ['leaves', 'look', 'doze', 'look'];
-  let act = null, nextAct = 2.2, recent = ['wave'], wasMood = '', mime = '', scene_ = null, lookAt = [0, 0], greeted = false;
+  let act = null, reaction = null, nextAct = 2.2, recent = ['wave'], wasMood = '', mime = '', scene_ = null, lookAt = [0, 0], greeted = false;
   const begin = name => { act = { name, side: Math.random() < .5 ? -1 : 1, from: clock }; recent = [name, ...recent].slice(0, 3); };
   const LIDS = { joy: [1, .42, 0], bliss: [0, .25, 0], sleep: [0, .3, 0], wonder: [1.22, 1.15, 0], thirst: [.80, 1, .20], calm: [.96, .92, 0] };
   function live(step, x, y, led, now) {
@@ -501,6 +520,7 @@ function create() {
     if (mood !== wasMood) { wasMood = mood; S.squash.v += .9; act = null; nextAct = clock + 2 + Math.random() * 2; }
     if (hop > .69) S.squash.v -= 2.6;
     if (!greeted) { greeted = true; act = { name: 'wave', side: 1, from: clock + .9 }; }
+    if (reaction) { begin(reaction); reaction = null; }
     if (act && clock > act.from + ACTS[act.name][0]) { act = null; nextAct = clock + 3.2 + Math.random() * 4.2; }
     if (!act && !scene_ && clock > nextAct && (calm || sad)) { const list = (sad ? SAD : DAILY).filter(name => !recent.includes(name) || sad); begin(list[Math.floor(Math.random() * list.length)]); }
     const watch = calm ? led : 0, slow_ = sad ? .55 : 1;
@@ -595,7 +615,10 @@ function create() {
   canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); canvas.hidden = true; });
   canvas.addEventListener('webglcontextrestored', () => { if (prepare()) { canvas.hidden = false; loaded = loadedDust = null; if (look) { load(); draw(...pose); } } });
   return { canvas, draw, wear, forget() { models.delete(spare); }, get busy() { return last && performance.now() - seen < 250; }, water(tell, held = false) { if (!scene_) scene_ = { from: clock, next: 0, tell, held }; }, release() { if (!scene_?.held) return; scene_.held = false; if (clock - scene_.from >= 2.39) scene_.from = clock - 3.55; }, pour(value) { if (look) look.level = Math.max(0, Math.min(1, value)); },
-    evolve(tell, next) { if (scene_) return; const now_ = look; look = next; load(); look = now_; load(); scene_ = { from: clock, next: 0, tell, grow: true, to: epicOf(next.plant.stage) ? next.plant.stage : 0, at: 3 }; if (scene_.to) load(); }, pet() { hop = .7; }, get staging() { return !!scene_; }, get look() { return look; } };
+    evolve(tell, next) { if (scene_) return; const now_ = look; look = next; load(); look = now_; load(); scene_ = { from: clock, next: 0, tell, grow: true, to: epicOf(next.plant.stage) ? next.plant.stage : 0, at: 3 }; if (scene_.to) load(); },
+    pet(kind) { hop = .7; reaction = ACTS[kind] ? kind : null; },
+    stop() { scene_ = act = reaction = null; mime = ''; hop = 0; },
+    get staging() { return !!scene_; }, get look() { return look; } };
 }
 const ready = () => (foil ??= create() || false);
 const seedOf = text => [...text].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) % 997, 7) / 100;
@@ -610,7 +633,8 @@ export const pourFoil = value => foil && foil.pour(value);
 /** Сцена эволюции. tell получает 'come', 'change' (пора показать новый облик) и 'end'. */
 export const evolveFoil = (tell, next) => { if (foil?.busy) foil.evolve(tell, next); else { tell('change'); tell('end'); } };
 export const foilStaging = () => !!foil?.staging;
-export const petFoil = () => foil && foil.pet();
+export const petFoil = kind => foil && foil.pet(kind);
+export const stopFoil = () => foil && foil.stop();
 /** Ставит живой холст в карточку и возвращает перерисовку под новый наклон. */
 export function mountFoil(place, look) {
   if (!ready()) return () => {};

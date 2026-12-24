@@ -1,8 +1,9 @@
 import { getModuleHost } from './runtime-session.js';
-import { HEIGHT, TONES, WIDTH, auraOf, epicOf, evolveFoil, foilLook, foilStaging, foilWorks, formName, holdFoil, mountFoil, petFoil, pourFoil, releaseFoil, tierName, waterFoil } from './glow-card-foil.mjs';
+import { HEIGHT, TONES, WIDTH, auraOf, epicOf, evolveFoil, foilLook, foilStaging, foilWorks, formName, holdFoil, mountFoil, petFoil, pourFoil, releaseFoil, stopFoil, tierName, waterFoil } from './glow-card-foil.mjs';
 import { tiltCard } from './glow-card-tilt.mjs';
 import { plantSheet } from './glow-plants-add.mjs';
 import { plantArt } from './glow-plants-art.mjs';
+import { plantSounds } from './glow-plants-sound.mjs';
 import { isToon } from './glow-plants-toon.mjs';
 import { LEVEL_NAMES } from './glow-plants-growth.mjs';
 import { lightSlow, paintLight, seedOf } from './glow-plants-light.mjs';
@@ -12,6 +13,7 @@ import { confirmMore, moreEmpty, moreField, moreForm, moreInput, moreList, moreR
 ic.leaf = I('<path d="M5 19C3.5 10 9 4.5 20 4c.5 10-4.5 16-13 14.5"/><path d="M4 21c1.5-5 4.5-8.5 9.5-11"/>');
 const drop = I('<path d="M12 3.5c3.8 4.3 6 7.3 6 10.3a6 6 0 0 1-12 0c0-3 2.2-6 6-10.3Z"/>');
 const icons = {
+  heart: I('<path d="M12 20.5 4 13C-2 6 6 0 12 6.7 18 0 26 6 20 13Z"/>'),
   drop, finger: I('<path d="M9 13V5.5a1.8 1.8 0 0 1 3.6 0V11l4 .9a2.4 2.4 0 0 1 1.9 2.6l-.4 3.5a3.5 3.5 0 0 1-3.5 3h-2.800a4 4 0 0 1-3.200-1.600L5 15.200a1.500 1.500 0 0 1 2.300-1.900L9 15"/>'),
   fed: I('<path d="M10 3h4M11 3v5l-4.600 8.500A3 3 0 0 0 9 21h6a3 3 0 0 0 2.600-4.500L13 8V3M8.200 14h7.600"/>'),
   turned: I('<path d="M4 12a8 3.800 0 1 1 4 3.300M8 12.500v3.300l3.300-.300"/><path d="M12 8V3M12 5c1.500-2 3-2 4-2 0 1.500-1.500 2.500-4 2.500"/>'),
@@ -35,6 +37,7 @@ const range = plant => plant.from === plant.to ? shortDay(plant.due) : plant.fro
   ? Number(plant.from.slice(8)) + '–' + shortDay(plant.to) : shortDay(plant.from) + ' – ' + shortDay(plant.to);
 
 export function connectPlants() {
+  const sound = plantSounds();
   let host, state = null, species = null, phase = 'idle', loading = null, busy = false, selected = null;
   let tab = 'care', part = 'face';
   for (const id of ['plants', 'plant']) {
@@ -102,7 +105,7 @@ export function connectPlants() {
   const late = plant => Math.max(0, -(until(plant) ?? 0));
   const droop = plant => plant.last ? Math.min(.8, plant.progress * .4 + late(plant) * .05).toFixed(2) : 0;
   const wilt = plant => late(plant) ? .62 * (1 - Math.exp(-late(plant) * .14)) : 0; // желтеют старые листья, растение остаётся узнаваемым
-  const picture = plant => plantArt({ ...plant }, mood(plant));
+  const picture = plant => plantArt({ ...plant, stage: stage(plant) }, mood(plant));
   const speech = plant => {
     const left = until(plant);
     if (acting(plant)?.words) return acting(plant).words;
@@ -191,7 +194,7 @@ export function connectPlants() {
   const chores = plant => (plant.chores || []).map(item => move(icons[item.kind], CHORE[item.kind][0], item.ready ? 'Пора' + (item.points ? ' · +' + item.points : '') : item.rest ? 'Весной' : 'Через ' + days(gap(state.today, item.next)),
     `data-plant-care="${item.kind}"`, item.ready ? 'ready' : 'wait')).join('');
   const tabs = {
-    care: plant => `<div class="plmoves">${plant.last ? move(icons.finger, 'Проверить', grown(plant).check ? 'Грунт · +' + grown(plant).check : 'Грунт', 'data-plant-wet', grown(plant).check ? 'ready' : '') : ''}${chores(plant)}</div>
+    care: plant => `<div class="plmoves">${move(icons.heart, 'Погладить', '', 'data-plant-pet', 'pet')}${plant.last ? move(icons.finger, 'Проверить', grown(plant).check ? 'Грунт · +' + grown(plant).check : 'Грунт', 'data-plant-wet', grown(plant).check ? 'ready' : '') : ''}${chores(plant)}</div>
       <div class="gap"></div>${moreList(moreRow(ic.leaf, 'Почему такой срок', known(plant), 'data-plant-why') + moreRow(ic.reset, 'Дневник', '', 'data-plant-history'))}`,
     grow: plant => {
       const { points, next, share, level, streak } = grown(plant), now = stage(plant), waits = level > now;
@@ -209,16 +212,16 @@ export function connectPlants() {
   // Карточка вписана так, чтобы полив и вкладки были видны без прокрутки. На вкладке облика она меньше,
   // стоит на месте, а листается только выбор под ней.
   function arrange() {
-    const looking = tab === 'look', list = $('.pllook', plantScreen), box = card();
+    const looking = tab === 'look', list = $('.pllook', plantScreen), box = card(), slot = $('.plslot', plantScreen);
     plantScreen.classList.toggle('looking', looking);
-    if (!box?.offsetWidth) return;
+    if (!box || !slot?.offsetWidth) return;
     if (looking) plantScreen.scrollTop = 0;
     const dock = $('#dock').getBoundingClientRect(), floor = dock.height && dock.top > innerHeight / 2 ? dock.top : innerHeight;
-    const top = plantScreen.getBoundingClientRect().top + box.offsetTop;
-    const fit = Math.min(1, (box.offsetWidth - 8) / WIDTH, Math.max(.78, (floor - top - 146 - (box.offsetHeight - HEIGHT)) / HEIGHT)), size = looking ? .5 : fit;
+    const top = plantScreen.getBoundingClientRect().top + slot.offsetTop;
+    const fit = Math.min(1, (slot.offsetWidth - 8) / WIDTH, Math.max(.78, (floor - top - 146 - (box.offsetHeight - HEIGHT)) / HEIGHT)), size = looking ? .5 : fit;
     plantScreen.style.setProperty('--k', size.toFixed(4));
-    plantScreen.style.setProperty('--lift', (size - 1) * box.offsetHeight + 'px');
-    box.style.opacity = '';
+    slot.style.height = size * box.offsetHeight + 'px';
+    fadeCard();
     if (looking && list) list.style.height = Math.max(150, floor - list.getBoundingClientRect().top - 6) + 'px';
     if (!box.classList.contains('set')) setTimeout(() => box.classList.add('set'), 80);
   }
@@ -248,20 +251,77 @@ export function connectPlants() {
   R.plant = () => {
     const plant = current();
     if (!plant) return moreEmpty(state ? 'Растение убрали из списка' : 'Загрузка…');
-    return `<div class="plstage" data-id="${plant.id}" style="--glow:${TONES[element(plant)][1]};--aura:${auraOf(plant.species)}"><article class="${classes(plant)}" style="--droop:${droop(plant)}" aria-label="${esc2(plant.name)}, ${esc2(plant.species_name)}">
+    return `<div class="plslot"><div class="plstage" data-id="${plant.id}" style="--glow:${TONES[element(plant)][1]};--aura:${auraOf(plant.species)}"><article class="${classes(plant)}" style="--droop:${droop(plant)}" aria-label="${esc2(plant.name)}, ${esc2(plant.species_name)}">
         <i class="pledge" aria-hidden="true"></i><i class="plfoil" aria-hidden="true"></i>${ring(plant)}${badge(plant)}
-        <button type="button" class="plscene" data-plant-pet aria-label="Погладить">${foilWorks() ? '' : picture(plant)}</button>
+        <button type="button" class="plscene" data-plant-tap aria-label="Коснуться растения">${foilWorks() ? '' : picture(plant)}</button>
         <div class="plplates"><div class="plname"><b>${esc2(plant.name)}</b><p>${speech(plant)}</p></div>
           <div class="plhp"><span>${drop}</span><span>${bar(plant)}</span><b>${percent(plant)}</b></div></div>
-        <i class="plglare" aria-hidden="true"></i><i class="plback" aria-hidden="true">${icons.flow}</i></article><div class="plburst" aria-hidden="true"></div><div class="plgains" role="status"></div></div>
+        <i class="plglare" aria-hidden="true"></i><i class="plback" aria-hidden="true">${icons.flow}</i></article><div class="plburst" aria-hidden="true"></div><div class="plgains" role="status"></div></div></div>
       <div class="plbody">${body(plant)}</div>`;
   };
   const known = plant => late(plant) ? 'Срок был ' + shortDay(plant.due) : plant.last ? 'Полить ' + range(plant) : 'После первого полива';
 
   // ── Сцены: полив, награда, эволюция ──
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const lively = () => foilWorks() && !reduced.matches && !document.hidden && !$('#phone.calm') && curId() === 'plant';
-  let gainTimer, moodTimer;
+  const motion = () => !reduced.matches && !document.hidden && !$('#phone.calm');
+  const lively = () => foilWorks() && motion() && curId() === 'plant';
+  // Возвращаем страницу к той же карточке. Звук и жест начинаются вместе, когда её уже видно.
+  let rise = 0;
+  function atTop(kind, start) {
+    const box = card(), from = plantScreen.scrollTop, began = performance.now();
+    const duration = motion() && from > 1 ? Math.min(390, 160 + from * .43) : 0;
+    cancelAnimationFrame(rise);
+    function frame(now) {
+      rise = 0;
+      if (!box?.isConnected || box !== card() || curId() !== 'plant' || document.hidden) return;
+      const t = duration ? Math.min(1, Math.max(0, (now - began) / duration)) : 1;
+      plantScreen.scrollTop = from * (1 - t) ** 3;
+      fadeCard();
+      if (t < 1) { rise = requestAnimationFrame(frame); return; }
+      endReaction();
+      box.dataset.action = kind;
+      start();
+    }
+    frame(began);
+  }
+  function endReaction() {
+    const box = card();
+    if (!box) return;
+    delete box.dataset.action;
+    $('.plburst', box).replaceChildren();
+    $('.plgains', box).replaceChildren();
+    box.classList.remove('quake');
+  }
+  function dismiss() {
+    cancelAnimationFrame(rise);
+    rise = 0;
+    clearTimeout(moodTimer);
+    clearTimeout(press);
+    sound.quiet();
+    stopFoil();
+    play = pour = null;
+    $('.plbar.pour', plantScreen)?.classList.remove('pour');
+    endReaction();
+    if (curId() === 'plant') {
+      dress();
+      below();
+    }
+  }
+  function react(kind) {
+    const box = card();
+    if (!box || !motion()) return;
+    if (foilWorks()) petFoil(kind);
+    else {
+      const art = $('.pl-art', box);
+      art.classList.remove('pet');
+      void art.getBoundingClientRect();
+      art.classList.add('pet');
+    }
+    const heart = kind === 'pet', burst = $('.plburst', box);
+    burst.innerHTML = Array.from({ length: heart ? 6 : 4 }, (_, i) =>
+      `<span style="--side:${i % 2 ? 1 : -1};--i:${i}">${heart ? icons.heart : icons.flow}</span>`).join('');
+  }
+  let gainTimer, moodTimer, evolveTimer;
   function cheer(parts) {
     const box = $('.plgains', card() || document.createElement('i'));
     if (!box || !parts.length) return;
@@ -269,23 +329,40 @@ export function connectPlants() {
     box.innerHTML = parts.map(([name, points], i) => `<span style="--i:${i}">${name}${points ? `<b>+${points}</b>` : ''}</span>`).join('');
     gainTimer = setTimeout(() => box.replaceChildren(), 2600 + parts.length * 300);
   }
-  const say = (id, words, mood, time) => { clearTimeout(moodTimer); play = { id, words, mood }; dress(); moodTimer = setTimeout(() => { if (play?.id === id && !foilStaging()) { play = null; dress(); } }, time); };
+  function say(id, words, mood, time) {
+    clearTimeout(moodTimer);
+    play = { id, words, mood };
+    dress();
+    moodTimer = setTimeout(() => {
+      if (play?.id !== id || foilStaging()) return;
+      play = null;
+      dress();
+      if (current() && ripe(current())) evolve();
+      else endReaction();
+    }, time);
+  }
   function evolve() {
     const plant = current();
-    if (!plant || play || !ripe(plant) || curId() !== 'plant' || !card() || foilStaging() || $('#sySheet')?.classList.contains('on')) return;
+    if (!plant || play || rise || !ripe(plant) || document.hidden || curId() !== 'plant' || !card() || foilStaging()) return;
+    if (busy || $('#sySheet')?.classList.contains('on')) { soon(); return; }
+    atTop('evolve', () => showEvolution(plant));
+  }
+  function showEvolution(plant) {
     const { level } = grown(plant), box = card(), epic = !!epicOf(level);
     play = { id: plant.id, words: 'Ой, что-то происходит…' };
     const tell = step => {
       if (play?.id !== plant.id) return;
       if (step === 'change') {
         see(plant, level);
+        sound.effect('bloom');
+        sound.voice(plant.id, 'evolve');
         play = { id: plant.id, mood: 'joy', words: `Теперь я «${formOf(plant, level)}»!` };
         cheer([['Новый уровень: ' + level, 0]]);
         buzz(epic ? [20, 40, 60, 40, 90] : [12, 40, 24]);
         const burst = $('.plburst', box);
-        if (burst) burst.innerHTML = lively() ? Array.from({ length: 22 }, (_, i) => `<i style="--x:${Math.cos(i * 2.4) * (90 + i % 5 * 26)}px;--y:${Math.sin(i * 2.4) * (80 + i % 5 * 23)}px;--s:${10 + i % 4 * 7}px;--t:${.9 + i % 3 * .3}s"></i>`).join('') : '';
+        if (burst) burst.innerHTML = motion() ? Array.from({ length: 22 }, (_, i) => `<i style="--x:${Math.cos(i * 2.4) * (90 + i % 5 * 26)}px;--y:${Math.sin(i * 2.4) * (80 + i % 5 * 23)}px;--s:${10 + i % 4 * 7}px;--t:${.9 + i % 3 * .3}s"></i>`).join('') : '';
       }
-      if (step === 'end') { box.classList.remove('quake'); say(plant.id, `Теперь я «${formOf(plant, level)}»!`, 'joy', 2600); below(); return; }
+      if (step === 'end') { box.classList.remove('quake'); say(plant.id, `Теперь я «${formOf(plant, level)}»!`, 'joy', lively() ? 900 : 2600); below(); return; }
       dress();
     };
     if (!lively()) { tell('change'); tell('end'); return; }
@@ -293,20 +370,36 @@ export function connectPlants() {
     dress();
     evolveFoil(tell, look(plant, level));
   }
-  const soon = (time = 900) => setTimeout(evolve, time);
+  function soon(time = 900) {
+    clearTimeout(evolveTimer);
+    evolveTimer = setTimeout(evolve, time);
+  }
   /** Записано на сервере: вода прибавляется, когда струя дошла до земли, потом награда и рост. */
   function thank(old, op, kind, poured) {
     const plant = current();
-    if (!plant || plant.id !== old.id || !card()) { play = null; return; }
+    if (!plant || plant.id !== old.id || !card() || document.hidden || curId() !== 'plant') return;
+    clearTimeout(moodTimer);
     const { reward, points } = grown(plant), gain = points - grown(old).points;
     const parts = op === 'water' ? (reward?.parts || []).map(([name, n]) => [name === 'streak' ? 'Серия ×' + grown(plant).streak : REWARD[name], n]) : gain > 0 ? [[op === 'check' ? 'Проверка' : CHORE[kind][1], gain]] : [];
-    const finish = words => { say(plant.id, words, op === 'water' ? 'joy' : 'bliss', 2600); below(); cheer(parts); soon(2700); };
-    if (op !== 'water' || poured) { finish(op === 'water' ? 'Ух, вкусно!' : op === 'check' ? 'Спасибо, что заглянул' : 'Как приятно!'); return; }
-    if (!lively()) { play = null; finish('Ух, вкусно!'); return; }
+    const finish = words => {
+      say(plant.id, words, op === 'water' || kind === 'turned' ? 'joy' : 'bliss', 2600);
+      below();
+      cheer(parts);
+      react(kind || op);
+    };
+    if (op !== 'water') {
+      sound.effect(({ turned: 'leaves', fed: 'drops', cleaned: 'wipe' })[kind] || 'soil');
+      sound.voice(plant.id, 'care');
+      finish(({ turned: 'О, солнышко!', fed: 'М-м, вкусно!', cleaned: 'Листочки блестят!' })[kind] || 'Спасибо, что заглянул');
+      return;
+    }
+    if (poured || !lively()) { sound.effect('drops'); sound.voice(plant.id, 'water'); finish('Ух, вкусно!'); return; }
     play = { id: old.id, plant: old };
     waterFoil(step => {
       if (play?.id !== old.id) return;
       if (step === 'end') { finish('Ух, вкусно!'); return; }
+      if (step === 'drink') sound.effect('stream');
+      if (step === 'joy') { sound.effect('drops'); sound.voice(plant.id, 'water'); }
       play = step === 'come' ? { id: old.id, plant: old, words: 'О, вода!' } : { id: old.id, words: step === 'drink' ? 'Буль-буль…' : 'Ух, вкусно!', mood: step === 'joy' ? 'joy' : '' };
       dress();
     });
@@ -325,12 +418,13 @@ export function connectPlants() {
     pourFoil(from + need * at);
   }
   function hold(plant) {
-    if (!lively() || play || plant.volume == null || foilStaging()) return false;
+    clearTimeout(moodTimer);
     pour = { plant, from: Math.min(.8, (water(plant) ?? 0) / 100), at: 0, run: false };
     play = { id: plant.id, words: 'О, вода!' };
     const mine = pour, started = holdFoil(step => {
       if (pour !== mine) return;
       if (step === 'drink') {
+        if (!mine.left) sound.effect('stream');
         play = { id: plant.id, words: 'Отпусти в зелёной зоне' };
         if (!mine.left) { mine.run = true; let last = performance.now(); const tick = now => { if (pour !== mine || !mine.run) return; mine.at = Math.min(1.5, mine.at + (now - last) / 2600); last = now; gauge(); if (mine.at >= 1.5) release(); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
       }
@@ -338,6 +432,7 @@ export function connectPlants() {
       if (step === 'end') {
         const { exact, at } = mine;
         pour = null;
+        endReaction();
         const box = $('.plhp .plbar', card());
         box?.classList.remove('pour');
         if (at < .05) { play = null; dress(); return; }
@@ -355,6 +450,7 @@ export function connectPlants() {
   function release() {
     if (!pour || pour.left) return;
     pour.left = true;
+    sound.stopPour();
     pour.run = false;
     pour.exact = pour.at >= .92 && pour.at <= 1.08;
     releaseFoil();
@@ -364,13 +460,28 @@ export function connectPlants() {
     const plant = current();
     skipClick = false;
     if (event.button || !plant || !event.target.closest('[data-plant-water]')) return;
+    if (event.isTrusted) sound.prepare();
     clearTimeout(press);
-    press = setTimeout(() => { press = 0; skipClick = hold(plant); if (skipClick) buzz(12); }, 280);
+    press = setTimeout(() => {
+      if (!lively() || busy || rise || plant.volume == null || foilStaging()) return;
+      skipClick = true;
+      atTop('pour', () => {
+        if (press && hold(plant)) buzz(12);
+        else endReaction();
+      });
+    }, 280);
   });
   for (const name of ['pointerup', 'pointercancel']) window.addEventListener(name, () => { clearTimeout(press); press = 0; release(); });
   for (const name of ['plants', 'plant']) { const screen = $(`.screen[data-s="${name}"]`); screen.addEventListener('scroll', () => screen.classList.toggle('away', screen.scrollTop > 20), { passive: true }); }
   // При прокрутке карточка гаснет и не проходит под кнопками шапки.
-  plantScreen.addEventListener('scroll', () => { const box = card(); if (box) box.style.opacity = Math.max(0, 1 - Math.max(0, plantScreen.scrollTop - 10) / 210).toFixed(3); }, { passive: true });
+  function fadeCard() {
+    const slot = $('.plslot', plantScreen);
+    if (!slot) return;
+    const opacity = Math.max(0, 1 - Math.max(0, plantScreen.scrollTop - 10) / 210);
+    slot.style.opacity = opacity.toFixed(3);
+    slot.inert = opacity === 0;
+  }
+  plantScreen.addEventListener('scroll', fadeCard, { passive: true });
   plantScreen.addEventListener('contextmenu', event => { if (event.target.closest('[data-plant-water]')) event.preventDefault(); });
 
   // ── Облик: виден сразу, сохраняется после паузы ──
@@ -402,11 +513,18 @@ export function connectPlants() {
     try {
       const answer = await request(op, args);
       const now = state.plants.find(plant => plant.id === args.plant);
-      if (old && now && !answer.changed && ['water', 'check', 'care'].includes(op)) { buzz([12, 40, 18]); thank(old, op, args.kind, poured); return; }
+      if (old && now && !answer.changed && ['water', 'check', 'care'].includes(op)) {
+        if (current()?.id === old.id) atTop(args.kind || op, () => {
+          buzz([12, 40, 18]);
+          thank(old, op, args.kind, poured);
+        });
+        return;
+      }
       play = null;
+      endReaction();
       repaint();
       toast(answer.changed ? 'Уже отмечено на другом телефоне' : done);
-    } catch (error) { play = null; repaint(); toast(error.message); }
+    } catch (error) { play = null; endReaction(); repaint(); toast(error.message); }
     finally { busy = false; }
   }
   function waterSheet(plant, exact) {
@@ -503,12 +621,13 @@ export function connectPlants() {
     const button = event.target.closest('button');
     if (!button) return;
     const { dataset } = button, plant = current();
-    if (skipClick) { skipClick = false; return; }
+    if (skipClick && 'plantWater' in dataset) { skipClick = false; return; }
+    if (event.isTrusted && button.matches('[data-plant],[data-plant-tap],[data-plant-pet],[data-plant-water],[data-plant-wet],[data-plant-care]')) sound.prepare();
     if (dataset.plant) { selected = dataset.plant; tab = 'care'; go('plant'); }
     else if ('plantRetry' in dataset) { phase = 'idle'; void load(); repaint(); }
     else if ('plantAdd' in dataset) void form();
     else if ('plantHome' in dataset) homeForm();
-    else if (!plant || foilStaging()) return;
+    else if (!plant || busy || rise || foilStaging()) return;
     else if (dataset.look) { putOn(plant, dataset.look, dataset.v); $$(`[data-look="${dataset.look}"]`, plantScreen).forEach(item => item.setAttribute('aria-checked', item === button)); $(`[data-own="${dataset.look}"]`, plantScreen)?.parentElement.classList.remove('on'); buzz(6); }
     else if ('plantRules' in dataset) rulesSheet();
     else if ('plantWater' in dataset) waterSheet(plant);
@@ -516,12 +635,15 @@ export function connectPlants() {
     else if ('plantWhy' in dataset) whySheet(plant);
     else if ('plantHistory' in dataset) historySheet(plant);
     else if (dataset.plantCare) careNow(plant, dataset.plantCare);
-    else if ('plantPet' in dataset) {
-      petFoil();
-      if (!play && until(plant) >= 0) say(plant.id, '', 'bliss', 2200);
-      const art = $('.pl-art', button);
-      if (art) { art.classList.remove('pet'); void art.getBoundingClientRect(); art.classList.add('pet'); }
-      buzz(10);
+    else if ('plantPet' in dataset || 'plantTap' in dataset) {
+      const pet = 'plantPet' in dataset, kind = pet ? 'pet' : 'tap';
+      atTop(kind, () => {
+        say(plant.id, pet ? 'Ещё немножко…' : 'Я тут!', pet ? 'bliss' : 'wonder', pet ? 2350 : 1120);
+        react(kind);
+        if (pet) sound.effect('stroke');
+        sound.voice(plant.id, kind);
+        buzz(10);
+      });
     }
   }
   plantScreen.addEventListener('input', event => {
@@ -554,6 +676,9 @@ export function connectPlants() {
     fillStills(root);
     soon(1500);
   }).observe(plantScreen, { childList: true });
+  new MutationObserver(() => {
+    if (plantScreen.inert) { clearTimeout(evolveTimer); dismiss(); }
+  }).observe(plantScreen, { attributes: true, attributeFilter: ['inert'] });
   // Свет в карточках списка медленно переливается, а после полива поднимается до нового уровня.
   const list = $('.screen[data-s="plants"]'), levels = new Map();
   let lit = 0;
@@ -588,10 +713,16 @@ export function connectPlants() {
   new MutationObserver(shine).observe($('#phone'), { attributes: true, attributeFilter: ['data-pal', 'class'] });
   addEventListener('resize', shine);
   reduced.addEventListener('change', shine);
+  reduced.addEventListener('change', () => {
+    if (reduced.matches && (rise || play)) { dismiss(); soon(); }
+  });
   // Второй участник мог полить, пока экран был закрыт.
   const openScreen = go;
   go = id => { openScreen(id); if (id !== 'plant') { shown = null; play = pour = null; } if (id === 'plants') { fillStills($('.screen[data-s="plants"]')); void load(); } };
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && ['plants', 'plant'].includes(curId())) void load(); });
+  document.addEventListener('visibilitychange', () => {
+    if (curId() === 'plant' && document.hidden) dismiss();
+    if (!document.hidden && ['plants', 'plant'].includes(curId())) void load().then(() => soon());
+  });
 
   return {
     status() {
@@ -680,7 +811,17 @@ style.textContent = `
   .plpath .now { box-shadow:0 0 0 2px var(--a3); }
   .phone .head .tt { transition:opacity .2s; }
   .phone:has(.screen.on:is([data-s="plants"],[data-s="plant"]).away) .head .tt { opacity:0; }
-  .screen[data-s="plant"] .plstage { scale:var(--k,1); margin-bottom:var(--lift,0); transform-origin:50% 0; } .plstage.set { transition:scale .35s cubic-bezier(.2,.8,.2,1); }
+  .plslot .plstage { scale:var(--k,1); transform-origin:50% 0; }
+  .plslot .plstage.set { transition:scale .35s cubic-bezier(.2,.8,.2,1); }
+  .plburst span { position:absolute; width:22px; left:-11px; top:34px; color:#fffbd0;
+    animation:pl-float 1s calc(.09s + var(--i)*.12s) both; filter:drop-shadow(0 1px 5px currentColor); }
+  .plburst span svg { display:block; width:100%; fill:currentColor; }
+  .plstage[data-action=pet] .plburst span { color:#ff91b5; }
+  @keyframes pl-float {
+    from { opacity:0; transform:translateX(calc(var(--side)*54px)) scale(.15); }
+    28% { opacity:1; transform:translate(calc(var(--side)*88px),-32px) rotate(calc(var(--side)*12deg)) scale(1.12); }
+    to { opacity:0; transform:translate(calc(var(--side)*(110px + var(--i)*6px)),-132px) rotate(calc(var(--side)*-22deg)) scale(.55); }
+  }
   .screen[data-s="plant"] { overflow-x:hidden; } .screen[data-s="plant"].looking { overflow:hidden; }
   .plstage:has(.plcard.epic) { padding-top:24px; } .looking .plstage:has(.plcard.epic) { padding-top:12px; }
   .looking .plact { display:none; }
@@ -721,12 +862,14 @@ style.textContent = `
   .plmove.ready .ic { background:color-mix(in srgb,var(--a3) 30%,transparent); color:var(--a4); }
   .plmove.ready small { color:var(--a4); }
   .plmove.wait b { color:var(--muted); }
+  .plmove.pet { grid-column:1/-1; }
+  .plmove.pet .ic { color:var(--a4); background:color-mix(in srgb,var(--a3) 24%,transparent); }
 
   .plcard.epic .plfoil { overflow:visible; background:none; }
   .plstars.epic { padding:8px 12px; font-size:12.5px; font-weight:700; line-height:1; color:#0d0d1e; background:linear-gradient(100deg,#fff,var(--aura) 55%,#fff) 0/220% 100%; box-shadow:0 0 18px color-mix(in srgb,var(--aura) 60%,transparent); animation:pl-sheen 3.4s linear infinite; }
   .plcard.epic ~ .plgains { --edge:var(--aura); }
-  .plgains { position:absolute; left:0; right:0; top:74px; z-index:5; display:grid; justify-items:center; gap:6px; pointer-events:none; }
-  .plgains span { padding:8px 15px; border-radius:99px; background:rgba(29,29,54,.93); color:#fff; font-size:14.5px; font-weight:600; animation:pl-gain 2.600s calc(var(--i)*.28s) both; }
+  .plgains { position:absolute; left:12px; right:12px; top:62px; z-index:5; display:flex; flex-wrap:wrap; justify-content:center; gap:6px; pointer-events:none; }
+  .plgains span { padding:6px 12px; border-radius:99px; background:rgba(29,29,54,.93); color:#fff; font-size:14.5px; font-weight:600; animation:pl-gain 2.600s calc(var(--i)*.28s) both; }
   .plgains b { margin-left:7px; color:#d8ff9a; }
   .plburst { position:absolute; left:50%; top:180px; z-index:4; pointer-events:none; }
   .plburst i { position:absolute; width:var(--s); height:var(--s); margin:calc(var(--s)/-2); background:#fffbd0; clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%); animation:pl-burst var(--t) cubic-bezier(.1,.7,.3,1) both; }
@@ -746,7 +889,7 @@ style.textContent = `
   .screen.on .plscene .pl-eye { animation:pl-blink 4.8s infinite; }
   .plscene .pl-body { transform-origin:100px 210px; }
   .plscene .pet .pl-body { animation:pl-pet .7s; }
-  .calm :is(.pl-leaf,.pl-eye,.pl-art,.pl-body,.plstars.epic,.plstage) { animation:none!important; }
+  .calm :is(.pl-leaf,.pl-eye,.pl-art,.pl-body,.plstars.epic,.plstage,.plgains span,.plburst span) { animation:none!important; }
 
   .plfeel { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px; }
   .plfeel.two { grid-template-columns:1fr 1fr; }

@@ -8,6 +8,7 @@ let serial = 0;
 
 export function plantArt(plant = {}, mood = 'calm') {
   if (isToon(plant.matter)) return toonArt(plant, mood);
+  if (mood === 'bliss') mood = 'joy';
   const { species = '', kind = '', need = 'top', clay = false, stage = 0 } = plant;
   const key = 'pla' + ++serial, defs = new Set();
   const paint = name => { defs.add(name); return `url(#${key}${name})`; };
