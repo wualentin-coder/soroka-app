@@ -26,6 +26,7 @@ export const TONES = {
 export const WIDTH = 348, HEIGHT = 424;
 const DEPTH = 190;
 const WINDOW = { card: [0, 55, 162, 145, 28], tile: [0, 52, 160, 146, 48] };
+WINDOW.mini = WINDOW.card;
 const BOX = 'float box(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}';
 const ROOM = ['attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,.999,1.);}', `precision highp float;varying vec2 v;
 uniform vec2 tilt,area;uniform vec3 aura;uniform float epic,clock,boom,wave;uniform vec3 e1,e2,e3,eye;uniform vec4 win;uniform float corner,tier,fade,seed,water,sceneKind;uniform vec3 dark_,pale_;uniform sampler2D ring;
@@ -419,12 +420,13 @@ function create() {
   if (!prepare()) return null;
   let look = null, count = 0, droop = 0, level = 1, clock = 0, last = 0, slow = .03, hop = 0, pose = [0, 0, 0], gaze = [0, 0], glance = [0, 0], nextGlance = 0, lifted = 0, lift = 0, raise_ = 0, blush_ = .6;
   const models = new Map(), FACE_ROOM = 4e6; let loaded = null, loadedDust = null, wilt = 0, faceCount = 0, seen = 0, room_ = 0;
-  let pad = 0, epic = 0, spot = 0, thin_ = 1;
+  let spare = '', pad = 0, epic = 0, spot = 0, thin_ = 1;
   function fit(next) { if (next === pad && canvas.width) return; pad = next; canvas.width = (WIDTH + pad * 2) * dense * thin_; canvas.height = (HEIGHT + pad * 2) * dense * thin_; canvas.style.cssText = pad ? `position:absolute;left:${-pad}px;top:${-pad}px;width:calc(100% + ${pad * 2}px);height:calc(100% + ${pad * 2}px);max-width:none` : ''; }
   function load() {
-    fit(look.frame === 'card' && (scene_?.to || epicOf(look.plant.stage)) ? 64 : 0);
+    fit(look.frame !== 'tile' && (scene_?.to || epicOf(look.plant.stage)) ? 64 : 0);
     const mood = mime || look.mood, { species, need, kind, stage = 0, face = 'smile', tint = '', shape = 'ball', matter = 'smoke' } = look.plant, keep = (key, make) => { if (!models.has(key)) models.set(key, make()); return models.get(key); };
-    const body = keep([species, need, kind, stage].join('|'), () => plantModel(look.plant, look.mood, GLASS)), head = keep(['face', face, mood, tint, shape, matter].join('|'), () => plantModel(look.plant, mood, GLASS, 'face'));
+    const key_ = [species, need, kind, stage].join('|'); spare = models.has(key_) ? '' : key_;
+    const body = keep(key_, () => plantModel(look.plant, look.mood, GLASS)), head = keep(['face', face, mood, tint, shape, matter].join('|'), () => plantModel(look.plant, mood, GLASS, 'face'));
     count = body.length / STRIDE; faceCount = head.length / STRIDE; if (models.size > 60) models.clear();
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh);
     if (loaded !== body || head.byteLength > room_) { loaded = body; room_ = Math.max(FACE_ROOM, head.byteLength); gl.bufferData(gl.ARRAY_BUFFER, body.byteLength + room_, gl.DYNAMIC_DRAW); gl.bufferSubData(gl.ARRAY_BUFFER, 0, body); }
@@ -546,7 +548,9 @@ function create() {
     room.set({ ...shared, area: [WIDTH, HEIGHT], boom: alive.boom || 0, wave: alive.wave || 0, sceneKind, dark_: rgb(shadow), pale_: rgb(bright), tilt: [x, y], tier: look.tier, fade: look.fade, seed: look.seed, water: level });
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.viewport(0, 0, WIDTH, HEIGHT); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); room.set({ area }); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); room.set({ area });
+    // Миниатюра стоит без комнаты: стекло горшка её всё равно преломляет.
+    if (look.frame === 'mini') { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } else gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND);
     gl.bindTexture(gl.TEXTURE_2D, scene);
     gl.useProgram(plant.made); gl.bindBuffer(gl.ARRAY_BUFFER, mesh);
@@ -555,11 +559,11 @@ function create() {
     plant.set({ ...shared, area, suck: 0, grow: 1, flash: 0, turn: [Math.sin(clock * .6) * .05, 0], clock, droop, wilt, reach: look.plant.shape === 'bowl' ? 2.6 : 1, flat_: (SHAPES[look.plant.shape] || [])[3] || 0, matter: Math.max(0, MATTERS.findIndex(([id]) => id === (look.plant.matter || 'smoke'))), potTint: rgb(look.plant.tint || '#f3e9e1'), level, ...alive, gaze, blink: wink * (1 + Math.max(0, jump) * .10), brow: lift, blush: look.plant.face === 'none' || look.plant.face === 'portrait' ? 0 : blush_, hop: jump * .4, sun: lamp.map(n => n / size) });
     // Сначала горшок: полупрозрачные листья ложатся поверх него.
     gl.drawArrays(gl.TRIANGLES, count, faceCount); gl.drawArrays(gl.TRIANGLES, 0, count);
-    if (spot) { gl.depthMask(false); gl.bindBuffer(gl.ARRAY_BUFFER, specks); attributes(plant.made, [['place', 3], ['normal', 3], ['color', 3], ['pivot', 3], ['move', 3], ['rim', 4]], STRIDE); gl.drawArrays(gl.TRIANGLES, 0, spot); gl.depthMask(true); }
+    if (spot && look.frame !== 'mini') { gl.depthMask(false); gl.bindBuffer(gl.ARRAY_BUFFER, specks); attributes(plant.made, [['place', 3], ['normal', 3], ['color', 3], ['pivot', 3], ['move', 3], ['rim', 4]], STRIDE); gl.drawArrays(gl.TRIANGLES, 0, spot); gl.depthMask(true); }
   }
   canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); canvas.hidden = true; });
   canvas.addEventListener('webglcontextrestored', () => { if (prepare()) { canvas.hidden = false; loaded = loadedDust = null; if (look) { load(); draw(...pose); } } });
-  return { canvas, draw, wear, get busy() { return last && performance.now() - seen < 250; }, water(tell, held = false) { if (!scene_) scene_ = { from: clock, next: 0, tell, held }; }, release() { if (!scene_?.held) return; scene_.held = false; if (clock - scene_.from >= 2.39) scene_.from = clock - 3.55; }, pour(value) { if (look) look.level = Math.max(0, Math.min(1, value)); },
+  return { canvas, draw, wear, forget() { models.delete(spare); }, get busy() { return last && performance.now() - seen < 250; }, water(tell, held = false) { if (!scene_) scene_ = { from: clock, next: 0, tell, held }; }, release() { if (!scene_?.held) return; scene_.held = false; if (clock - scene_.from >= 2.39) scene_.from = clock - 3.55; }, pour(value) { if (look) look.level = Math.max(0, Math.min(1, value)); },
     evolve(tell, next) { if (scene_) return; const now_ = look; look = next; load(); look = now_; load(); scene_ = { from: clock, next: 0, tell, grow: true, to: epicOf(next.plant.stage) ? next.plant.stage : 0, at: 3 }; if (scene_.to) load(); }, pet() { hop = .7; }, get staging() { return !!scene_; }, get look() { return look; } };
 }
 const ready = () => (foil ??= create() || false);
@@ -588,6 +592,31 @@ export function mountFoil(place, look) {
 /** Неподвижный снимок для плитки списка. */
 const stills = new Map();
 const stillKey = card => [card.id, card.plant.stage, card.plant.species, card.plant.clay, card.plant.face, card.plant.tint, card.plant.scene, card.plant.shape, card.plant.matter, card.wilt, card.element, card.tier, card.droop, card.mood, card.level.toFixed(2)].join('|');
+/** Растение без комнаты, обрезанное по силуэту и стоящее на нижнем крае. Модель сразу забывается: десяток больших растений в памяти телефону тяжёл. */
+export function foilMini(card, side = 216) {
+  if (!ready()) return '';
+  const before = foil.look, place = foil.canvas.isConnected;
+  foil.wear({ ...card, ring: '', frame: 'mini' });
+  foil.draw(-.2, .05);
+  const { width, height } = foil.canvas, w = 360, h = Math.round(w * height / width), small = document.createElement('canvas'), pen = small.getContext('2d', { willReadFrequently: true });
+  small.width = w; small.height = h;
+  pen.imageSmoothingQuality = 'high';
+  pen.drawImage(foil.canvas, 0, 0, w, h);
+  const { data } = pen.getImageData(0, 0, w, h);
+  let left = w, right = 0, top = h, bottom = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 40) { if (x < left) left = x; if (x > right) right = x; if (y < top) top = y; if (y > bottom) bottom = y; }
+  let url = '';
+  if (right > left) {
+    const out = document.createElement('canvas'), brush = out.getContext('2d'), k = width / w, wide = right - left + 1, tall = bottom - top + 1, size = Math.min(side / wide, side / tall);
+    out.width = out.height = side;
+    brush.imageSmoothingQuality = 'high';
+    brush.drawImage(foil.canvas, left * k, top * k, wide * k, tall * k, (side - wide * size) / 2, side - tall * size, wide * size, tall * size);
+    url = out.toDataURL('image/webp', .9);
+  }
+  foil.forget();
+  if (before && place) { foil.wear(before); foil.draw(); }
+  return url;
+}
 export const stillReady = card => stills.get(stillKey(card)) || '';
 export function foilStill(card) {
   const key = stillKey(card);

@@ -5,7 +5,7 @@ import { plantSheet } from './glow-plants-add.mjs';
 import { plantArt } from './glow-plants-art.mjs';
 import { LEVEL_NAMES } from './glow-plants-growth.mjs';
 import { lightSlow, paintLight, seedOf } from './glow-plants-light.mjs';
-import { LOOK_PARTS, fillStills, lookPicker, sample, still } from './glow-plants-look.mjs';
+import { LOOK_PARTS, fillStills, lookPicker, mini, sample, still, trimMinis } from './glow-plants-look.mjs';
 import { confirmMore, moreEmpty, moreField, moreForm, moreInput, moreList, moreRow, repaintMore } from './glow-more-ui.mjs';
 
 ic.leaf = I('<path d="M5 19C3.5 10 9 4.5 20 4c.5 10-4.5 16-13 14.5"/><path d="M4 21c1.5-5 4.5-8.5 9.5-11"/>');
@@ -118,8 +118,10 @@ export function connectPlants() {
     return left === null ? 'Проверить' : left < 0 ? 'Ждёт ' + days(-left) : left === 0 ? 'Сегодня' : left === 1 ? 'Завтра' : days(left);
   };
   const look = (plant, level = stage(plant)) => foilLook({ ...plant, stage: level }, element(plant), stars(plant), Number(droop(plant)), mood(plant), (water(plant) ?? 30) / 100, wilt(plant));
+  // Вид миниатюры меняется ступенями, чтобы не перерисовывать её каждый день.
+  const figure = plant => { const step = value => Math.round(value * 5) / 5; return mini({ ...foilLook({ ...plant, stage: stage(plant) }, element(plant), stars(plant), step(droop(plant)), late(plant) ? 'thirst' : 'calm', .6, step(wilt(plant))) }); };
   // Карточка сама показывает запас воды: до его уровня стекло наполнено преломлённым светом темы.
-  const tile = plant => `<button type="button" class="glass pltile press${due(plant) ? ' due' : ''}" data-plant="${plant.id}" style="--h:${water(plant) ?? 0}%"><canvas class="pllight" aria-hidden="true"></canvas><span class="pltext"><b>${esc2(plant.name)}</b><small>${ripe(plant) ? 'Растёт!' : short(plant)}</small></span></button>`;
+  const tile = plant => `<button type="button" class="glass pltile press${due(plant) ? ' due' : ''}" data-plant="${plant.id}" style="--h:${water(plant) ?? 0}%"><canvas class="pllight" aria-hidden="true"></canvas>${figure(plant)}<span class="pltext"><b>${esc2(plant.name)}</b><small>${ripe(plant) ? 'Растёт!' : short(plant)}</small></span></button>`;
   function homeRow() {
     const { home, weather } = state;
     const detail = [home.city || 'Укажи город для погоды', home.temp + '°', home.humidity ? 'влажность ' + Math.round(home.humidity) + '%' : ''];
@@ -131,6 +133,7 @@ export function connectPlants() {
       ? moreEmpty('Список не загрузился') + '<button type="button" class="btn glass sygo" data-plant-retry>Повторить</button>' : moreEmpty('Загрузка…');
     if (!state.plants.length) return moreEmpty('Растений пока нет') + '<button type="button" class="btn main plfull" data-plant-add>Поселить первое</button><div class="gap"></div>' + homeRow();
     const sorted = [...state.plants].sort((a, b) => (until(a) ?? 0) - (until(b) ?? 0) || a.name.localeCompare(b.name, 'ru'));
+    trimMinis(sorted.map(plant => plant.id));
     return `<div class="plgrid">${sorted.map(tile).join('')}</div><div class="gap"></div>` + homeRow();
   };
 
@@ -608,7 +611,7 @@ style.textContent = `
   .pl-leaf { transform-origin:0 0; rotate:calc(var(--side)*var(--droop,0)*46deg); transition:rotate 1.4s cubic-bezier(.3,1.5,.5,1); }
   .pl-leaf.stiff { rotate:calc(var(--side)*var(--droop,0)*11deg); }
   .plgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(148px,1fr)); gap:10px; }
-  #phone .pltile { position:relative; display:block; min-width:0; width:100%; height:112px; padding:0; border-radius:28px; overflow:hidden; color:var(--text); font:inherit; text-align:left; }
+  #phone .pltile { position:relative; display:block; min-width:0; width:100%; height:118px; padding:0; border-radius:28px; overflow:hidden; color:var(--text); font:inherit; text-align:left; }
   .pltext { position:absolute; inset:0; text-shadow:0 1px 9px rgba(0,0,0,.55); display:flex; flex-direction:column; padding:13px 16px; }
   @media (max-width:479px) { .pltile:last-child:nth-child(odd) { grid-column:1/-1; } }
   #phone .pltext :is(b,small) { margin:0; overflow:hidden; color:inherit; }
@@ -618,6 +621,7 @@ style.textContent = `
   #phone .pltile.due > .pltext small { color:var(--a4); }
   .plstill { display:block; background-repeat:no-repeat; background-position:50% 30%; background-size:132% auto; opacity:0; transition:opacity .3s; }
   .plstill.on,.plstill:has(svg) { opacity:1; }
+  #phone .pltile .plmini { position:absolute; right:8px; bottom:6px; width:46px; height:54px; pointer-events:none; background-size:contain; background-position:50% 100%; filter:drop-shadow(0 3px 7px rgba(0,0,0,.45)); }
   .plcard { --plate:rgba(29,29,54,.84); }
   .plbar { position:relative; height:8px; border-radius:9px; overflow:hidden; background:rgba(255,255,255,.17); }
   .plbar i { position:absolute; inset:0; border-radius:inherit; background:linear-gradient(90deg,#4f9dff,#7fe6ff); transform-origin:0 50%; transform:scaleX(var(--w)); transition:transform 1.5s .5s cubic-bezier(.2,.8,.2,1); }

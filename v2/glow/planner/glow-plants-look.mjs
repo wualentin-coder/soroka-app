@@ -1,4 +1,4 @@
-import { FACES, MATTERS, SCENES, SHAPES, foilLook, foilStaging, foilStill, foilWorks, stillReady } from './glow-card-foil.mjs';
+import { FACES, MATTERS, SCENES, SHAPES, foilLook, foilMini, foilStaging, foilStill, foilWorks, stillReady } from './glow-card-foil.mjs';
 import { plantArt } from './glow-plants-art.mjs';
 
 // Снимки рисует тот же холст, что и карточка. Чтобы она не дёргалась, снимки готовятся по одному и только видимые.
@@ -16,9 +16,10 @@ function drain() {
     if (foilStaging()) { setTimeout(drain, 400); return; }
     const place = waiting.shift(), look = jobs.get(place.dataset.still);
     jobs.delete(place.dataset.still);
-    if (place.isConnected && look) { place.style.backgroundImage = css(foilStill(look)); place.classList.add('on'); }
+    if (place.isConnected && look?.mini) { const url = foilMini(look); if (url) { keepMini(look, url); place.style.backgroundImage = css(url); place.classList.add('on'); } }
+    else if (place.isConnected && look) { place.style.backgroundImage = css(foilStill(look)); place.classList.add('on'); }
     drain();
-  }, 30);
+  }, jobs.get(waiting[0].dataset.still)?.mini ? 140 : 30);
 }
 /** Место под снимок. Уже нарисованный появляется сразу. */
 export function still(look, extra = '') {
@@ -27,6 +28,24 @@ export function still(look, extra = '') {
   if (ready) return `<i class="plstill on ${extra}" style="background-image:${css(ready)}"></i>`;
   jobs.set(String(++serial), look);
   return `<i class="plstill ${extra}" data-still="${serial}"></i>`;
+}
+// Миниатюры лежат на телефоне по одной на растение: рисуются заново, только когда изменился вид.
+const MINIS = 'flow-plant-minis';
+let minis = {};
+try { minis = JSON.parse(localStorage.getItem(MINIS)) || {}; } catch { /* хранилище закрыто: нарисуются заново */ }
+function keepMini(look, url) {
+  minis[look.id] = [look.mini, url];
+  try { localStorage.setItem(MINIS, JSON.stringify(minis)); } catch { /* нет места: останется до перезапуска */ }
+}
+/** Оставляет миниатюры только живущих растений. */
+export function trimMinis(ids) { for (const id of Object.keys(minis)) if (!ids.includes(id)) delete minis[id]; }
+/** Маленькая фигурка растения без фона для карточки списка. */
+export function mini(look) {
+  if (!foilWorks()) return `<i class="plstill plmini" aria-hidden="true">${plantArt(look.plant, look.mood)}</i>`;
+  const { species, stage, face, shape, matter, tint, scene } = look.plant, key = ['1', species, stage, face, shape, matter, tint, scene, look.droop, look.wilt, look.mood].join('|'), known = minis[look.id];
+  if (known?.[0] === key) return `<i class="plstill plmini on" aria-hidden="true" style="background-image:${css(known[1])}"></i>`;
+  jobs.set(String(++serial), { ...look, mini: key });
+  return `<i class="plstill plmini" aria-hidden="true" data-still="${serial}"></i>`;
 }
 export function fillStills(root) {
   if (jobs.size > 400) for (const key of [...jobs.keys()].slice(0, 200)) if (!document.querySelector(`[data-still="${key}"]`)) jobs.delete(key);
