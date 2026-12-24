@@ -610,6 +610,7 @@ function backdropImage(url) {
 async function paintBackdrop(holder, url, kind) {
   const look = BACKDROP[kind] || BACKDROP.card;
   const image = await backdropImage(url);
+  await image.decode?.().catch(() => {});
   for (let tries = 0; !holder.clientWidth && tries < 30 && holder.isConnected; tries++) await new Promise(next => requestAnimationFrame(next));
   if (!holder.isConnected) return;
   // Чёткому кадру нужна полная плотность пикселей; полностью размытому хватает половины.
@@ -623,22 +624,22 @@ async function paintBackdrop(holder, url, kind) {
   const w = image.naturalWidth * ratio, h = image.naturalHeight * ratio, x = (width - w) / 2, y = (height - h) * look.y;
   const tone = `brightness(${look.dim}) saturate(${look.sat})`;
   if (look.blurIn) {
-    // Сверху — чёткий кадр, поверх — размытая копия, проявляющаяся книзу.
+    // Сверху — чёткий кадр, поверх — размытая копия, проявляющаяся книзу. Размытой хватает четверти точек.
     ctx.filter = tone;
     ctx.drawImage(image, x, y, w, h);
-    const soft = document.createElement('canvas');
-    soft.width = width; soft.height = height;
+    const part = .25, soft = document.createElement('canvas');
+    soft.width = Math.ceil(width * part); soft.height = Math.ceil(height * part);
     const sctx = soft.getContext('2d');
-    sctx.filter = `blur(${blur}px) ${tone}`;
-    sctx.drawImage(image, x, y, w, h);
+    sctx.filter = `blur(${blur * part}px) ${tone}`;
+    sctx.drawImage(image, x * part, y * part, w * part, h * part);
     sctx.filter = 'none';
     sctx.globalCompositeOperation = 'destination-in';
-    const reveal = sctx.createLinearGradient(0, 0, 0, height);
+    const reveal = sctx.createLinearGradient(0, 0, 0, soft.height);
     for (const [at, alpha] of look.blurIn) reveal.addColorStop(at, `rgba(0,0,0,${alpha})`);
     sctx.fillStyle = reveal;
-    sctx.fillRect(0, 0, width, height);
+    sctx.fillRect(0, 0, soft.width, soft.height);
     ctx.filter = 'none';
-    ctx.drawImage(soft, 0, 0);
+    ctx.drawImage(soft, 0, 0, width, height);
   } else {
     ctx.filter = `blur(${blur}px) ${tone}`;
     ctx.drawImage(image, x, y, w, h);
@@ -695,7 +696,25 @@ preloadFilmPosters = films => {
 function bindDeckBackdrop(screen, deck) {
   const wrap = deck?.closest('.deckw');
   if (!wrap) return;
-  let current = '';
+  let current = '', wanted = null, rest = 0;
+  // Кадр рисуется, когда карты уже легли: на телефоне его размытие отнимало кадры у самого движения.
+  const show = (url, film) => {
+    if (!wrap.isConnected || url === current) return;
+    if (deck.matches('.shuf, .flying, .held')) { rest = setTimeout(show, 120, url, film); return; }
+    current = url;
+    const old = $$(':scope > .dbg', wrap);
+    if (url) {
+      const layer = document.createElement('i');
+      layer.className = 'dbg' + (url === film?.img ? ' poster' : '');
+      layer.setAttribute('aria-hidden', 'true');
+      wrap.prepend(layer);
+      paintBackdrop(layer, url, url === film?.img ? 'deckPoster' : 'deck').then(() => layer.classList.add('on'), () => layer.remove());
+    }
+    for (const node of old) {
+      node.classList.remove('on');
+      setTimeout(() => node.remove(), 900);
+    }
+  };
   const sync = () => {
     if (!wrap.isConnected) { observer.disconnect(); return; }
     let film;
@@ -718,20 +737,12 @@ function bindDeckBackdrop(screen, deck) {
     }
     if (deck.classList.contains('shuf') && (!card || card.state === 'loading')) return;
     const url = safeURL(card?.data?.still || '') || film?.img || '';
-    if (url === current) return;
-    current = url;
-    const old = $$(':scope > .dbg', wrap);
-    if (url) {
-      const layer = document.createElement('i');
-      layer.className = 'dbg' + (url === film?.img ? ' poster' : '');
-      layer.setAttribute('aria-hidden', 'true');
-      wrap.prepend(layer);
-      paintBackdrop(layer, url, url === film?.img ? 'deckPoster' : 'deck').then(() => layer.classList.add('on'), () => layer.remove());
-    }
-    for (const node of old) {
-      node.classList.remove('on');
-      setTimeout(() => node.remove(), 900);
-    }
+    if (url === wanted) return;
+    const first = wanted === null;
+    wanted = url;
+    clearTimeout(rest);
+    if (url) backdropImage(url).then(image => image.decode?.()).catch(() => {});
+    if (first) show(url, film); else rest = setTimeout(show, 260, url, film);
   };
   const observer = new MutationObserver(() => requestAnimationFrame(sync));
   observer.observe(deck, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-k', 'data-film', 'class'] });
@@ -883,7 +894,8 @@ filmCardStyle.textContent = `
     background:radial-gradient(62% 40% at 50% 40%,color-mix(in srgb,var(--p1) 85%,transparent),transparent 72%),radial-gradient(60% 36% at 55% 66%,color-mix(in srgb,var(--p2) 70%,transparent),transparent 74%)}
   .fhero .fstill{position:absolute;left:0;right:0;top:0;height:calc(100% + 130px);pointer-events:none}
   .fhero .fstill canvas,.deckw .dbg canvas{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .8s ease-out}
-  .fhero .fstill.ready canvas,.deckw .dbg.ready canvas{opacity:1}
+  .fhero .fstill.ready canvas{opacity:1}
+  .deckw .dbg canvas{opacity:1;transition:none}
   .fhero .fstill.shown canvas{transition:none}
   .fhero .fstill ~ .fback{opacity:.25}
   .deckw .dbg{position:absolute;left:-16px;right:-16px;top:-70px;bottom:-70px;z-index:0;pointer-events:none;opacity:0;transition:opacity .8s ease}

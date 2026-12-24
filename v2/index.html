@@ -662,14 +662,21 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 
 .dempty{width:224px;height:200px;display:grid;place-items:center;text-align:center}
 .deckw{position:relative;height:362px;margin-top:14px;display:grid;place-items:start center}
-.dglow{position:absolute;inset:8% 4% -4%;border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,var(--p1),color-mix(in srgb,var(--p2) 60%,transparent) 55%,transparent);filter:blur(38px);opacity:.75}
+/* градиент сам мягкий до краёв: размытие 38px видеокарта телефона пересчитывала бы на каждом кадре движения карт */
+.dglow{position:absolute;inset:-2% -4% -14%;border-radius:50%;pointer-events:none;opacity:.75;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--p1) 92%,transparent),color-mix(in srgb,color-mix(in srgb,var(--p1) 55%,var(--p2)) 74%,transparent) 30%,color-mix(in srgb,var(--p2) 42%,transparent) 55%,color-mix(in srgb,var(--p2) 13%,transparent) 78%,transparent)}
 .deck{position:relative;width:224px;height:336px;perspective:900px;transform-style:preserve-3d}
-.deck.shuf .dcard{transition:none;will-change:transform,filter}
+.deck.shuf .dcard{transition:none;will-change:transform}
+/* глубина задних карт — тёмная плёнка: её прозрачность двигает видеокарта, фильтр яркости перерисовывал бы карту целиком */
+.dshade{position:absolute;inset:0;z-index:5;border-radius:inherit;background:#000;opacity:0;pointer-events:none;will-change:opacity;transition:opacity var(--sd,.45s)}
+.dcard[data-k="1"] .dshade{opacity:.45}
+.dcard[data-k="2"] .dshade{opacity:.65}
 .dcard[data-k="0"]{transform-style:preserve-3d;backface-visibility:hidden}
 /* во время перемешивания подсказки на карточке гаснут */
 .dhook,.dcard .bmk{transition:opacity .25s}
 .deck.shuf .dhook,.deck.shuf .dcard .bmk,.deck.shuf .stamp{opacity:0!important}
-/* зацепка на верхней карточке */
+/* зацепка на верхней карточке: название уже в ней, на рисованной обложке оно было бы вторым */
+.deck:not(.shuf) .dcard[data-k="0"] :is(.pt,.py){opacity:0}
 .dhook{position:absolute;left:0;right:0;bottom:0;z-index:5;display:block;padding:56px 14px 14px;text-align:left;pointer-events:none;
   background:linear-gradient(180deg,transparent,rgba(6,6,9,.72) 38%,rgba(6,6,9,.92))}
 .dhook b{display:block;font-size:18px;font-weight:800;letter-spacing:-.02em;line-height:1.1;color:#fff}
@@ -678,13 +685,13 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 /* метки свайпа */
 .stamp{position:absolute;top:18px;z-index:6;padding:6px 12px;border-radius:12px;font:800 13px Manrope,sans-serif;letter-spacing:.06em;text-transform:uppercase;font-style:normal;opacity:0;pointer-events:none}
 .stamp.yes{left:14px;transform:rotate(-12deg) scale(.8);color:#140a08;background:linear-gradient(180deg,var(--a4),var(--a3));box-shadow:0 0 26px var(--a3)}
-.stamp.no{right:14px;transform:rotate(12deg) scale(.8);color:#fff;background:rgba(20,20,26,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}
+.stamp.no{right:14px;transform:rotate(12deg) scale(.8);color:#fff;background:rgba(20,20,26,.74);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55)}
 .dcard{position:absolute;inset:0;border-radius:26px;overflow:hidden;box-shadow:0 30px 60px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.12);
-  transition:transform var(--sd,.45s) cubic-bezier(.3,.7,.3,1),filter var(--sd,.45s)}
+  transition:transform var(--sd,.45s) cubic-bezier(.3,.7,.3,1)}
 .dcard[data-k="0"]{z-index:3;cursor:grab;touch-action:pan-y}
 .dcard[data-k="0"]:active{cursor:grabbing}
-.dcard[data-k="1"]{z-index:2;transform:translate3d(0,30px,-80px);filter:brightness(.55)}
-.dcard[data-k="2"]{z-index:1;transform:translate3d(0,62px,-170px);filter:brightness(.35)}
+.dcard[data-k="1"]{z-index:2;transform:translate3d(0,30px,-80px)}
+.dcard[data-k="2"]{z-index:1;transform:translate3d(0,62px,-170px)}
 .dcard::after{content:"";position:absolute;inset:0;z-index:4;border-radius:inherit;pointer-events:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
 .dacts{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:12px}
 .dacts .btn.main{position:relative;z-index:1;flex:0 0 170px}
@@ -693,7 +700,7 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
 .ftile{position:relative;display:block;aspect-ratio:2/3;border-radius:18px;overflow:hidden;box-shadow:0 14px 30px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.08);transition:transform .3s var(--ease)}
 .ftile:active{transform:scale(.95)}
-.frate{position:absolute;top:6px;right:6px;z-index:3;display:flex;align-items:center;gap:3px;padding:3px 7px;border-radius:10px;background:rgba(0,0,0,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:11.5px;font-weight:800;color:var(--a4);font-variant-numeric:tabular-nums}
+.frate{position:absolute;top:6px;right:6px;z-index:3;display:flex;align-items:center;gap:3px;padding:3px 7px;border-radius:10px;background:rgba(0,0,0,.62);font-size:11.5px;font-weight:800;color:var(--a4);font-variant-numeric:tabular-nums}
 .frate svg{width:10px;height:10px;fill:var(--a4);filter:drop-shadow(0 0 4px var(--a3))}
 .fprog{position:absolute;left:8px;right:8px;bottom:5px;z-index:3;height:3px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden}
 .fprog i{display:block;height:100%;width:calc(var(--v) * 100%);background:linear-gradient(90deg,var(--a2),var(--a4));box-shadow:0 0 8px var(--a3)}
@@ -1263,7 +1270,7 @@ button:focus-visible{outline:2px solid color-mix(in srgb,var(--a3) 70%,white);ou
 .rcs.fr{justify-content:center;margin-top:10px}
 /* закладка в углу карточки */
 .bmk{position:absolute;top:6px;left:6px;z-index:6;width:30px;height:30px;border-radius:11px;display:grid;place-items:center;cursor:pointer;
-  background:rgba(0,0,0,.38);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);transition:background .3s}
+  background:rgba(8,8,12,.52);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);transition:background .3s}
 .bmk svg{width:15px;height:15px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linejoin:round;transition:fill .3s,stroke .3s,filter .3s}
 .bmk.on svg{fill:var(--a4);stroke:var(--a4);filter:drop-shadow(0 0 6px var(--a3))}
 .bmk:focus-visible{outline:2px solid var(--a3);outline-offset:2px}
@@ -3375,7 +3382,7 @@ html[data-glow-release][data-glow-android] .islx{height:auto;min-height:84px;pad
 .star .ssh{mix-blend-mode:screen}
 .phone.calm .star svg,.phone.calm .star .rays{animation:none}
 </style>
-<script src="./glow/glow-android.js?v=706ee2b684"></script>
+<script src="./glow/glow-android.js?v=601d2c4c0d"></script>
 <script>
 if ("serviceWorker" in navigator && !document.documentElement.hasAttribute("data-flow-offline-shell")) {
   let timer;
@@ -4053,7 +4060,7 @@ function deckHTML(){const d=wantDeck();if(!d.length)return `<div class="glass em
     // верхняя карточка — с зацепкой (жанр, длительность, пара строк описания) и метками свайпа
     const hook=k===0?`<span class="dhook"><b>${esc2(f.t)}</b><small>${f.y} · ${f.g}${f.d?' · '+f.d:''}</small>${f.desc?`<span class="dd">${esc2(f.desc)}</span>`:''}</span>
       <i class="stamp yes">Смотреть</i><i class="stamp no">Дальше</i>`:'';
-    return `<button class="dcard" data-k="${k}" data-film="${f.id}" aria-label="${esc2(f.t)}, ${f.y}. Вправо — смотреть, влево — дальше">${poster(f)}${hook}${k===0?bmBtn(f):''}</button>`}).join('')}
+    return `<button class="dcard" data-k="${k}" data-film="${f.id}" aria-label="${esc2(f.t)}, ${f.y}. Вправо — смотреть, влево — дальше">${poster(f)}<i class="dshade"></i>${hook}${k===0?bmBtn(f):''}</button>`}).join('')}
 const sprog=s=>s?s.seen.reduce((a,b)=>a+b,0)/s.eps.reduce((a,b)=>a+b,0):0;
 function filmTile(f,j){const s=f.series;
   return `<button class="ftile in" data-film="${f.id}" style="animation-delay:${j*40}ms" aria-label="${esc2(f.t)}">${poster(f,'sm')}${bmBtn(f)}
@@ -8057,12 +8064,12 @@ function bindFilms(el){preloadDeck();instantImgs(el);
     const stamps=v=>{const a=Math.min(1,Math.max(0,v/90)),b=Math.min(1,Math.max(0,-v/90));yes.style.opacity=a;no.style.opacity=b;
       yes.style.transform=`rotate(-12deg) scale(${.8+.25*a})`;no.style.transform=`rotate(12deg) scale(${.8+.25*b})`};
     top.onpointerdown=e=>{if(deckMoving()||e.target.closest('[data-bm]'))return;x0=e.clientX;y0=e.clientY;dx=0;moved=false;armed=0;try{top.setPointerCapture(e.pointerId)}catch(_){}top.style.transition='none';top.getAnimations().forEach(a=>a.cancel())};
-    top.onpointermove=e=>{if(x0==null)return;dx=e.clientX-x0;if(Math.abs(dx)>6)moved=true;top.style.transform=`translateX(${dx}px) rotate(${dx/18}deg)`;stamps(dx);
+    top.onpointermove=e=>{if(x0==null)return;dx=e.clientX-x0;if(!moved&&Math.abs(dx)>6){moved=true;deck.classList.add('held')}top.style.transform=`translateX(${dx}px) rotate(${dx/18}deg)`;stamps(dx);
       const s=Math.abs(dx)>90?Math.sign(dx):0;if(s&&s!==armed){sfx('tick');buzz(8)}armed=s};   // щелчок на пороге свайпа
-    top.onpointerup=()=>{if(x0==null)return;x0=null;top.style.transition='';
+    top.onpointerup=()=>{if(x0==null)return;x0=null;deck.classList.remove('held');top.style.transition='';
       if(Math.abs(dx)>90){fly(top,Math.sign(dx));return}
       top.style.transform='';stamps(0);if(!moved)openFilm(top.dataset.film)};
-    top.onpointercancel=()=>{x0=null;top.style.transition='';top.style.transform='';stamps(0)};
+    top.onpointercancel=()=>{x0=null;deck.classList.remove('held');top.style.transition='';top.style.transform='';stamps(0)};
     top.onkeydown=e=>{if(deckMoving())return;if(e.key==='Enter')openFilm(top.dataset.film);if(e.key==='ArrowRight')fly(top,1);if(e.key==='ArrowLeft')fly(top,-1)}}
   bindDeck();
   // подсказка жестом: при первом открытии карточка покачивается, мелькают метки
@@ -8073,31 +8080,33 @@ function bindFilms(el){preloadDeck();instantImgs(el);
   /* перемешать — одна непрерывная тасовка вместо отдельных шагов: фаза p плавно растёт от 0 до P (разгон → долгое торможение),
      каждая карта сама вычисляет своё место из фазы. Верхняя по дуге уходит в сторону и назад, задние в это же время
      поднимаются. Слои — настоящей глубиной (translateZ в общем 3D-контексте), поэтому порядок карт меняется без скачков z-index.
+     Весь путь посчитан заранее и отдан видеокарте: загрузка обложек и перерисовка экрана не сбивают движение.
      Постер меняется у карты, когда она внизу колоды, — к концу на местах ровно выпавшие фильмы, перерисовка ничего не двигает. */
   $('[data-shuffle]',el).onclick=()=>{const d=wantDeck(),n=d.length;if(n<2||deckMoving())return;
     let k;do k=Math.floor(Math.random()*n);while(k===S.deck%n);
     if(!filmMotion()){S.deck=k;redeck(1);return}
     const fade=fadeFilmContent();
-    const cards=[0,1,2].map(i=>$(`.dcard[data-k="${i}"]`,deck)).filter(Boolean),m=cards.length,P=5,D=1500;
-    const SL=[[0,0,1],[30,-80,.55],[62,-170,.35]].slice(0,m);   // y, z, яркость для мест 0..m-1 (как в CSS)
+    const cards=[0,1,2].map(i=>$(`.dcard[data-k="${i}"]`,deck)).filter(Boolean),m=cards.length,P=5,D=1500,STEPS=120;
+    const SL=[[0,0,0],[30,-80,.45],[62,-170,.65]].slice(0,m);   // y, z, тень для мест 0..m-1 (как в CSS)
     const c0=S.deck%n,seq=[];for(let i=0;i<m;i++)seq.push((c0+i)%n);
     for(let s=m;s<P;s++){let r,g=0;do r=Math.floor(Math.random()*n);while(g++<20&&(n>m&&seq.slice(1-m).includes(r)||r===k));seq.push(r)}
     for(let i=0;i<m;i++)seq[P+i]=(k+i)%n;
     preloadFilmPosters(seq.map(i=>d[i]));
     const ease=bez(.38,0,.18,1),lerp=(a,b,t)=>a+(b-a)*t;
     const setPoster=(c,f)=>{const pa=$('.poster-art',c);if(!pa||c.dataset.film===f.id)return;pa.outerHTML=poster(f);c.dataset.film=f.id;instantImgs(c)};
+    const place=(j,p)=>{let q=((j-p)%m+m)%m;
+      if(m>1&&q>m-1&&p<P){const t=m-q,dir=Math.floor(p)%2?-1:1,a=Math.sin(Math.PI*t),B=SL[m-1];   // уходит по дуге вниз колоды
+        return [dir*a*190,B[0]*t-a*16,B[1]*t,dir*a*12,Math.max(0,B[2]*t-a*.1)]}
+      if(q>m-1)q=0;const i=Math.floor(q),f=q-i,A=SL[i],B=SL[Math.min(m-1,i+1)];return [0,lerp(A[0],B[0],f),lerp(A[1],B[1],f),0,lerp(A[2],B[2],f)]};
     deck.classList.add('shuf');sfx('whoosh',1);buzz(10);
-    const t0=performance.now();let done=0,pp=0;
-    const frame=now=>{if(!deck.isConnected||!el.classList.contains('on')){deck.classList.remove('shuf');return}
-      const tau=Math.min(1,(now-t0)/D),p=P*ease(tau),v=Math.min(1,(p-pp)*7);pp=p;
-      while(done<Math.floor(p)&&done<P){setPoster(cards[done%m],d[seq[done+m]]);sfx('tick');if(done%2)buzz(5);done++}   // круг закончен: карта внизу
-      cards.forEach((c,j)=>{let q=((j-p)%m+m)%m,y,z,b,x=0,r=0,bl=0;
-        if(m>1&&q>m-1&&p<P){const t=m-q,s=Math.floor(p),dir=s%2?-1:1,a=Math.sin(Math.PI*t);   // уходит по дуге вниз колоды
-          y=lerp(SL[0][0],SL[m-1][0],t)-a*16;z=lerp(0,SL[m-1][1],t);b=lerp(1,SL[m-1][2],t)+a*.1;x=dir*a*190;r=dir*a*12;bl=a*v*1.6}
-        else{if(q>m-1)q=0;const i=Math.floor(q),f=q-i,A=SL[i],B=SL[Math.min(m-1,i+1)];y=lerp(A[0],B[0],f);z=lerp(A[1],B[1],f);b=lerp(A[2],B[2],f)}
-        c.style.transform=`translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,${z.toFixed(1)}px) rotate(${r.toFixed(2)}deg)`;
-        if(fade)c.style.filter=`brightness(${b.toFixed(3)})${bl>.15?` blur(${bl.toFixed(2)}px)`:''}`});
-      if(tau<1){requestAnimationFrame(frame);return}
+    const phase=Array.from({length:STEPS+1},(_,i)=>P*ease(i/STEPS));phase[STEPS]=P;
+    const runs=cards.flatMap((c,j)=>{const way=phase.map(p=>place(j,p)),opt={duration:D,fill:'forwards'};
+      return [c.animate(way.map(([x,y,z,r])=>({transform:`translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,${z.toFixed(2)}px) rotate(${r.toFixed(2)}deg)`})),opt),
+        $('.dshade',c).animate(way.map(([,,,,shade])=>({opacity:+shade.toFixed(3)})),opt)]});
+    const left=()=>!deck.isConnected||!el.classList.contains('on');
+    for(let i=0;i<P;i++)setTimeout(()=>{if(left())return;setPoster(cards[i%m],d[seq[i+m]]);sfx('tick');if(i%2)buzz(5)},D*phase.findIndex(p=>p>=i+1)/STEPS);   // круг закончен: карта внизу
+    Promise.all(runs.map(run=>run.finished)).then(()=>{
+      if(left()){deck.classList.remove('shuf');return}
       // приземление: верхняя чуть пружинит, свечение перетекает в цвета выпавшего фильма
       S.deck=k;sfx('pick');buzz([10,30,10]);
       const f=d[k];glow.style.setProperty('--p1',f.p[0]);glow.style.setProperty('--p2',f.p[1]);
@@ -8105,8 +8114,7 @@ function bindFilms(el){preloadDeck();instantImgs(el);
       deck.innerHTML=deckHTML();instantImgs(deck);bindDeck();deck.classList.remove('shuf');   // те же фильмы на тех же местах — ничего не прыгает
       const top=$('.dcard[data-k="0"]',deck);top&&top.animate([{transform:'scale(1.035)'},{transform:'scale(.995)',offset:.55},{transform:'none'}],{duration:420,easing:'cubic-bezier(.2,.9,.3,1)'});
       const h=$('.dcard[data-k="0"] .dhook',deck);if(fade&&h)h.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:420,delay:60,easing:'cubic-bezier(.19,1,.22,1)',fill:'backwards'});
-    };
-    requestAnimationFrame(frame)};
+    },()=>deck.classList.remove('shuf'))};
   $('[data-watch]',el).onclick=()=>{const d=wantDeck(),f=d[S.deck%d.length];if(!f)return;f.st='watching';toast(`«${f.t}» — в «Смотрю»`);sfx('pick');buzz([12,40,12]);
     const t=$('.dcard[data-k="0"]',deck);t&&t.animate([{transform:'none'},{transform:'translateY(-30px) scale(1.06)',filter:'brightness(1.6)',opacity:0}],{duration:420,fill:'forwards'}).finished.then(()=>{S.deck=S.deck%Math.max(1,wantDeck().length);redeck(0);regrid()})};
   const grid=$('#fgrid',el);const regrid=()=>{grid.classList.toggle('wide',S.fview==='wide');grid.innerHTML=filmGrid();instantImgs(grid);stagger(grid);$$('[data-film]',grid).forEach(b=>b.onclick=()=>openFilm(b.dataset.film));bindFilmMarathons(grid)};
@@ -8571,6 +8579,6 @@ for(const t of ['focusin','focusout'])$('.screen[data-s="marnew"]').addEventList
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
 <script src="./glow/glow-navigation.js?v=4815c8d062"></script>
-<script src="./glow/glow-appearance.js?v=3113ad0516"></script>
+<script src="./glow/glow-appearance.js?v=0ffc1d4842"></script>
 </body>
 </html>

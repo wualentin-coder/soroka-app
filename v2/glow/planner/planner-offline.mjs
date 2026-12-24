@@ -20,7 +20,9 @@ export function createPlannerOfflineCache(storage) {
   // Only authenticated, online starts can use the private snapshot. The existing
   // offline Plan stays independent of CacheStorage and contains no note bodies.
   const slot = new URL('./planner-start.bin', import.meta.url).href;
-  const open = () => caches.open('soroka-start-v1');
+  // Only a write may open the store: opening it to read or to clear would bring back
+  // the one that sign-out has just removed.
+  const store = 'soroka-start-v1';
   let revision = 0;
   let writing = Promise.resolve();
   return {
@@ -28,7 +30,7 @@ export function createPlannerOfflineCache(storage) {
     async readStart(secret) {
       if (!secret) return null;
       try {
-        const response = await (await open()).match(slot);
+        const response = await caches.match(slot, { cacheName: store });
         if (!response) return null;
         const bytes = new Uint8Array(await response.arrayBuffer());
         const raw = await crypto.subtle.decrypt({ name:'AES-GCM', iv:bytes.subarray(0,12) }, secret, bytes.subarray(12));
@@ -43,7 +45,7 @@ export function createPlannerOfflineCache(storage) {
       const version = ++revision;
       writing = writing.then(async () => {
         if (version !== revision) return;
-        const cache = await open();
+        const cache = await caches.open(store);
         const iv = crypto.getRandomValues(new Uint8Array(12));
         const bytes = new TextEncoder().encode(JSON.stringify({ at:Date.now(), snapshot }));
         const encrypted = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, secret, bytes);
@@ -66,7 +68,7 @@ export function createPlannerOfflineCache(storage) {
     },
     clear(owner) {
       revision++;
-      writing = writing.then(async () => (await open()).delete(slot)).catch(() => {});
+      writing = writing.then(() => caches.delete(store)).catch(() => {});
       if (read(owner)) {
         try { storage.removeItem(key); } catch {}
       }

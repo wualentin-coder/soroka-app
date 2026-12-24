@@ -1640,7 +1640,9 @@
             gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
             attributes(kit.lens, FIELDS, STRIDE);
             gl.drawArrays(gl.TRIANGLES, 0, list.length * 6);
-            const picture = sheet.transferToImageBitmap?.() ?? sheet;
+            let picture;
+            // A busy phone may refuse the bitmap. The canvases keep their pictures and the next beat tries again.
+            try { picture = sheet.transferToImageBitmap?.() ?? sheet; } catch { return false; }
             for (const { context, canvas, at } of list) {
               context.drawImage(picture, at[0], at[1], canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
             }
@@ -1698,7 +1700,7 @@
         Object.assign(pane, { w, h, from, to, scale: tall ? Math.min(density, 2) : density });
       };
       const density = Math.min(devicePixelRatio || 1, android ? 2 : 3);
-      const paintPanes = (frame, only) => {
+      const paintPanes = (frame, only, still) => {
         if (!gpu || !modern() || !scene.canvas.dataset.ready) return;
         const list = [], tall = innerHeight;
         for (const [node, pane] of panes) {
@@ -1714,6 +1716,8 @@
             continue;
           }
           const fresh = !pane.canvas;
+          // Behind a bar or a card that has not moved the picture is still the same one.
+          if (still && !fresh && !pane.changed && Math.abs(pane.x - pane.seen?.[0]) < 1 && Math.abs(pane.y - pane.seen?.[1]) < 1) continue;
           if (fresh) {
             pane.canvas = document.createElement('canvas');
             pane.canvas.className = 'lg-pane';
@@ -1732,6 +1736,7 @@
           }
           list.push(pane);
         }
+        if (!list.length) return;
         const accent = getComputedStyle(phone).getPropertyValue('--a3').trim();
         const tone = [1, 3, 5].map(at => (parseInt(accent.slice(at, at + 2), 16) || 128) / 255);
         if (!gpu.paint(list, { accent: tone, shine: phone.classList.contains('rim-off') ? 0 : 1 })) {
@@ -1741,6 +1746,7 @@
         }
         for (const pane of list) {
           const { node, canvas } = pane;
+          pane.seen = [pane.x, pane.y];
           if (canvas.parentNode !== node) node.append(canvas);
           if (!node.hasAttribute('data-lens')) node.dataset.lens = pane.bar ? 'bar' : 'full';
         }
@@ -1917,7 +1923,7 @@
           fresh = true;
         }
         if (practice) paintTiles(frame, fresh);
-        paintPanes(frame);
+        paintPanes(frame, null, !fresh);
       };
 
       // ── When to repaint ──
@@ -1931,7 +1937,8 @@
       const tick = () => {
         timer = 0;
         if (!shown()) return;
-        if (phone.querySelector('.glow-sliding')) { timer = setTimeout(tick, 160); return; }
+        // The light of a still picture can wait: while a section slides, cards fly or a finger scrolls, the frames belong to them.
+        if (performance.now() - scrolled < 160 || phone.querySelector('.glow-sliding, .deck:is(.shuf, .flying, .held)')) { timer = setTimeout(tick, 160); return; }
         const start = performance.now();
         render(true);
         cost += (performance.now() - start - cost) * .2;
@@ -1988,7 +1995,7 @@
       };
       new MutationObserver(attach).observe(screen, { childList: true });
       new MutationObserver(records => {
-        if (records.some(record => record.type === 'childList' || record.target.matches('.screen, .head, ' + GLASS))) sync();
+        if (records.some(record => record.type === 'childList' ? !record.target.closest?.('.deck') : record.target.matches('.screen, .head, ' + GLASS))) sync();
         // The quick icons leave the Star with the light of this very moment.
         if (records.some(record => record.target.id === 'starFan') && phone.classList.contains('star-fan-open')) paintPanes(phone.getBoundingClientRect(), pane => pane.quick);
       }).observe(phone, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
@@ -2007,9 +2014,9 @@
       }).observe(phone, { attributes: true, attributeFilter: ['data-pal', 'data-glass'] });
       phone.addEventListener('scroll', () => {
         if (scrolling || fading || !shown()) return;
-        // The picture moves with its card, so on a phone every second or third frame is enough for the light behind it.
+        // The picture moves with its card, and the light behind it is soft: a phone catches up about a dozen times a second.
         const follow = now => {
-          if (now - scrolled < (android ? 30 : 15)) { scrolling = requestAnimationFrame(follow); return; }
+          if (now - scrolled < (android ? 80 : 15)) { scrolling = requestAnimationFrame(follow); return; }
           scrolling = 0;
           scrolled = now;
           render(false);

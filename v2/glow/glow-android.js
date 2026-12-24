@@ -24,6 +24,19 @@
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
     }
+    /* Живое размытие фона — самое дорогое для видеокарты телефона, на списках фильмов их набиралось два десятка.
+       Вместо него подложка чуть плотнее. */
+    #phone *, #phone ::before, #phone ::after {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+    .phone :is(.pbell, .poff.up) { background-color: rgba(20,20,26,.76); }
+    .phone :is(.psv, .pnhand > div) { background-color: rgba(10,9,14,.72); }
+    .phone :is(.spperm, .pnteach) { background-color: rgba(9,9,13,.84); }
+    .phone .anear { background-color: rgba(14,12,20,.88); }
+    .phone .spig .spigm { background-color: rgba(0,0,0,.56); }
+    /* Ряд марафонов доходит до края экрана, растворять его маской незачем. */
+    .phone .mrow { -webkit-mask: none; mask: none; }
     #phone :is(.glass, .isl, .agc[data-glow-rim])::before {
       background: none;
       padding: 0;
