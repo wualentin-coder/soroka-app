@@ -7584,7 +7584,7 @@ function go(id){
   }
   S.tab=SUBS[id];S.sub=id;moveGlow(true);swap(from,id,1);
 }
-function pop(){const from=S.sub,parent=PARENT[from]||null;S.sub=parent;swap(from,parent||S.tab,-1)}
+function pop(){const from=S.sub,parent=PARENT[from]||null;S.sub=parent;$('#env').dataset.tab=S.sub||S.tab;/* по нему шапка узнаёт, чей экран открыт */swap(from,parent||S.tab,-1)}
 function swap(fromId,id,dir){
   if(fromId==='ensong'&&id!==fromId){sgPause();SG.scope?.abort()}
   if(fromId==='enrun'&&id!==fromId)$('.screen[data-s="enrun"] .eg-lyric-video video')?.pause();
@@ -8600,6 +8600,6 @@ for(const t of ['focusin','focusout'])$('.screen[data-s="marnew"]').addEventList
 paint('plan').classList.add('on');setHead('plan',0);requestAnimationFrame(()=>moveGlow(false));
 </script>
 <script src="./glow/glow-navigation.js?v=4815c8d062"></script>
-<script src="./glow/glow-appearance.js?v=81761fba54"></script>
+<script src="./glow/glow-appearance.js?v=05290fef03"></script>
 </body>
 </html>

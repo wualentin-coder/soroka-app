@@ -9,6 +9,13 @@
   const causticScreen = practiceScreens.length
     ? `.screen.on:not(${practiceScreens.map(id => `[data-s="${id}"]`).join(',')})`
     : '.screen.on';
+  // Страница внутри приложения Android: ни Telegram, ни браузера, экран целиком наш.
+  const nativeApp = 'html[data-glow-release][data-glow-android]:not([data-flow-web])';
+  // Экраны, у которых середина верхнего ряда свободна: место рядом с камерой достаётся им.
+  const highScreens = ['more', 'note', 'film', 'recipe', 'mat', 'prod', 'marathon'];
+  // Занятия во весь экран считают высоту сами, их рамка не меняется.
+  const runScreens = ['pnrun', 'sprun', 'enrun', 'endeck', 'ensong', 'enread'];
+  const of = ids => ids.map(id => `[data-s="${id}"]`).join(', ');
   appearance.textContent = `
     .glow-tilt-background { position: absolute; inset: 0; pointer-events: none; }
     #env[data-optical-background] > :not(.glow-background-media),
@@ -159,6 +166,16 @@
     html[data-flow-web] #phone > #isl[data-st="idle"]:not(.open) { pointer-events: none; visibility: hidden; }
     html[data-flow-web] #phone > #isl:not(.open) { top: 8px; }
     html[data-flow-web] #phone:not(.land) > main.screens { top: var(--flow-row); }
+    /* Приложение Android идёт на весь экран без строки состояния: сверху занята только камера посередине,
+       её же обнимает островок. Ряд с вкладками, поиском или длинным заголовком встаёт сразу под камеру.
+       Где середина ряда свободна, экран начинается от самого верха, а кнопки стоят по бокам от камеры.
+       Прокручивается всё до края экрана, поэтому отступ лежит внутри экрана, а не над ним. */
+    ${nativeApp} #phone { --flow-row: max(8px, env(safe-area-inset-top, 37px)); }
+    ${nativeApp} #phone:not(.land) > main.screens { top: var(--flow-row); }
+    ${nativeApp} #phone:not(.land) > main.screens > .screen:not(${of(runScreens)}) { top: calc(-1 * var(--flow-row)); }
+    ${nativeApp} #phone:not(.land) > main.screens > .screen:not(${of([...runScreens, ...highScreens])})::before { content: ''; display: block; height: var(--flow-row); }
+    ${nativeApp} #phone:not(.land) > #head { top: calc(var(--flow-row) + 2px); }
+    ${nativeApp} #phone[data-head-high]:not(.land) > #head { top: 6px; }
     html[data-flow-web] #phone:not(.land) > #head { top: calc(var(--flow-row) + 2px); }
     html[data-glow-release] :is(.screen, #sheet) :is(button.chip, .btn.sm, .seg button, .ib.add, .spx, .sptsrc) { min-height: 44px; min-width: 44px; }
     html[data-glow-release] #phone .screen .kseg:not(.film-kinds) { overflow: hidden; }
@@ -957,6 +974,15 @@
       background: linear-gradient(180deg, rgba(6, 6, 10, .97) calc(var(--edge) + 44px), rgba(6, 6, 10, .88) calc(var(--edge) + 54px), rgba(6, 6, 10, .46) calc(var(--edge) + 74px), rgba(6, 6, 10, .13) calc(var(--edge) + 92px), transparent);
     }
     html[data-flow-web] #phone > .lg-top { position: fixed; }
+    /* В приложении Android над содержимым нет часов, сплошная тень смотрелась бы чёрной полосой. */
+    ${nativeApp} #phone > #head ~ .lg-top {
+      height: calc(var(--flow-row) + 72px);
+      background: linear-gradient(180deg, rgba(6, 6, 10, .74), rgba(6, 6, 10, .62) calc(var(--flow-row) + 6px), rgba(6, 6, 10, .32) calc(var(--flow-row) + 34px), rgba(6, 6, 10, .08) calc(var(--flow-row) + 58px), transparent);
+    }
+    ${nativeApp} #phone > #head:not(.sub, .more-head) ~ .lg-top {
+      height: calc(var(--flow-row) + 28px);
+      background: linear-gradient(180deg, rgba(6, 6, 10, .74), rgba(6, 6, 10, .46) var(--flow-row), rgba(6, 6, 10, .14) calc(var(--flow-row) + 16px), transparent);
+    }
     /* На главных вкладках кнопок сверху нет: хватает короткого растворения у края. */
     #phone > .head:not(.sub) ~ .lg-top {
       height: calc(var(--edge) + 52px);
@@ -976,7 +1002,7 @@
       @keyframes lg-top { from { opacity: 0; } to { opacity: 1; } }
       #phone > .lg-top { animation: lg-top linear both; animation-timeline: --lg-scroll; animation-range: 0 40px; }
       /* Заголовок «Ещё» уходит, когда под него заезжает список. */
-      html[data-glow-release] #phone > .head.more-head:not(.sub) .tt {
+      html[data-glow-release] #phone > .head.more-head:not(.sub) .tt, ${nativeApp} #phone > .head .tt {
         animation: lg-fade linear both; animation-timeline: --lg-scroll; animation-range: 0 36px;
       }
     }
@@ -2222,6 +2248,9 @@
     new MutationObserver(syncIslandRow).observe(island, { attributes: true, attributeFilter: ['data-st'] });
     syncIslandRow();
   }
+  const syncHead = () => phone.toggleAttribute('data-head-high', highScreens.includes(env.dataset.tab));
+  new MutationObserver(syncHead).observe(env, { attributes: true, attributeFilter: ['data-tab'] });
+  syncHead();
   const group = document.getElementById('bg');
   for (const [id, option] of [...backgrounds, ...cssBackgrounds]) {
     const button = document.createElement('button');
