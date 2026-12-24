@@ -21,6 +21,7 @@ export const STAR_SHORTCUT_CATALOG = [
   { id: 'english', label: 'Английский', title: 'Английский', icon: 'book', screen: 'english' },
   { id: 'piano', label: 'Пианино', title: 'Пианино', icon: 'piano', screen: 'piano' },
   { id: 'render', label: 'Рендер', title: 'Рендер', icon: 'film', screen: 'render' },
+  { id: 'plants', label: 'Растения', title: 'Растения', icon: 'leaf', screen: 'plants' },
   { id: 'docs', label: 'Документы', title: 'Документы', icon: 'file', screen: 'docs' },
   { id: 'vault', label: 'Пароли', title: 'Пароли', icon: 'key', screen: 'vault' },
   { id: 'home', label: 'Домой', title: 'Домой', icon: 'home', action: 'home' },

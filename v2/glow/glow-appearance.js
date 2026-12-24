@@ -361,7 +361,7 @@
       box-shadow: inset 0 1px 0 rgba(255,255,255,.32), 0 14px 36px rgba(0,0,0,.38);
     }
     html[data-glow-release] #phone[data-glass="old"] #prac .pr.on .fill { display: none; }
-    html[data-glow-release] #phone #prac {
+    html[data-glow-release] #phone :is(#prac, .plgrid, .plhero) {
       --pr-color:
         radial-gradient(92% 68% at 16% 2%, color-mix(in srgb, var(--a4) 72%, #ffe6c8) 0%, color-mix(in srgb, var(--a3) 38%, transparent) 44%, transparent 74%),
         radial-gradient(88% 66% at 88% 12%, color-mix(in srgb, var(--a2) 66%, #e69eb3) 0%, transparent 66%),
@@ -856,7 +856,7 @@
         inset 0 -8px 12px -10px rgba(168, 208, 62, .34);
     }
     html[data-glow-release] #phone .stpal [data-stpal="meadow"] { background: linear-gradient(180deg, #4fabbd 12%, #a8d03e 62%, #3a9a42); }
-    html[data-glow-release] #phone[data-pal="meadow"] #prac {
+    html[data-glow-release] #phone[data-pal="meadow"] :is(#prac, .plgrid, .plhero) {
       --pr-color:
         radial-gradient(26% 19% at 21% 81%, #349b74 0%, rgba(62, 158, 84, .80) 46%, transparent 100%),
         radial-gradient(26% 19% at 79% 81%, #349b74 0%, rgba(62, 158, 84, .80) 46%, transparent 100%),

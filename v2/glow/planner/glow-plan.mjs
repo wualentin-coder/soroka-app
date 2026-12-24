@@ -14,6 +14,7 @@ import { connectMoreRecords } from './glow-more-records.mjs';
 import { connectMoreSecure } from './glow-more-secure.mjs';
 import { connectMorePc } from './glow-more-pc.mjs';
 import { connectMoreConnections } from './glow-more-connections.mjs';
+import { connectPlants } from './glow-plants.mjs';
 import { applyMoreLayout, connectMoreSettings } from './glow-more-settings.mjs';
 
 const root = document.documentElement;
@@ -333,7 +334,7 @@ function openInitialRoute() {
   if (page === 'metrics') { openMetric(/^[1-9]\d{0,18}$/.test(rid || '') ? 'metric:' + rid : null); return; }
   if (page === 'projects' && rid && openRef('project:' + rid)) return;
   if (['upcoming','inbox','overview','events','budgets'].includes(page)) return openLegacy();
-  if (['plan','saved','more','tasks','finance','render','projects','archive','settings','pc','server','vpn','docs','vault','sport','english','piano'].includes(page)) {
+  if (['plan','saved','more','tasks','finance','render','projects','archive','settings','pc','server','vpn','docs','plants','vault','sport','english','piano'].includes(page)) {
     go(page); return;
   }
   const savedStart = state?.settings.startPage;
@@ -895,6 +896,7 @@ try {
   const secure = connectMoreSecure();
   const pc = connectMorePc();
   const connections = connectMoreConnections();
+  const plants = connectPlants();
   connectMoreSettings({ snapshot: () => state, write, refresh: () => runtime.load(),
     hasPending: () => runtime.hasPending, retryPending: () => write(null, 'recover-pending'), secure, pc });
   const originalMore = R.more;
@@ -902,7 +904,7 @@ try {
     const template = document.createElement('template');
     template.innerHTML = originalMore();
     const projects = template.content.querySelector('[data-go="projects"]');
-    projects?.insertAdjacentHTML('afterend', goRows([['metrics', 'list', 'Показатели', 'Личные измерения']]));
+    projects?.insertAdjacentHTML('afterend', goRows([['plants', 'leaf', 'Растения', plants.status()], ['metrics', 'list', 'Показатели', 'Личные измерения']]));
     const subtitles = {
       projects: state ? counted(state.projects.filter(project => project.status === 'Активен').length, 'активный', 'активных', 'активных') : 'Проекты Flow',
       docs: 'Под замком',
