@@ -1,4 +1,4 @@
-import { openPlannerRuntime } from './runtime-session.js';
+import { getModuleHost, openPlannerRuntime } from './runtime-session.js';
 import { connectGlowWeb } from './glow-web-shell.mjs';
 import { createPlannerOfflineCache } from './planner-offline.mjs';
 import { createListQueue } from './planner-list-queue.mjs';
@@ -602,6 +602,38 @@ async function sendLists() {
   }
   return sent;
 }
+/* ── Общий список продуктов: пока он открыт, правки второго человека появляются сами ── */
+let sharedHost = null, sharedTimer = 0, sharedAsking = false, sharedSeen = '', touching = false;
+const sharedList = () => {
+  const list = !document.hidden && curId() === 'list' && LISTS.find(item => item.id === S.list);
+  return list && list.type === 'grocery' ? list : null;
+};
+const itemsJson = items => JSON.stringify(items.map(({ image, ...item }) => item));
+function watchSharedList(delay = 0) {
+  clearTimeout(sharedTimer);
+  if (sharedList()) sharedTimer = setTimeout(askSharedList, delay);
+}
+async function askSharedList() {
+  if (sharedAsking) return;
+  sharedAsking = true;
+  let next = 5000;
+  try {
+    // Своя правка ещё в пути или палец на экране: чужую покажем следующим заходом.
+    if (!sharedList() || showingCachedPlan || runtime.refreshing || listQueue.pending || queuedWrites || touching) { next = 2000; return; }
+    if (!sharedHost?.isCurrent()) sharedHost = await getModuleHost('groceries');
+    const answer = await sharedHost.request('state');
+    if (answer?.shared !== true) { next = 60_000; return; }
+    const seen = itemsJson(answer.items), record = state?.saved.lists.find(row => row.id === answer.id);
+    if (!record || seen === sharedSeen || seen === itemsJson(record.items) || listQueue.pending || queuedWrites || touching) return;
+    const load = writeQueue.then(() => runtime.load());
+    writeQueue = load.catch(() => false);
+    await load;
+    sharedSeen = seen;
+    const screen = $('.screen[data-s="list"]');
+    if (sharedList() && !$('#lbody [contenteditable="true"], #lbody input:focus', screen)) lFlip(screen);
+  } catch { next = 30_000; }
+  finally { sharedAsking = false; watchSharedList(next); }
+}
 // Avoid decoding a full server snapshot in the middle of the short shelf transition.
 function listMotion() {
   const settled = !document.hidden && curId() === 'list'
@@ -1005,7 +1037,9 @@ try {
         else toast('Не удалось открыть Занятия');
       });
     }
-    return navigate(id);
+    const opened = navigate(id);
+    if (id === 'list') watchSharedList(300);
+    return opened;
   };
   connectNoteWrites(write, id => runtime.resolveId(id), {
     loading: () => runtime.refreshing && !runtime.hasStartData,
@@ -1111,6 +1145,9 @@ try {
   // Свернули приложение — отправить сразу; вернулись — проверить, не осталось ли неотправленного.
   document.addEventListener('visibilitychange', flushLists);
   window.addEventListener('flow:resume', flushLists);
+  document.addEventListener('visibilitychange', () => watchSharedList());
+  for (const [event, down] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]])
+    document.addEventListener(event, () => { touching = down; }, { capture: true, passive: true });
   void firstLoad.catch(() => {}).then(flushLists);
   if (release) {
     window.sorokaOpenRef = openRef;
