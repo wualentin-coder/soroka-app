@@ -17,11 +17,11 @@
   };
   const EQUIPMENT = {
     gym: "Зал · блок", bodyweight: "Свой вес", dumbbells: "Гантели", barbell: "Штанга",
-    kettlebell: "Гиря", plates: "Диски", band: "Резинка", pullup_bar: "Турник", parallel_bars: "Брусья",
+    kettlebell: "Гиря", plates: "Диски", band: "Длинная резинка", mini_band: "Мини-резинка", pullup_bar: "Турник", parallel_bars: "Брусья",
     pushup_bars: "Упоры", bench: "Скамья", expander: "Эспандер", powerball: "Повербол",
     stretch_strap: "Ремень", foam_roller: "Ролик",
   };
-  const EQUIPMENT_ORDER = ["gym", "dumbbells", "barbell", "kettlebell", "band", "pullup_bar", "parallel_bars", "pushup_bars", "bench", "stretch_strap", "foam_roller", "bodyweight"];
+  const EQUIPMENT_ORDER = ["gym", "dumbbells", "barbell", "kettlebell", "band", "mini_band", "pullup_bar", "parallel_bars", "pushup_bars", "bench", "stretch_strap", "foam_roller", "bodyweight"];
   const LOAD = { external: "с весом", bodyweight: "свой вес", assisted: "с помощью", time: "на время" };
   const LATERALITY = { bilateral: "две стороны", unilateral: "одна сторона", alternating: "попеременно" };
   const GROUPS = [
@@ -50,9 +50,12 @@
     return "Корпус";
   }
 
-  function normalize(seed) {
-    // Merged/deprecated exercises stay for history but are not offered (no band, 26.11).
-    return (seed?.exercises || []).filter((e) => !e.status || e.status === "active").map((e) => {
+  const BANDS = ["band", "mini_band"];
+  // Band exercises are offered only to those who have a band (the owner has none, 26.11).
+  const needsBand = (e) => (e.equipment?.all_of || []).find((id) => BANDS.includes(id)) || null;
+  function normalize(seed, { bands = [] } = {}) {
+    // Merged/deprecated exercises stay for history but are not offered.
+    return (seed?.exercises || []).filter((e) => (!e.status || e.status === "active") && (!needsBand(e) || bands.includes(needsBand(e)))).map((e) => {
       const ru = (e.instructions || []).find((item) => item.lang === "ru");
       const equipment = [...new Set([...(e.equipment?.all_of || []), ...(e.equipment?.any_of || [])])]
         .filter((id) => EQUIPMENT[id])

@@ -1,12 +1,14 @@
 let write;
 let resolveId;
+let editList;
 let current = null;
 let revision = 0;
 
 export const libraryScreens = ['saved', 'savedCat', 'note', 'list', 'recipe', 'mat', 'prod', 'film', 'reco', 'marathon', 'marnew'];
 
-export function connectLibrary(commit, resolve) {
+export function connectLibrary(commit, resolve, list) {
   write = commit;
+  editList = list;
   resolveId = resolve;
 }
 
@@ -33,6 +35,10 @@ export const svgImage = svg => /^\s*<svg[\s>]/i.test(svg || '') ? 'data:image/sv
 export const getCollection = (snapshot, kind) => kind === 'notes' ? snapshot?.notes : snapshot?.saved?.[kind];
 export const records = kind => getCollection(current, kind) || [];
 export const record = (kind, id) => records(kind).find(row => row.id === id);
+
+// Правка пунктов списка: сразу сохраняется на телефоне и уходит на сервер, когда есть связь.
+// false — очередь недоступна (например, список ещё создаётся), нужна обычная запись.
+export const saveListItems = (kind, id, change) => !!current && !!editList && editList(kind, id, change);
 
 export async function saveRecord(kind, id, change, { create = false, remove = false, groceryItems = false } = {}) {
   if (!current || !write) return false;

@@ -1,6 +1,7 @@
 import { openPlannerRuntime } from './runtime-session.js';
 import { connectGlowWeb } from './glow-web-shell.mjs';
 import { createPlannerOfflineCache } from './planner-offline.mjs';
+import { createListQueue } from './planner-list-queue.mjs';
 import { showPlanTicket, clearPlanTicket } from './glow-plan-tickets.mjs';
 import { adoptSaved, openSavedRecord } from './glow-saved.mjs';
 import { openSavedNote } from './glow-notes.mjs';
@@ -144,7 +145,7 @@ function adopt(snapshot) {
   const newDay = snapshot && updateClock(snapshot.timezone, !previous);
   const refreshingStart = showingStartData;
   showingStartData = !!snapshot && runtime?.refreshing && runtime.hasStartData;
-  const isOptimistic = optimisticChanges.length > 0;
+  const isOptimistic = optimisticChanges.length > 0 || listQueue.pending;
   const nextJson = snapshot && !isOptimistic ? JSON.stringify(snapshot) : '';
   const same = previous && snapshot && !isOptimistic && !newDay && showingCachedPlan === wasCached &&
     !document.querySelector('.screen.on [data-notes-loading]') && nextJson === lastAdoptedJson;
@@ -517,9 +518,10 @@ let writeQueue = Promise.resolve(), queuedWrites = 0;
 // следом. Пока очередь не пуста, каждый ответ сервера накрывается ещё не сохранёнными изменениями
 // (иначе отметки мигали бы назад). Не сохранилось — экран возвращается к данным сервера.
 const optimisticChanges = [];
+const listQueue = createListQueue(localStorage);
 function withOptimistic(snapshot) {
-  if (!snapshot || !optimisticChanges.length) return snapshot;
-  const next = structuredClone(snapshot);
+  if (!snapshot || !optimisticChanges.length && !listQueue.pending) return snapshot;
+  const next = listQueue.apply(structuredClone(snapshot));
   for (const change of optimisticChanges) { try { change(next); } catch {} }
   return next;
 }
@@ -544,6 +546,72 @@ function previewGroceryChange(change, id) {
   const card = SAVED.find(card => card.c === 'lists' && card.id === id);
   if (card) card.v = model.items.length ? model.items.filter(item => item.done).length / model.items.length : null;
   return true;
+}
+/* ── Списки без связи: правка сразу лежит в телефоне и отправляется, когда сервер доступен ── */
+const listRetry = [3000, 10_000, 30_000, 60_000];
+let listTimer = 0, listFails = 0, listRejects = 0, listFlush = null, reconnecting = null;
+let afterReconnect = () => {};
+function reconnect() {
+  return reconnecting ??= runtime.load().then(() => { if (!showingCachedPlan) afterReconnect(); }).finally(() => { reconnecting = null; });
+}
+function editList(kind, id, change) {
+  if (!runtime || !state || !listQueue.ready) return false;
+  const record = (kind === 'notes' ? state.notes : state.saved.lists).find(row => row.id === id || row.id === runtime.resolveId(id));
+  // Список, который ещё создаётся, получит номер от сервера — его пункты сохраняются вместе с ним.
+  if (!record || record.id.startsWith('local:')) return false;
+  const next = structuredClone(record);
+  change(next);
+  if (!listQueue.add(kind, record.id, record, next)) return false;
+  const preview = snapshot => change(snapshot.saved.lists.find(row => row.id === record.id));
+  if (kind !== 'lists' || !previewGroceryChange(preview, record.id)) adoptServer();
+  scheduleLists();
+  return true;
+}
+function scheduleLists(delay = 500) {
+  clearTimeout(listTimer);
+  listTimer = setTimeout(flushLists, delay);
+}
+function flushLists() {
+  clearTimeout(listTimer);
+  if (!runtime || !listQueue.pending) return;
+  if (listFlush) return;
+  listFlush = writeQueue.then(sendLists).catch(() => false).then(sent => {
+    listFlush = null;
+    if (sent) listFails = listRejects = 0;
+    if (!listQueue.pending) return;
+    if (sent) { scheduleLists(0); return; }
+    if (!listFails++) toast('Список сохранён на телефоне, отправим при связи');
+    scheduleLists(listRetry[Math.min(listFails, listRetry.length) - 1]);
+  });
+  writeQueue = listFlush;
+}
+async function sendLists() {
+  await firstLoad?.catch(() => {});
+  if (!runtime.getState() || runtime.usingOfflineSnapshot) await reconnect();
+  // Сначала обычная запись, оставшаяся после обрыва: снимок сервера один на всех.
+  if (runtime.hasPending && (pendingWriteKey || runtime.hasPendingFinance || !await runtime.retry())) return false;
+  const mark = listQueue.mark();
+  const sent = await runtime.commit(next => { listQueue.apply(next); }, null, listMotion(), { queued: true, onConfirm: () => listQueue.settle(mark) });
+  if (!sent && runtime.phase === 'rejected' && ++listRejects >= 5) {
+    listRejects = 0;
+    listQueue.settle(mark);
+    adoptServer();
+    toast('Сервер не принял правку списка');
+    return true;
+  }
+  return sent;
+}
+// Avoid decoding a full server snapshot in the middle of the short shelf transition.
+function listMotion() {
+  const settled = !document.hidden && curId() === 'list'
+    ? $('#lbody')?.getAnimations({ subtree: true }).filter(animation => {
+        const node = animation.effect?.target;
+        return node?.matches('.gt,.lgrp') && animation.playState === 'running';
+      }) : null;
+  return settled?.length ? Promise.race([
+    Promise.allSettled(settled.map(animation => animation.finished)),
+    new Promise(resolve => setTimeout(resolve, 380))
+  ]) : null;
 }
 async function write(change, key = null, groceryId = null) {
   if (!runtime || !state) return false;
@@ -583,17 +651,7 @@ async function writeNow(change, key, groceryId) {
   if (retryOnly && !runtime.hasPending) return false;
   try {
     const retrySame = retryOnly || matched && runtime.hasPendingFinance;
-    // The outbox is persisted first. Avoid decoding a full server snapshot in the
-    // middle of the short shelf transition, including on a fast connection.
-    const settled = groceryId && !document.hidden && curId() === 'list'
-      ? $('#lbody')?.getAnimations({ subtree: true }).filter(animation => {
-          const node = animation.effect?.target;
-          return node?.matches('.gt,.lgrp') && animation.playState === 'running';
-        }) : null;
-    const motionDone = settled?.length ? Promise.race([
-      Promise.allSettled(settled.map(animation => animation.finished)),
-      new Promise(resolve => setTimeout(resolve, 380))
-    ]) : null;
+    const motionDone = groceryId ? listMotion() : null;
     const ok = await (runtime.hasPending ? runtime.retry(retrySame ? undefined : change) :
       runtime.commit(change, groceryId, motionDone));
     pendingWriteKey = runtime.hasPending ? retryOnly ? pendingWriteKey : key : null;
@@ -859,9 +917,12 @@ try {
     state: () => ({ tab: S.tab, sub: S.sub }), openTab: tab => goTab(tab),
   });
   runtime = await openPlannerRuntime({ onState: snapshot => adopt(withOptimistic(snapshot)), snapshotCache: createPlannerOfflineCache(localStorage),
+    onIdentity: (owner, scope) => listQueue.open(owner, scope),
     isOffline: () => navigator.onLine === false || root.hasAttribute('data-flow-offline-shell') });
   const originalPlan = R.plan;
   R.plan = () => (showingCachedPlan ? '<div class="sylab" role="status" data-plan-offline>Без сети · План для просмотра</div>' : '') + originalPlan();
+  const originalSaved = R.saved;
+  R.saved = () => (showingCachedPlan ? `<div class="sylab" role="status">Без сети · Доступны ${runtime.hasStartData ? 'списки, заметки и билеты' : 'списки и билеты'}</div>` : '') + originalSaved();
   const navigate = go;
   let modules;
   let practiceReady = false;
@@ -876,7 +937,8 @@ try {
       toast('Загружаем раздел…');
       return firstLoad.then(() => { if (request === navigationSequence) go(id); }, () => {});
     }
-    if (showingCachedPlan && !(runtime.hasStartData && localRoute) && id !== 'plan' && id !== 'tasks') { toast('Раздел доступен при подключении'); return; }
+    const kept = ['plan', 'tasks', 'saved', 'list'].includes(id) || id === 'savedCat' && ['lists', 'tickets'].includes(S.cat);
+    if (showingCachedPlan && !(runtime.hasStartData && localRoute) && !kept) { toast('Раздел доступен при подключении'); return; }
     if (booting === false && root.dataset.glowRelease === 'true' && practiceRoutes.has(id) && !practiceReady) {
       return loadOnlineModules().then(() => {
         if (request !== navigationSequence || showingCachedPlan) return;
@@ -890,7 +952,7 @@ try {
     loading: () => runtime.refreshing && !runtime.hasStartData,
     refresh: () => runtime.refreshing ? firstLoad : null,
   });
-  connectLibrary(write, id => runtime.resolveId(id));
+  connectLibrary(write, id => runtime.resolveId(id), editList);
   connectFinance(write, (ids, apply) => runtime.incomeSplit(ids, apply), id => runtime.resolveId(id), () => runtime.hasPendingFinance);
   openMetric = connectMetrics(() => state, write, () => dateKey(TODAY));
   connectMoreRecords({ snapshot: () => state, write, resolve: id => runtime.resolveId(id),
@@ -977,14 +1039,15 @@ try {
       if (release && !practiceReady) throw Error('glow_practice_unavailable');
     }
   }
+  afterReconnect = () => { connectRender(); void loadOnlineModules(); };
   window.addEventListener('online', () => {
-    if (!showingCachedPlan) return;
-    void runtime.load().then(() => {
-      if (showingCachedPlan) return;
-      connectRender();
-      return loadOnlineModules();
-    }).catch(() => {});
+    if (showingCachedPlan) void reconnect().catch(() => {}).then(flushLists);
+    else flushLists();
   });
+  // Свернули приложение — отправить сразу; вернулись — проверить, не осталось ли неотправленного.
+  document.addEventListener('visibilitychange', flushLists);
+  window.addEventListener('flow:resume', flushLists);
+  void firstLoad.catch(() => {}).then(flushLists);
   if (release) {
     window.sorokaOpenRef = openRef;
     window.sorokaOpenNote = id => openRef(id);

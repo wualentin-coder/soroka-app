@@ -30,7 +30,11 @@ export async function openPlannerRuntime(options={}){
   if(!window.sorokaPlannerSession)throw Error('planner_bridge_unavailable');
   const native=window.sorokaPlannerSession;let writable=false,lockedScope=null,release=null,leasedToken=null,lockGeneration=0;
   const unlock=()=>{lockGeneration++;release?.();release=null;writable=false;lockedScope=null;};
-  const host={...native,async scope(token){
+  const host={...native,async claimWriter(token){
+    if(writable||!lockedScope||leasedToken!==token)return;
+    lockedScope=null;
+    await host.scope(token).catch(()=>{});
+  },async scope(token){
     const scope=await native.scope(token);
     if(!native.isCurrent(token))throw Error('planner_owner_changed');
     leasedToken=token;

@@ -1188,7 +1188,8 @@ var SportCore = (() => {
     { id: "barbell", label: "Штанга", weighed: true, hint: "С блинами, максимум" },
     { id: "kettlebell", label: "Гиря", weighed: true },
     { id: "plates", label: "Диски", weighed: true, hint: "Максимум на один диск" },
-    { id: "band", label: "Резинка" },
+    { id: "band", label: "Длинная резинка", hint: "Лента или петля: тяги, жимы, присед" },
+    { id: "mini_band", label: "Мини-резинка", hint: "Кольцо на бёдра: ягодицы и ноги" },
     { id: "pullup_bar", label: "Турник" },
     { id: "parallel_bars", label: "Брусья" },
     { id: "pushup_bars", label: "Упоры для отжиманий", hint: "Глубже отжимания, легче запястьям" },
@@ -1205,6 +1206,7 @@ var SportCore = (() => {
     ["plates", /диск/i],
     ["stretch_strap", /с ремн[её]м|ремень для растяж/i],
     ["foam_roller", /ролик/i],
+    ["mini_band", /мини-резинк/i],
     ["band", /резинк|эластичн/i],
     ["expander", /эспандер/i],
     ["powerball", /повербол/i],
@@ -1497,7 +1499,8 @@ var SportCore = (() => {
     { id: "bench", label: "Скамья" },
     { id: "pullup_bar", label: "Турник" },
     { id: "parallel_bars", label: "Брусья" },
-    { id: "band", label: "Резинка" },
+    { id: "band", label: "Длинная резинка" },
+    { id: "mini_band", label: "Мини-резинка" },
     { id: "barbell", label: "Штанга" },
     { id: "kettlebell", label: "Гиря" },
     { id: "stretch_strap", label: "Ремень для растяжки" },
@@ -1551,7 +1554,7 @@ var SportCore = (() => {
     return result2;
   }
   var SPORT2_LIMIT_PATTERNS = {
-    shoulder: [/жим[^,.;]{0,24}(сидя|над головой|стоя)/i, /арнольд/i, /тяга к лицу/i, /face pull/i, /shoulder_press/i, /overhead_press/i, /отжимания на брусьях/i, /parallel_bar_dip/i],
+    shoulder: [/жим[^,.;]{0,24}(сидя|над головой|стоя)/i, /арнольд/i, /тяга к лицу/i, /face pull/i, /shoulder_press/i, /overhead_press/i, /пуловер/i, /pullover/i, /тяга[^,.;]{0,16}в планке/i, /renegade/i, /отжимания на брусьях/i, /parallel_bar_dip/i],
     back: [/станов(ая|ую|ой)/i, /наклон[^,.;]{0,24}(штанг|гантел)/i, /good morning/i, /румынск[^,.;]{0,12}тяга/i, /deadlift/i, /good_morning/i],
     knee: [
       /выпад/i,
@@ -5503,6 +5506,150 @@ ${JSON.stringify(context, null, 2)}
       ],
       "mistake": "Не тяни голову рукой и не поднимай плечо",
       "progress": "Дольше держи на спокойном выдохе"
+    },
+    "band_glute_bridge": {
+      "cues": [
+        "Резинка чуть выше колен, стопы у таза",
+        "Подними таз, колени тяни врозь",
+        "Замри на 1 с, опускайся медленно"
+      ],
+      "mistake": "Сводить колени и прогибать поясницу",
+      "progress": "+2 повтора, потом резинка туже"
+    },
+    "band_squat": {
+      "cues": [
+        "Резинка чуть выше колен, стопы по плечам",
+        "Садись, колени веди к носкам",
+        "Вставай на выдохе, резинку не ослабляй"
+      ],
+      "mistake": "Колени уходят внутрь",
+      "progress": "+2 повтора, потом резинка туже"
+    },
+    "band_lateral_walk": {
+      "cues": [
+        "Полуприсед, резинка чуть выше колен",
+        "Шаг в сторону, вторую ногу приставь медленно",
+        "Половина шагов вправо, половина влево"
+      ],
+      "mistake": "Выпрямляться и ставить ноги вплотную",
+      "progress": "+2 повтора, потом резинка туже"
+    },
+    "band_side_lying_abduction": {
+      "cues": [
+        "Ляг на бок, резинка чуть выше колен",
+        "Подними прямую ногу, носок вперёд",
+        "Опускай 2 с, резинку не ослабляй"
+      ],
+      "mistake": "Заваливать таз назад",
+      "progress": "+2 повтора, потом резинка туже"
+    },
+    "band_kickback": {
+      "cues": [
+        "Держись за опору, резинка на щиколотках",
+        "Отведи ногу назад без прогиба в пояснице",
+        "Возвращай 2 с"
+      ],
+      "mistake": "Наклонять корпус и прогибать поясницу",
+      "progress": "+2 повтора, потом резинка туже"
+    },
+    "band_seated_abduction": {
+      "cues": [
+        "Сядь на край стула, спина ровная",
+        "Разведи колени, замри на 1 с",
+        "Своди 2 с, резинку не ослабляй"
+      ],
+      "mistake": "Раскачиваться корпусом",
+      "progress": "+2 повтора, потом резинка туже"
+    },
+    "band_fire_hydrant": {
+      "cues": [
+        "Четвереньки, резинка чуть выше колен",
+        "Отведи согнутую ногу в сторону",
+        "Таз не поворачивай, возвращай 2 с"
+      ],
+      "mistake": "Разворачивать таз за ногой",
+      "progress": "+2 повтора, потом резинка туже"
+    },
+    "band_long_squat": {
+      "cues": [
+        "Встань на резинку, концы держи у плеч",
+        "Садись с ровной спиной",
+        "Вставай на выдохе"
+      ],
+      "mistake": "Отрывать пятки",
+      "progress": "+2 повтора, потом резинка туже"
+    },
+    "band_romanian_deadlift": {
+      "cues": [
+        "Встань на резинку, колени мягкие",
+        "Отведи таз назад, спина ровная",
+        "Выпрямись, сожми ягодицы"
+      ],
+      "mistake": "Круглить спину",
+      "progress": "+2 повтора, потом резинка туже"
+    },
+    "band_row": {
+      "cues": [
+        "Сядь ровно, резинка за стопами",
+        "Тяни локти назад к поясу",
+        "Возвращай руки 2 с"
+      ],
+      "mistake": "Откидывать корпус назад",
+      "progress": "+2 повтора, потом резинка туже"
+    },
+    "band_pull_apart": {
+      "cues": [
+        "Руки перед грудью, локти мягкие",
+        "Разведи руки, лопатки вместе",
+        "Возвращай 2 с, плечи опущены"
+      ],
+      "mistake": "Поднимать плечи к ушам",
+      "progress": "+2 повтора, потом резинка туже"
+    },
+    "band_chest_press": {
+      "cues": [
+        "Резинка за спиной на уровне лопаток",
+        "Выжми руки вперёд на выдохе",
+        "Возвращай 2 с, плечи опущены"
+      ],
+      "mistake": "Прогибать поясницу",
+      "progress": "+2 повтора, потом резинка туже"
+    },
+    "band_shoulder_press": {
+      "cues": [
+        "Встань на резинку, кисти у плеч",
+        "Выжми вверх, рёбра опущены",
+        "Опускай 2 с"
+      ],
+      "mistake": "Прогибать поясницу",
+      "progress": "+2 повтора, потом резинка туже"
+    },
+    "band_lateral_raise": {
+      "cues": [
+        "Встань на резинку, руки внизу",
+        "Подними локти до уровня плеч",
+        "Опускай 2 с, без раскачки"
+      ],
+      "mistake": "Махать корпусом",
+      "progress": "+2 повтора, потом резинка туже"
+    },
+    "band_biceps_curl": {
+      "cues": [
+        "Встань на резинку, локти у корпуса",
+        "Согни руки на выдохе",
+        "Опускай 2 с до конца"
+      ],
+      "mistake": "Уводить локти вперёд",
+      "progress": "+2 повтора, потом резинка туже"
+    },
+    "band_triceps_extension": {
+      "cues": [
+        "Концы резинки за головой, локти вверх",
+        "Разогни руки, локти на месте",
+        "Сгибай 2 с"
+      ],
+      "mistake": "Разводить локти",
+      "progress": "+2 повтора, потом резинка туже"
     }
   };
 
@@ -5605,7 +5752,7 @@ ${JSON.stringify(context, null, 2)}
   var MOBILITY_COMPLEXES = [
     // Volume (02.12, after the first try felt short): ~14–16 min a part, 40–50 min a day.
     { key: "A", title: "спина и шея", parts: [
-      { title: "ролик и грудной отдел", specs: [
+      { title: "ролик и грудной отдел", bare: { without: "bw_foam_roll_thoracic", title: "грудной отдел" }, specs: [
         { id: "bw_foam_roll_thoracic", alt: ROLL_BACK, sets: 1, seconds: 90, rest: 20 },
         { id: "bw_foam_roller_thoracic_extension", alt: ROLL_EXT, sets: 3, reps: "6", execution: 40, rest: 20 },
         { id: "bw_foam_roll_lats", alt: ["bw_child_pose_lat_stretch"], sets: 1, seconds: 75, rest: 15, sides: true },
@@ -5621,7 +5768,7 @@ ${JSON.stringify(context, null, 2)}
         { id: "bw_prone_y_raise", alt: ["bw_prone_t_raise"], sets: 3, reps: "8", execution: 35, rest: 20 },
         { id: "bw_prone_t_raise", sets: 2, reps: "10", execution: 40, rest: 20 }
       ] },
-      { title: "вис и дыхание", specs: [
+      { title: "вис и дыхание", bare: { without: "bw_dead_hang", title: "плечи и дыхание" }, specs: [
         { id: "bw_dead_hang", sets: 4, seconds: 30, rest: 45 },
         { id: "bw_strap_shoulder_dislocate", alt: ["bw_wall_slides"], sets: 3, reps: "10", execution: 45, rest: 20 },
         { id: "bw_child_pose_lat_stretch", sets: 2, seconds: 45, rest: 15, sides: true },
@@ -5630,7 +5777,7 @@ ${JSON.stringify(context, null, 2)}
       ] }
     ] },
     { key: "B", title: "таз и ноги", parts: [
-      { title: "ролик по ногам", specs: [
+      { title: "ролик по ногам", bare: { without: "bw_foam_roll_glutes", title: "ноги и ягодицы" }, specs: [
         { id: "bw_foam_roll_glutes", alt: ["bw_figure_four_stretch"], sets: 1, seconds: 90, rest: 15, sides: true },
         { id: "bw_foam_roll_quads", alt: ["bw_strap_quad_stretch", "bw_hip_flexor_stretch"], sets: 1, seconds: 90, rest: 15, sides: true },
         { id: "bw_foam_roll_calves", alt: ["bw_knee_to_wall_ankle"], sets: 1, seconds: 60, rest: 15, sides: true },
@@ -5654,7 +5801,7 @@ ${JSON.stringify(context, null, 2)}
       ] }
     ] },
     { key: "C", title: "плечи, руки и вся осанка", parts: [
-      { title: "ролик и грудь", specs: [
+      { title: "ролик и грудь", bare: { without: "bw_foam_roll_thoracic", title: "грудь и спина" }, specs: [
         { id: "bw_foam_roll_thoracic", alt: ROLL_BACK, sets: 1, seconds: 90, rest: 20 },
         { id: "bw_foam_roll_lats", alt: ["bw_child_pose_lat_stretch"], sets: 1, seconds: 60, rest: 15, sides: true },
         { id: "bw_foam_roller_thoracic_extension", alt: ROLL_EXT, sets: 3, reps: "6", execution: 40, rest: 20 },
@@ -5669,7 +5816,7 @@ ${JSON.stringify(context, null, 2)}
         { id: "bw_wrist_warmup", sets: 2, seconds: 30, rest: 10 },
         { id: "bw_arm_circles", sets: 2, seconds: 45, rest: 10 }
       ] },
-      { title: "вис и всё тело", specs: [
+      { title: "вис и всё тело", bare: { without: "bw_dead_hang", title: "всё тело" }, specs: [
         { id: "bw_dead_hang", sets: 4, seconds: 30, rest: 45 },
         { id: "bw_cat_cow", sets: 2, seconds: 45, rest: 15 },
         { id: "bw_strap_hamstring_stretch", alt: STRAP_HAM, sets: 2, seconds: 45, rest: 15, sides: true },
@@ -5713,13 +5860,14 @@ ${JSON.stringify(context, null, 2)}
         return [exercise2(spec, item, ++n)];
       });
       if (exercises.length < 3) return [];
+      const title = part.bare && !byId.has(part.bare.without) ? part.bare.title : part.title;
       return [{
         id: `mob-${date2.split("-").join("")}-${index + 1}`,
         date: date2,
         kind: "splits",
-        title: `Мобилити · ${part.title}`,
+        title: `Мобилити · ${title}`,
         focus: `Комплекс ${complex.key}: ${complex.title} · по желанию, часть ${index + 1} из 3`,
-        blocks: [{ type: "mobility", title: `Мобилити · ${part.title}`, exercises }]
+        blocks: [{ type: "mobility", title: `Мобилити · ${title}`, exercises }]
       }];
     });
   }

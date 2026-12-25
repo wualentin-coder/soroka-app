@@ -1,4 +1,4 @@
-import { fromRow, libraryLease, newId, palette, rowId, safeURL, saveRecord, titleOf } from './glow-library-store.mjs';
+import { fromRow, libraryLease, newId, palette, rowId, safeURL, saveListItems, saveRecord, titleOf } from './glow-library-store.mjs';
 import { openRecordEditor } from './glow-library-form.mjs';
 import { cookSteps } from './recipe-format.mjs';
 import { paintLibraryCounter } from './glow-library-counter.mjs';
@@ -96,14 +96,13 @@ bindLists = screen => {
 };
 
 // Список меняется на экране сразу (изменение уже применено к данным экрана), сохранение — следом;
-// после ответа сервера список сверяется ещё раз (не сохранилось — пункт возвращается).
+// правка сразу лежит в очереди телефона, поэтому без связи отметка остаётся на месте.
 // patch(screen) — точечная правка экрана вместо полной перерисовки (без мигания); без него — перерисовка с FLIP.
 async function changeList(L, change, fresh, reveal, delay = 0, patch) {
   const id = L.id;
-  const pending = saveRecord(L.packing ? 'notes' : 'lists', listId(L), target => {
-    const items = itemsOf(target, L.packing);
-    change(items, target);
-  }, { groceryItems: L.type === 'grocery' });
+  const kind = L.packing ? 'notes' : 'lists';
+  const edit = target => change(itemsOf(target, L.packing), target);
+  const pending = saveListItems(kind, listId(L), edit) || saveRecord(kind, listId(L), edit, { groceryItems: L.type === 'grocery' });
   const here =() => curId() === 'list' && S.list === id && listById(id);
   const flip = () => {
     if (!here()) return;
@@ -897,7 +896,7 @@ bindRecipe = screen => {
     }
     const draft = shoppingDraft;
     button.disabled = true;
-    const ok = await saveRecord('lists', draft.listId, list => {
+    const fill = list => {
       list.title ||= 'Продукты';
       list.items ||= [];
       for (const item of draft.items) {
@@ -906,7 +905,8 @@ bindRecipe = screen => {
         if (existing) existing.text = text;
         else list.items.push({ id: item.id, text, done: false });
       }
-    }, { create: draft.create });
+    };
+    const ok = !draft.create && saveListItems('lists', draft.listId, fill) || await saveRecord('lists', draft.listId, fill, { create: draft.create });
     button.disabled = false;
     if (ok) {
       recordGroceryAdds(draft.items.filter(item => item.added).map(item => item.title));

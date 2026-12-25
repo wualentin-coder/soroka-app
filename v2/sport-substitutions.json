@@ -20,10 +20,10 @@
     "cycles": "канонические рёбра (canonical=true) образуют DAG; обратные ссылки не участвуют в цепочках"
   },
   "summary": {
-    "exercises": 112,
-    "covered": 112,
-    "alternatives": 278,
-    "canonical": 238,
+    "exercises": 128,
+    "covered": 128,
+    "alternatives": 287,
+    "canonical": 247,
     "reverse": 40,
     "canonical_cycle_free": true
   },
@@ -7544,6 +7544,458 @@
           "why": "Положение головы и шеи лёжа."
         }
       ]
+    },
+    {
+      "id": "band_glute_bridge",
+      "name": "Ягодичный мост с мини-резинкой",
+      "group": "Ноги",
+      "equipment": [
+        "mini_band"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings",
+        "abs"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_glute_bridge",
+          "score": 90,
+          "kind": "equipment",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "glutes",
+            "hamstrings"
+          ],
+          "same_primary": [
+            "glutes"
+          ],
+          "why": "Похожее движение без резинки"
+        }
+      ]
+    },
+    {
+      "id": "band_squat",
+      "name": "Присед с мини-резинкой",
+      "group": "Ноги",
+      "equipment": [
+        "mini_band"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "adductors",
+        "abs"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_squat",
+          "score": 90,
+          "kind": "equipment",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "glutes",
+            "quads"
+          ],
+          "same_primary": [
+            "quads"
+          ],
+          "why": "Похожее движение без резинки"
+        }
+      ]
+    },
+    {
+      "id": "band_lateral_walk",
+      "name": "Боковые шаги с мини-резинкой",
+      "group": "Ноги",
+      "equipment": [
+        "mini_band"
+      ],
+      "laterality": "alternating",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "quads",
+        "adductors"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_side_lying_hip_abduction",
+          "score": 90,
+          "kind": "equipment",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "unilateral",
+          "laterality_fit": "one_side",
+          "same_group": true,
+          "shared_muscles": [
+            "glutes"
+          ],
+          "same_primary": [
+            "glutes"
+          ],
+          "why": "Похожее движение без резинки"
+        }
+      ]
+    },
+    {
+      "id": "band_side_lying_abduction",
+      "name": "Отведение ноги лёжа на боку с мини-резинкой",
+      "group": "Ноги",
+      "equipment": [
+        "mini_band"
+      ],
+      "laterality": "unilateral",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [],
+      "alternatives": [
+        {
+          "id": "bw_side_lying_hip_abduction",
+          "score": 90,
+          "kind": "equipment",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "unilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "glutes"
+          ],
+          "same_primary": [
+            "glutes"
+          ],
+          "why": "Похожее движение без резинки"
+        }
+      ]
+    },
+    {
+      "id": "band_kickback",
+      "name": "Отведение ноги назад с мини-резинкой",
+      "group": "Ноги",
+      "equipment": [
+        "mini_band"
+      ],
+      "laterality": "unilateral",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "hamstrings"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "band_seated_abduction",
+      "name": "Разведение коленей сидя с мини-резинкой",
+      "group": "Ноги",
+      "equipment": [
+        "mini_band"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [],
+      "alternatives": []
+    },
+    {
+      "id": "band_fire_hydrant",
+      "name": "Отведение ноги на четвереньках с мини-резинкой",
+      "group": "Ноги",
+      "equipment": [
+        "mini_band"
+      ],
+      "laterality": "unilateral",
+      "primary": [
+        "glutes"
+      ],
+      "secondary": [
+        "obliques"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "band_long_squat",
+      "name": "Присед с длинной резинкой",
+      "group": "Ноги",
+      "equipment": [
+        "band"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "quads",
+        "glutes"
+      ],
+      "secondary": [
+        "abs"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_squat",
+          "score": 90,
+          "kind": "equipment",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "glutes",
+            "quads"
+          ],
+          "same_primary": [
+            "quads"
+          ],
+          "why": "Похожее движение без резинки"
+        }
+      ]
+    },
+    {
+      "id": "band_romanian_deadlift",
+      "name": "Румынская тяга с длинной резинкой",
+      "group": "Ноги",
+      "equipment": [
+        "band"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "hamstrings",
+        "glutes"
+      ],
+      "secondary": [
+        "lower_back"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_hip_hinge_shift",
+          "score": 90,
+          "kind": "equipment",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "glutes",
+            "hamstrings",
+            "lower_back"
+          ],
+          "same_primary": [
+            "glutes"
+          ],
+          "why": "Похожее движение без резинки"
+        }
+      ]
+    },
+    {
+      "id": "band_row",
+      "name": "Тяга резинки к поясу сидя",
+      "group": "Спина",
+      "equipment": [
+        "band"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "mid_back",
+        "lats"
+      ],
+      "secondary": [
+        "biceps",
+        "delts_rear"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_scapular_retraction",
+          "score": 90,
+          "kind": "equipment",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "delts_rear",
+            "mid_back"
+          ],
+          "same_primary": [
+            "mid_back"
+          ],
+          "why": "Похожее движение без резинки"
+        }
+      ]
+    },
+    {
+      "id": "band_pull_apart",
+      "name": "Разведение резинки перед собой",
+      "group": "Плечи и шея",
+      "equipment": [
+        "band"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "delts_rear"
+      ],
+      "secondary": [
+        "mid_back",
+        "traps"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_prone_t_raise",
+          "score": 90,
+          "kind": "equipment",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "delts_rear",
+            "mid_back",
+            "traps"
+          ],
+          "same_primary": [
+            "delts_rear"
+          ],
+          "why": "Похожее движение без резинки"
+        }
+      ]
+    },
+    {
+      "id": "band_chest_press",
+      "name": "Жим резинки от груди",
+      "group": "Грудь",
+      "equipment": [
+        "band"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "chest_mid"
+      ],
+      "secondary": [
+        "triceps",
+        "delts_front"
+      ],
+      "alternatives": [
+        {
+          "id": "bw_pushup",
+          "score": 90,
+          "kind": "equipment",
+          "canonical": true,
+          "equipment": [
+            "bodyweight"
+          ],
+          "laterality": "bilateral",
+          "laterality_fit": "exact",
+          "same_group": true,
+          "shared_muscles": [
+            "chest_mid",
+            "delts_front",
+            "triceps"
+          ],
+          "same_primary": [
+            "chest_mid"
+          ],
+          "why": "Похожее движение без резинки"
+        }
+      ]
+    },
+    {
+      "id": "band_shoulder_press",
+      "name": "Жим резинки над головой",
+      "group": "Плечи и шея",
+      "equipment": [
+        "band"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "delts_front"
+      ],
+      "secondary": [
+        "delts_side",
+        "triceps"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "band_lateral_raise",
+      "name": "Подъём рук в стороны с резинкой",
+      "group": "Плечи и шея",
+      "equipment": [
+        "band"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "delts_side"
+      ],
+      "secondary": [
+        "traps",
+        "delts_front"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "band_biceps_curl",
+      "name": "Сгибание рук с резинкой",
+      "group": "Руки",
+      "equipment": [
+        "band"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "biceps"
+      ],
+      "secondary": [
+        "forearms"
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "band_triceps_extension",
+      "name": "Разгибание рук из-за головы с резинкой",
+      "group": "Руки",
+      "equipment": [
+        "band"
+      ],
+      "laterality": "bilateral",
+      "primary": [
+        "triceps"
+      ],
+      "secondary": [],
+      "alternatives": []
     }
   ],
   "warmups": {

@@ -860,11 +860,59 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
         if (model.phase !== "rest" || model.prior?.plan_exercise_id !== input.exerciseId
           || model.next?.plan_exercise_id === input.exerciseId) throw error("invalid_transition");
         const steps = this.exerciseResultChanges(record, model, input);
+        // The answer about repetitions left is still a draft: keep it with the corrected set.
+        for (const step of steps) if (step.payload.status === "confirmed") step.payload.rir ??= record.drafts[keyOf(step.key)]?.rir ?? null;
         for (const step of steps) delete record.drafts[keyOf(step.key)];
         if (steps.length) this.append(record, steps, Date.now());
         return true;
       });
       this.syncSoon();
+      this.refresh(true);
+    }
+
+    /** Repetitions left after the set just done; weight, if given, is for the sets of this exercise still ahead. */
+    async recordEffort({ sessionId, exerciseId, setIndex, rir, weight }) {
+      if (!this.owner.current() || sessionId !== this.recordId || !Number.isInteger(rir) || rir < 0 || rir > 3) throw error("invalid_measurement");
+      await this.storage.change(data => {
+        const record = data.records[data.active];
+        if (record?.id !== sessionId || record.complete || record.abandon) throw error("invalid_transition");
+        if (record.undo) this.commitUndo(record);
+        const model = view(record);
+        const { prior } = model;
+        if (model.phase !== "rest" || prior?.plan_exercise_id !== exerciseId || prior.set_index !== setIndex) throw error("invalid_transition");
+        (record.drafts[keyOf(prior)] ??= {}).rir = rir;
+        const { exercise } = model.current;
+        if (weight != null && exercise.load && Number.isFinite(weight) && weight > 0 && weight <= 2000) {
+          const done = new Set(model.projection.sets.filter(row => row.plan_exercise_id === exerciseId).map(row => row.set_index));
+          for (let index = 1; index <= exercise.sets; index++) {
+            if (!done.has(index)) (record.drafts[keyOf({ plan_exercise_id: exerciseId, set_index: index })] ??= {}).weight = weight;
+          }
+        }
+        return true;
+      });
+      this.refresh(true);
+    }
+
+    /** A number changed on the set screen or during rest. A new weight also goes to the sets of the exercise still ahead. */
+    async recordValue({ sessionId, exerciseId, setIndex, field, value }) {
+      const limit = { weight: 2000, reps: 1000, seconds: 86400 }[field];
+      if (!this.owner.current() || sessionId !== this.recordId || !limit || !(value > 0) || value > limit
+        || (field !== "weight" && !Number.isInteger(value))) throw error("invalid_measurement");
+      await this.storage.change(data => {
+        const record = data.records[data.active];
+        if (record?.id !== sessionId || record.complete || record.abandon) throw error("invalid_transition");
+        if (record.undo) this.commitUndo(record);
+        const model = view(record), slot = model.phase === "rest" ? model.prior : model.current;
+        if (!["preparing", "work", "rest"].includes(model.phase) || slot?.plan_exercise_id !== exerciseId || slot.set_index !== setIndex) throw error("invalid_transition");
+        const write = index => { (record.drafts[keyOf({ plan_exercise_id: exerciseId, set_index: index })] ??= {})[field] = value; };
+        write(setIndex);
+        if (field === "weight") {
+          const { sets } = record.snapshot.workout.blocks.flatMap(block => block.exercises).find(item => item.plan_exercise_id === exerciseId);
+          const done = new Set(model.projection.sets.filter(row => row.plan_exercise_id === exerciseId).map(row => row.set_index));
+          for (let index = setIndex + 1; index <= sets; index++) if (!done.has(index)) write(index);
+        }
+        return true;
+      });
       this.refresh(true);
     }
 
@@ -1824,7 +1872,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
         return this.presentation.workout({ model, sessionId: record.id, drafts: record.drafts, workout: record.snapshot.workout, target, technique,
           result: model.phase === "rest" ? resultCard(model, record.drafts[keyOf(model.prior)] ?? {}, true) : "",
           inline: model.phase === "work" ? this.inlinePanel(model) : "", swipeHint: model.phase === "rest" ? this.swipeHint("Пропустить отдых") : "",
-          camera: this.cameraMode(model.current.exercise) });
+          camera: this.cameraMode(model.current.exercise), idea: model.phase === "rest" ? this.draftIdeas(model) : null });
       }
       if (model.phase === "preparing") return `${this.head(model)}<div class="sr-body sr-prep"><h2>Приготовьтесь</h2>${this.timer(model)}</div>
         <footer class="sr-foot">${this.pauseButton(model)}${control("start", "Начать", "primary-button")}</footer>`;
@@ -2950,6 +2998,8 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
 
     async act(action, data = {}) {
       if (action === "correct-exercise-results") return this.correctExerciseResults(data);
+      if (action === "effort") return this.recordEffort(data);
+      if (action === "set-value") return this.recordValue(data);
       if (["advance", "minimize", "review", "seal", "dismiss", "return", "close-menu", "skip"].includes(action)
         && this.presentation?.commitResults && !(await this.presentation.commitResults())) return;
       if (action === "minimize") { this.minimize(); return; }

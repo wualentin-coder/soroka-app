@@ -227,142 +227,6 @@
       ]
     },
     {
-      "id": "band_lateral_walk",
-      "status": "merged",
-      "names": {
-        "en": "Banded lateral walk",
-        "ru": "Боковые шаги с резинкой"
-      },
-      "aliases": [
-        {
-          "lang": "ru",
-          "value": "Шаги в сторону с резинкой"
-        }
-      ],
-      "instructions": [
-        {
-          "lang": "ru",
-          "steps": [
-            "Наденьте резинку на бёдра чуть выше колен.",
-            "Присядьте до полуприседа и сделайте шаг в сторону.",
-            "Приставьте вторую ногу, сохраняя натяжение резинки."
-          ],
-          "review_status": "draft"
-        }
-      ],
-      "common_errors": [
-        {
-          "lang": "ru",
-          "value": "Волочить ноги и выпрямляться. Корпус низко, шаг короткий, колени смотрят вперёд."
-        }
-      ],
-      "muscles": {
-        "primary": [
-          "glutes"
-        ],
-        "secondary": [
-          "quads",
-          "adductors"
-        ]
-      },
-      "equipment": {
-        "all_of": [
-          "band"
-        ],
-        "any_of": [],
-        "implements": {
-          "barbell": false,
-          "dumbbells": 0
-        }
-      },
-      "load_type": "external",
-      "measure": [
-        "reps"
-      ],
-      "laterality": "alternating",
-      "alternatives": [],
-      "sources": [
-        {
-          "fields": [
-            "names",
-            "instructions"
-          ],
-          "source": "own",
-          "license": "own",
-          "source_id": ""
-        }
-      ],
-      "merged_into": "bw_side_lying_hip_abduction"
-    },
-    {
-      "id": "band_pull_apart",
-      "status": "merged",
-      "names": {
-        "en": "Band pull-apart",
-        "ru": "Разведение резинки"
-      },
-      "aliases": [
-        {
-          "lang": "ru",
-          "value": "Разведение резинки перед грудью"
-        }
-      ],
-      "instructions": [
-        {
-          "lang": "ru",
-          "steps": [
-            "Возьмите резинку двумя руками перед собой на уровне груди.",
-            "Разведите руки в стороны, растягивая резинку и сводя лопатки.",
-            "Верните руки медленно, не отпуская натяжение."
-          ],
-          "review_status": "draft"
-        }
-      ],
-      "common_errors": [
-        {
-          "lang": "ru",
-          "value": "Поднимать плечи к ушам и брать слишком тугую резинку. Плечи опущены, движение плавное."
-        }
-      ],
-      "muscles": {
-        "primary": [
-          "delts_rear"
-        ],
-        "secondary": [
-          "mid_back",
-          "traps"
-        ]
-      },
-      "equipment": {
-        "all_of": [
-          "band"
-        ],
-        "any_of": [],
-        "implements": {
-          "barbell": false,
-          "dumbbells": 0
-        }
-      },
-      "load_type": "external",
-      "measure": [
-        "reps"
-      ],
-      "laterality": "bilateral",
-      "alternatives": [],
-      "sources": [
-        {
-          "fields": [
-            "names",
-            "instructions"
-          ],
-          "source": "own",
-          "license": "own",
-          "source_id": ""
-        }
-      ],
-      "merged_into": "db_rear_delt_fly"
-    },
-    {
       "id": "bb_back_squat",
       "status": "active",
       "names": {
@@ -8457,6 +8321,1006 @@
           "verified": false
         }
       ],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "band_glute_bridge",
+      "status": "active",
+      "names": {
+        "en": "Banded glute bridge",
+        "ru": "Ягодичный мост с мини-резинкой"
+      },
+      "aliases": [],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Лягте на спину, резинка чуть выше колен, стопы на полу.",
+            "Разведите колени на ширину таза и поднимите таз.",
+            "Опуститесь медленно, колени держите врозь."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Сводить колени наверху. Натяжение держите весь подход."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "glutes"
+        ],
+        "secondary": [
+          "hamstrings",
+          "abs"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "mini_band"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "external",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "band_squat",
+      "status": "active",
+      "names": {
+        "en": "Mini band squat",
+        "ru": "Присед с мини-резинкой"
+      },
+      "aliases": [],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Наденьте резинку чуть выше колен, стопы на ширине плеч.",
+            "Сядьте вниз, разводя колени в стороны.",
+            "Встаньте, сохраняя натяжение."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Заваливать колени внутрь. Ведите их по линии носков."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "quads",
+          "glutes"
+        ],
+        "secondary": [
+          "adductors",
+          "abs"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "mini_band"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "external",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "band_lateral_walk",
+      "status": "active",
+      "names": {
+        "en": "Banded lateral walk",
+        "ru": "Боковые шаги с мини-резинкой"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "Шаги в сторону с резинкой"
+        },
+        {
+          "lang": "ru",
+          "value": "Боковые шаги с резинкой"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Наденьте резинку чуть выше колен.",
+            "Присядьте до полуприседа и сделайте шаг в сторону.",
+            "Приставьте вторую ногу, сохраняя натяжение."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Волочить ноги и выпрямляться. Корпус низко, шаг короткий."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "glutes"
+        ],
+        "secondary": [
+          "quads",
+          "adductors"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "mini_band"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "external",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "alternating",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "band_side_lying_abduction",
+      "status": "active",
+      "names": {
+        "en": "Banded side-lying hip abduction",
+        "ru": "Отведение ноги лёжа на боку с мини-резинкой"
+      },
+      "aliases": [],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Лягте на бок, резинка чуть выше колен.",
+            "Поднимите верхнюю ногу, носок смотрит вперёд.",
+            "Опустите медленно, не касаясь нижней ноги."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Заваливать таз назад. Корпус лежит ровно на боку."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "glutes"
+        ],
+        "secondary": []
+      },
+      "equipment": {
+        "all_of": [
+          "mini_band"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "external",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "unilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "band_kickback",
+      "status": "active",
+      "names": {
+        "en": "Banded standing kickback",
+        "ru": "Отведение ноги назад с мини-резинкой"
+      },
+      "aliases": [],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Встаньте у опоры, резинка на щиколотках.",
+            "Отведите прямую ногу назад, корпус неподвижен.",
+            "Верните медленно, сохраняя натяжение."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Прогибать поясницу. Движение только в бедре."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "glutes"
+        ],
+        "secondary": [
+          "hamstrings"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "mini_band"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "external",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "unilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "band_seated_abduction",
+      "status": "active",
+      "names": {
+        "en": "Banded seated hip abduction",
+        "ru": "Разведение коленей сидя с мини-резинкой"
+      },
+      "aliases": [],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Сядьте на край стула, резинка чуть выше колен.",
+            "Разведите колени в стороны.",
+            "Сведите медленно, не бросая натяжение."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Помогать корпусом. Стопы стоят на месте."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "glutes"
+        ],
+        "secondary": []
+      },
+      "equipment": {
+        "all_of": [
+          "mini_band"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "external",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "band_fire_hydrant",
+      "status": "active",
+      "names": {
+        "en": "Banded fire hydrant",
+        "ru": "Отведение ноги на четвереньках с мини-резинкой"
+      },
+      "aliases": [],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Встаньте на четвереньки, резинка чуть выше колен.",
+            "Отведите согнутую ногу в сторону.",
+            "Верните медленно, таз ровный."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Поворачивать таз вслед за ногой."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "glutes"
+        ],
+        "secondary": [
+          "obliques"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "mini_band"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "external",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "unilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "band_long_squat",
+      "status": "active",
+      "names": {
+        "en": "Resistance band squat",
+        "ru": "Присед с длинной резинкой"
+      },
+      "aliases": [],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Встаньте на резинку, концы держите у плеч.",
+            "Сядьте вниз с ровной спиной.",
+            "Встаньте, растягивая резинку."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Отпускать локти и наклоняться вперёд."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "quads",
+          "glutes"
+        ],
+        "secondary": [
+          "abs"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "band"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "external",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "band_romanian_deadlift",
+      "status": "active",
+      "names": {
+        "en": "Banded Romanian deadlift",
+        "ru": "Румынская тяга с длинной резинкой"
+      },
+      "aliases": [],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Встаньте на резинку, концы в руках, колени мягкие.",
+            "Отведите таз назад с ровной спиной.",
+            "Выпрямитесь, сжимая ягодицы."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Круглить спину. Наклон идёт от таза."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "hamstrings",
+          "glutes"
+        ],
+        "secondary": [
+          "lower_back"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "band"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "external",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "band_row",
+      "status": "active",
+      "names": {
+        "en": "Seated band row",
+        "ru": "Тяга резинки к поясу сидя"
+      },
+      "aliases": [],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Сядьте, ноги вперёд, резинка за стопами.",
+            "Тяните концы к поясу, сводя лопатки.",
+            "Верните руки медленно."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Откидываться назад. Корпус стоит ровно."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "mid_back",
+          "lats"
+        ],
+        "secondary": [
+          "biceps",
+          "delts_rear"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "band"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "external",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "band_pull_apart",
+      "status": "active",
+      "names": {
+        "en": "Band pull-apart",
+        "ru": "Разведение резинки перед собой"
+      },
+      "aliases": [
+        {
+          "lang": "ru",
+          "value": "Разведение резинки перед грудью"
+        },
+        {
+          "lang": "ru",
+          "value": "Разведение резинки"
+        }
+      ],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Держите резинку перед грудью на прямых руках.",
+            "Разведите руки в стороны.",
+            "Верните медленно."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Поднимать плечи к ушам."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "delts_rear"
+        ],
+        "secondary": [
+          "mid_back",
+          "traps"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "band"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "external",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "band_chest_press",
+      "status": "active",
+      "names": {
+        "en": "Band chest press",
+        "ru": "Жим резинки от груди"
+      },
+      "aliases": [],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Проведите резинку за спиной на уровне лопаток.",
+            "Выжмите руки вперёд.",
+            "Верните медленно к груди."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Поднимать плечи и прогибаться."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "chest_mid"
+        ],
+        "secondary": [
+          "triceps",
+          "delts_front"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "band"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "external",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "band_shoulder_press",
+      "status": "active",
+      "names": {
+        "en": "Band overhead press",
+        "ru": "Жим резинки над головой"
+      },
+      "aliases": [],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Встаньте на резинку, концы у плеч.",
+            "Выжмите руки вверх.",
+            "Опустите медленно к плечам."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Прогибать поясницу. Рёбра опущены."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "delts_front"
+        ],
+        "secondary": [
+          "delts_side",
+          "triceps"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "band"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "external",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "band_lateral_raise",
+      "status": "active",
+      "names": {
+        "en": "Band lateral raise",
+        "ru": "Подъём рук в стороны с резинкой"
+      },
+      "aliases": [],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Встаньте на резинку, концы в опущенных руках.",
+            "Поднимите руки в стороны до уровня плеч.",
+            "Опустите медленно."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Поднимать плечи и махать корпусом."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "delts_side"
+        ],
+        "secondary": [
+          "traps",
+          "delts_front"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "band"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "external",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "band_biceps_curl",
+      "status": "active",
+      "names": {
+        "en": "Band biceps curl",
+        "ru": "Сгибание рук с резинкой"
+      },
+      "aliases": [],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Встаньте на резинку, ладони вперёд.",
+            "Согните руки, локти у корпуса.",
+            "Опустите медленно."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Уводить локти вперёд."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "biceps"
+        ],
+        "secondary": [
+          "forearms"
+        ]
+      },
+      "equipment": {
+        "all_of": [
+          "band"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "external",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [],
+      "sources": [
+        {
+          "fields": [
+            "names",
+            "instructions"
+          ],
+          "source": "own",
+          "license": "own",
+          "source_id": ""
+        }
+      ]
+    },
+    {
+      "id": "band_triceps_extension",
+      "status": "active",
+      "names": {
+        "en": "Band overhead triceps extension",
+        "ru": "Разгибание рук из-за головы с резинкой"
+      },
+      "aliases": [],
+      "instructions": [
+        {
+          "lang": "ru",
+          "steps": [
+            "Встаньте на резинку, концы за головой, локти вверх.",
+            "Разогните руки вверх.",
+            "Согните медленно."
+          ],
+          "review_status": "draft"
+        }
+      ],
+      "common_errors": [
+        {
+          "lang": "ru",
+          "value": "Разводить локти в стороны."
+        }
+      ],
+      "muscles": {
+        "primary": [
+          "triceps"
+        ],
+        "secondary": []
+      },
+      "equipment": {
+        "all_of": [
+          "band"
+        ],
+        "any_of": [],
+        "implements": {
+          "barbell": false,
+          "dumbbells": 0
+        }
+      },
+      "load_type": "external",
+      "measure": [
+        "reps"
+      ],
+      "laterality": "bilateral",
+      "alternatives": [],
       "sources": [
         {
           "fields": [

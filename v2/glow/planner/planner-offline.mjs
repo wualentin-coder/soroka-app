@@ -60,8 +60,9 @@ export function createPlannerOfflineCache(storage) {
         tasks: canonical.tasks,
         events: canonical.events,
         projects: canonical.projects.map(({ id, name, status }) => ({ id, name, status })),
-        notes: [], inbox: [], metrics: [], trash: [], settings: {},
-        saved: { ...empty('cards files posts links lists recipes movies products addresses'), tickets: canonical.saved.tickets },
+        // Списки нужны в магазине без связи. Обычные заметки сюда не попадают.
+        notes: canonical.notes.filter(note => note.packing).map(({ id, title, packing, created }) => ({ id, title, packing, created })), inbox: [], metrics: [], trash: [], settings: {},
+        saved: { ...empty('cards files posts links lists recipes movies products addresses'), tickets: canonical.saved.tickets, lists: canonical.saved.lists },
         finance: empty('accounts transactions transfers budgets goals debts payments rules'),
       };
       try { storage.setItem(key, JSON.stringify({ owner, at: Date.now(), snapshot })); } catch {}

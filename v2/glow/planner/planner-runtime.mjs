@@ -4,7 +4,7 @@ export const plannerSyncLimit = 200;
 
 // The existing authenticated bridge owns credentials and HTTP/native fallback.
 // This owner publishes server snapshots, never a fixture or a locally saved success.
-export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbox=null,canWrite=()=>true,onInvalidate=()=>{},snapshotCache=null,isOffline=()=>false}={}) {
+export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbox=null,canWrite=()=>true,onInvalidate=()=>{},snapshotCache=null,isOffline=()=>false,onIdentity=()=>{}}={}) {
   if (!host?.owner || !host?.isCurrent || !host?.request) throw new TypeError('planner_host_required');
   const copy=value=>structuredClone(value);
   let owner=null, generation=0, state=null, phase='idle', flight=null, pending=null, ids={},scope=null;
@@ -13,9 +13,9 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
   const emit=value=>{phase=value;onPhase({phase,generation,pending:!!pending});};
   const publish=value=>{state=value;onState(value?copy(value):null);};
   const current=(lease,epoch)=>owner===lease&&generation===epoch&&host.isCurrent(lease);
-  function invalidate(){secret=null;fullStart=false;generation++;owner=null;pending=null;flight=null;ids={};scope=null;cacheOwner=null;usingOfflineSnapshot=false;cachedStart=false;try{onInvalidate();}catch{}publish(null);emit('unauthorized');}
+  function invalidate(){secret=null;fullStart=false;generation++;owner=null;pending=null;flight=null;ids={};scope=null;cacheOwner=null;usingOfflineSnapshot=false;cachedStart=false;try{onInvalidate();}catch{}onIdentity(null);publish(null);emit('unauthorized');}
   const unsubscribe=host.subscribe?.(()=>{if(owner&&!host.isCurrent(owner))invalidate();});
-  function lease(){const next=host.owner();if(!next)throw Error('planner_authorization_required');if(next!==owner){secret=null;fullStart=false;cachedStart=false;generation++;owner=next;pending=null;ids={};scope=null;cacheOwner=null;usingOfflineSnapshot=false;publish(null);}return {token:owner,epoch:generation};}
+  function lease(){const next=host.owner();if(!next)throw Error('planner_authorization_required');if(next!==owner){secret=null;fullStart=false;cachedStart=false;generation++;owner=next;pending=null;ids={};scope=null;cacheOwner=null;usingOfflineSnapshot=false;onIdentity(null);publish(null);}return {token:owner,epoch:generation};}
   function adopt(snapshot){
     const next=prepareSnapshot(snapshot,{searchHistory:state?.searchHistory||[]});
     snapshotCache?.write(cacheOwner, snapshot);
@@ -43,6 +43,7 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
       const identity=snapshotCache && host.snapshotOwner ? await host.snapshotOwner(token).catch(()=>null) : null;
       if(!current(token,epoch))throw Error('planner_owner_changed');
       cacheOwner=identity;
+      if(!scope)onIdentity(identity);
       if(isOffline()){
         const kept=restoreOfflinePlan();
         if(kept)return kept;
@@ -79,6 +80,7 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
       if (outbox) {
         if (!/^[a-f0-9]{64}$/.test(verified||'')) throw Error('planner_verified_scope_required');
         scope = verified;
+        onIdentity(cacheOwner, scope);
       }
       const result = adopt(snapshot);
       const kept=outbox?.read(scope);if(kept){const next=copy(state);applyPlannerChanges(next,kept.changes,{});pending={owner:token,epoch,changes:kept.changes,next,outboxId:kept.id};}
@@ -113,6 +115,7 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
       if(!answer.ids||typeof answer.ids!=='object'||Array.isArray(answer.ids))throw Error('planner_ack_required');
       const nextIds={...ids};for(const [from,to] of Object.entries(answer.ids)){if(typeof to!=='string'||!to)throw Error('planner_id_map_invalid');nextIds[from]=to;}
       if(batch.outboxId)outbox.clear(scope,batch.outboxId);
+      if(!answer.errors?.length)batch.onConfirm?.();
       snapshotCache?.write(cacheOwner,answer.snapshot);
       snapshotCache?.writeStart?.(secret, canonical);
       ids=nextIds;pending=null;publish(canonical);
@@ -121,6 +124,8 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
     }catch(error){
       if(!current(batch.owner,batch.epoch)){if(owner===batch.owner&&generation===batch.epoch)invalidate();return false;}
       if(error?.status===401||error?.status===403){snapshotCache?.clear(cacheOwner);invalidate();return false;}
+      // Queued list edits are already durable and are rebuilt from item changes.
+      if(batch.queued){emit('ready');return false;}
       // Keep the identical client IDs for createOnce after a lost HTTP ACK.
       // Explicit retry resends this batch; unrelated writes cannot overtake it.
       pending=batch;emit('pending');return false;
@@ -158,17 +163,25 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
     }
     return { next, changes: plannerDiff(state, next) };
   }
-  async function commit(change, groceryId = null, motionDone = null){
+  // Право записи могло быть занято другим окном Flow, которое уже закрыто: спросить ещё раз.
+  async function claimWriter(){
+    if(owner)await host.claimWriter?.(owner);
+  }
+  // queued: правки списков из очереди телефона. Они хранятся там до подтверждения, поэтому не
+  // занимают общий журнал и не ждут права записи (сервер сливает их по пунктам).
+  async function commit(change, groceryId = null, motionDone = null, { queued = false, onConfirm = null } = {}){
+    if(!queued&&!canWrite())await claimWriter();
     if(flight?.kind==='read' && !await settleRead())return false;
-    if(!state||usingOfflineSnapshot||flight||pending||!owner||!host.isCurrent(owner)||!canWrite())return false;
+    if(!state||usingOfflineSnapshot||flight||pending||!owner||!host.isCurrent(owner)||!queued&&!canWrite())return false;
     const { changes, next } = groceryId ? editGrocery(change, groceryId) : fullEdit(change);
-    if(!changes.length)return true;
+    if(!changes.length){onConfirm?.();return true;}
     if(changes.length>plannerSyncLimit||changes.filter(change=>change.op==='delete').length>12){emit('rejected');return false;}
-    const batch={owner,epoch:generation,changes:copy(changes),next};
-    if(outbox){try{batch.outboxId=outbox.write(scope,batch.changes);}catch{emit('storage-error');return false;}}
+    const batch={owner,epoch:generation,changes:copy(changes),next,queued,onConfirm};
+    if(outbox&&!queued){try{batch.outboxId=outbox.write(scope,batch.changes);}catch{emit('storage-error');return false;}}
     return send(batch, motionDone);
   }
   async function retry(change){
+    if(!canWrite())await claimWriter();
     if(flight?.kind==='read' && !await settleRead())return false;
     if(!pending||flight||!current(pending.owner,pending.epoch)||!canWrite())return false;
     const original=pending,desired=copy(original.next);
