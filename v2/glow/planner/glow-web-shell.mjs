@@ -112,6 +112,30 @@ function edgeSwipe(canBack, back) {
   return cancel;
 }
 
+// iOS 26.3–27 gives a home screen app with a translucent status bar a page shorter than the screen by the
+// height of that bar, and paints the rest at the bottom itself (WebKit bugs 313800, 301994).
+// Returns null while the answer is unclear, for example when the keyboard is open.
+export function shortPage({ standalone, screen, width, height, top }) {
+  if (!standalone || width > height) return false;
+  const lost = Math.max(screen.width, screen.height) - height;
+  if (Math.abs(lost) <= 2) return false;
+  return top >= 40 ? (Math.abs(lost - top) <= 6 ? true : null) : false;
+}
+
+function watchPageHeight(root) {
+  const probe = document.createElement('i');
+  probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px)';
+  document.body.append(probe);
+  const sync = () => {
+    const short = shortPage({ standalone: navigator.standalone === true, screen: window.screen, width: innerWidth, height: innerHeight,
+      top: parseFloat(getComputedStyle(probe).paddingTop) || 0 });
+    if (short !== null) root.toggleAttribute('data-flow-short', short);
+  };
+  window.addEventListener('resize', sync);
+  window.addEventListener('pageshow', sync);
+  sync();
+}
+
 export function connectGlowWeb({state, openTab}) {
   const root = document.documentElement;
   // Some launch buttons carry no initData. Telegram still draws its controls over the page.
@@ -119,6 +143,7 @@ export function connectGlowWeb({state, openTab}) {
   const tg = host && (host.initData || (host.platform && host.platform !== 'unknown')) ? host : null;
   if (!tg && window.SorokaAndroid) return; // The native app dispatches its own Back.
   root.dataset.flowWeb = 'true';
+  if (navigator.standalone === true) watchPageHeight(root);
   preventZoom();
   if (tg && location.origin === ownerOrigin) {
     window.addEventListener('flow:telegram-denied', () => {

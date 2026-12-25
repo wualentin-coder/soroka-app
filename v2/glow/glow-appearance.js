@@ -1026,6 +1026,15 @@
     html[data-flow-web] #phone {
       --flow-bar: calc(var(--flow-content-bottom, 0px) + max(18px, max(env(safe-area-inset-bottom, 0px), var(--flow-safe-bottom, 0px)) - 14px));
     }
+    /* iOS 27 отдаёт ярлыку страницу короче экрана и красит остаток снизу сама, цветом страницы. Полоска «домой»
+       лежит уже там, второй отступ под неё не нужен. Фон уходит в тот же цвет, и граница не видна. */
+    html[data-flow-short] { --flow-bottom: 0px; }
+    html[data-flow-short] #phone { --flow-bar: 6px; }
+    #phone > .lg-short { display: none; }
+    html[data-flow-short] #phone:not(.land) > .lg-short {
+      display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 29; height: 120px; pointer-events: none;
+      background: linear-gradient(180deg, rgba(6, 6, 8, 0), rgba(6, 6, 8, .14) 22%, rgba(6, 6, 8, .5) 52%, rgba(6, 6, 8, .86) 80%, #060608);
+    }
     html[data-flow-web] #phone.kbon { --flow-bar: 16px; }
     html[data-flow-web] #phone > :is(.dock, .lg-fade, #ntool, .lbar, .mnbar) { position: fixed; }
     html[data-flow-web] #phone > .lg-fade { bottom: 0; }
@@ -1268,6 +1277,7 @@
     };
     layer(phone, 'lg-fade');
     layer(phone, 'lg-top');
+    layer(phone, 'lg-short');
     if (!CSS.supports('animation-timeline', '--lg-scroll')) {
       const mark = () => phone.toggleAttribute('data-lg-scrolled', phone.querySelector('main > .screen.on')?.scrollTop > 12);
       phone.addEventListener('scroll', mark, { capture: true, passive: true });
