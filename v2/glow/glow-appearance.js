@@ -15,6 +15,19 @@
   const highScreens = ['more', 'note', 'film', 'recipe', 'mat', 'prod', 'marathon'];
   // Занятия во весь экран считают высоту сами, их рамка не меняется.
   const runScreens = ['pnrun', 'sprun', 'enrun', 'endeck', 'ensong', 'enread'];
+  // Обложка этих экранов сама доходит до верха.
+  const coverScreens = ['recipe', 'prod'];
+  const webPhone = 'html[data-flow-web] #phone:not(.land) > main.screens';
+  // Мягкая тень над прокрученным содержимым: оно видно до самого края, часы и кнопки читаются.
+  const lightTop = (root, edge) => `
+    ${root} > #head ~ .lg-top {
+      height: calc(${edge} + 72px);
+      background: linear-gradient(180deg, rgba(6, 6, 10, .74), rgba(6, 6, 10, .62) calc(${edge} + 6px), rgba(6, 6, 10, .32) calc(${edge} + 34px), rgba(6, 6, 10, .08) calc(${edge} + 58px), transparent);
+    }
+    ${root} > #head:not(.sub, .more-head) ~ .lg-top {
+      height: calc(${edge} + 28px);
+      background: linear-gradient(180deg, rgba(6, 6, 10, .74), rgba(6, 6, 10, .46) ${edge}, rgba(6, 6, 10, .14) calc(${edge} + 16px), transparent);
+    }`;
   const of = ids => ids.map(id => `[data-s="${id}"]`).join(', ');
   appearance.textContent = `
     .glow-tilt-background { position: absolute; inset: 0; pointer-events: none; }
@@ -127,7 +140,7 @@
     html[data-glow-release] .screen .in { animation-name: none; }
     /* Tab marker moves on the compositor: a left transition re-laid out the whole app every frame. */
     html[data-glow-release] .dock .glow {
-      left: -11px; transform: translateX(var(--x)); transition: transform .55s var(--ease), opacity .3s;
+      left: -11px; translate: var(--x); transition: translate .55s var(--ease), opacity .3s;
     }
     html[data-glow-release] #days.glow-cal-moving { overflow: clip; }
     html[data-glow-release] #cal { --pa: 0; }
@@ -177,6 +190,9 @@
     ${nativeApp} #phone:not(.land) > #head { top: calc(var(--flow-row) + 2px); }
     ${nativeApp} #phone[data-head-high]:not(.land) > #head { top: 6px; }
     html[data-flow-web] #phone:not(.land) > #head { top: calc(var(--flow-row) + 2px); }
+    /* Нарисованная клавиатура макета. В готовом приложении печатают на настоящей, а её верх
+       выглядывал серой полосой под рамкой #phone на iPhone. */
+    html[data-glow-release] #phone > #kbd { display: none; }
     html[data-glow-release] :is(.screen, #sheet) :is(button.chip, .btn.sm, .seg button, .ib.add, .spx, .sptsrc) { min-height: 44px; min-width: 44px; }
     html[data-glow-release] #phone .screen .kseg:not(.film-kinds) { overflow: hidden; }
     html[data-glow-release] #phone .screen .kseg:not(.film-kinds) > button { flex: 0 1 40px; min-height: 40px; min-width: 26px; padding-inline: 2px; }
@@ -592,8 +608,9 @@
       z-index: 2;
       will-change: transform;
       contain: layout style;
-      transform: translateX(var(--x));
-      transition: transform .5s var(--ease), opacity .25s;
+      /* Именно translate: scale из lg-drop умножал бы сдвиг в transform, и полоска улетала за край. */
+      translate: var(--x);
+      transition: translate .5s var(--ease), opacity .25s;
       background: var(--a3);
       box-shadow: 0 0 8px var(--a3), 0 0 16px color-mix(in srgb, var(--a2) 70%, transparent);
     }
@@ -973,16 +990,9 @@
       pointer-events: none; opacity: 0;
       background: linear-gradient(180deg, rgba(6, 6, 10, .97) calc(var(--edge) + 44px), rgba(6, 6, 10, .88) calc(var(--edge) + 54px), rgba(6, 6, 10, .46) calc(var(--edge) + 74px), rgba(6, 6, 10, .13) calc(var(--edge) + 92px), transparent);
     }
-    html[data-flow-web] #phone > .lg-top { position: fixed; }
+    html[data-flow-web] #phone > .lg-top, html[data-flow-web] #phone.noting::before { position: fixed; }
     /* В приложении Android над содержимым нет часов, сплошная тень смотрелась бы чёрной полосой. */
-    ${nativeApp} #phone > #head ~ .lg-top {
-      height: calc(var(--flow-row) + 72px);
-      background: linear-gradient(180deg, rgba(6, 6, 10, .74), rgba(6, 6, 10, .62) calc(var(--flow-row) + 6px), rgba(6, 6, 10, .32) calc(var(--flow-row) + 34px), rgba(6, 6, 10, .08) calc(var(--flow-row) + 58px), transparent);
-    }
-    ${nativeApp} #phone > #head:not(.sub, .more-head) ~ .lg-top {
-      height: calc(var(--flow-row) + 28px);
-      background: linear-gradient(180deg, rgba(6, 6, 10, .74), rgba(6, 6, 10, .46) var(--flow-row), rgba(6, 6, 10, .14) calc(var(--flow-row) + 16px), transparent);
-    }
+    ${lightTop(`${nativeApp} #phone`, 'var(--flow-row)')}
     /* На главных вкладках кнопок сверху нет: хватает короткого растворения у края. */
     #phone > .head:not(.sub) ~ .lg-top {
       height: calc(var(--edge) + 52px);
@@ -991,6 +1001,8 @@
     @supports not (animation-timeline: --lg-scroll) {
       #phone > .lg-top { transition: opacity .2s; }
       #phone[data-lg-scrolled] > .lg-top { opacity: 1; }
+      :is(html[data-flow-web], ${nativeApp}) #phone:not(.land) > .head .tt { transition: opacity .2s; }
+      :is(html[data-flow-web], ${nativeApp}) #phone[data-lg-scrolled]:not(.land) > .head .tt { opacity: 0; }
     }
     @supports (animation-timeline: --lg-scroll) {
       html[data-glow-release] #phone { timeline-scope: --lg-scroll; }
@@ -1002,7 +1014,7 @@
       @keyframes lg-top { from { opacity: 0; } to { opacity: 1; } }
       #phone > .lg-top { animation: lg-top linear both; animation-timeline: --lg-scroll; animation-range: 0 40px; }
       /* Заголовок «Ещё» уходит, когда под него заезжает список. */
-      html[data-glow-release] #phone > .head.more-head:not(.sub) .tt, ${nativeApp} #phone > .head .tt {
+      html[data-glow-release] #phone > .head.more-head:not(.sub) .tt, ${nativeApp} #phone > .head .tt, html[data-flow-web] #phone:not(.land) > .head .tt {
         animation: lg-fade linear both; animation-timeline: --lg-scroll; animation-range: 0 36px;
       }
     }
@@ -1032,9 +1044,13 @@
          overflow-clip-margin не подходит, его понимают не все Safari. */
       html[data-flow-web], html[data-flow-web] body { overflow: clip; }
       html[data-flow-web] #phone:not(.land) { overflow: visible; }
-      html[data-flow-web] #phone:not(.land) > main.screens > .screen:is([data-s="recipe"], [data-s="prod"]) {
-        --up: calc(var(--flow-top) + var(--flow-row)); top: calc(-1 * var(--up)); padding-top: calc(64px + var(--up));
-      }
+      /* iPhone и Telegram: содержимое прокручивается до верхнего и нижнего края экрана, отступы лежат внутри него.
+         Иначе под часами и у полоски «домой» оно обрывалось прямой линией. */
+      ${webPhone} > .screen:not(${of(runScreens)}) { --up: calc(var(--flow-top) + var(--flow-row)); top: calc(-1 * var(--up)); bottom: calc(-1 * var(--flow-bottom)); }
+      ${webPhone} > .screen:not(${of([...runScreens, ...coverScreens])})::before { content: ''; display: block; height: var(--up); }
+      ${webPhone} > .screen:not(${of(runScreens)})::after { content: ''; display: block; height: var(--flow-bottom); }
+      ${lightTop('html[data-flow-web] #phone:not(.land)', 'var(--edge)')}
+      ${webPhone} > .screen:is(${of(coverScreens)}) { padding-top: calc(64px + var(--up)); }
       html[data-flow-web] #phone:not(.land) > main.screens > .screen > .rhero { margin-top: calc(-64px - var(--up)); height: calc(330px + var(--up)); }
       html[data-flow-web] #phone:not(.land) > main.screens > .screen > .phero { margin-top: calc(-64px - var(--up)); height: calc(320px + var(--up)); }
     }

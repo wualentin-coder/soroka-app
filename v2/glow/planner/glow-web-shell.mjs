@@ -54,6 +54,9 @@ function connectTelegram(tg, root) {
   syncInsets();
   try { tg.ready?.(); } catch { /* optional */ }
   try { if (supported('6.1')) tg.setHeaderColor?.('#0a0811'); } catch { /* old client */ }
+  // Вокруг страницы Telegram красит сам, по умолчанию в серый своей темы.
+  try { if (supported('6.1')) tg.setBackgroundColor?.('#060608'); } catch { /* old client */ }
+  try { if (supported('7.10')) tg.setBottomBarColor?.('#060608'); } catch { /* old client */ }
   try { if (supported('7.7')) tg.disableVerticalSwipes?.(); } catch { /* optional */ }
   try { if (!tg.isFullscreen) tg.expand?.(); } catch { /* optional */ }
   try {
