@@ -1045,9 +1045,9 @@ style.textContent = `
   .ag-plant.urgent .ag-ptxt small { color:color-mix(in srgb,var(--a4) 76%,var(--muted)); }
 
   .agc-plant-buddy { position:absolute; right:6px; bottom:2px; z-index:3; width:90px; height:90px; padding:0; border:0; background:none; cursor:pointer; -webkit-tap-highlight-color:transparent; }
-  .agc-plant-buddy::before { content:''; position:absolute; inset:6px -4px -8px; background:radial-gradient(ellipse 68% 58% at 52% 72%,rgba(141,226,255,.18),transparent 66%); pointer-events:none; }
-  .agc-plant-buddy.urgent::before { background:radial-gradient(ellipse 70% 60% at 52% 72%,color-mix(in srgb,var(--a3) 28%,transparent),transparent 66%); }
-  .agc-plant-buddy img { position:relative; display:block; width:100%; height:100%; object-fit:contain; object-position:50% 100%; filter:drop-shadow(0 6px 12px rgba(0,0,0,.62)); transform-origin:50% 92%; animation:agc-plant-sigh 3.8s ease-in-out infinite; pointer-events:none; }
+  .agc-plant-buddy::before { content:''; position:absolute; inset:6px -4px -8px; background:radial-gradient(ellipse 34% 8% at 50% 82%,rgba(0,0,0,.72),transparent),radial-gradient(ellipse 68% 58% at 52% 72%,rgba(141,226,255,.18),transparent 66%); pointer-events:none; }
+  .agc-plant-buddy.urgent::before { background:radial-gradient(ellipse 34% 8% at 50% 82%,rgba(0,0,0,.72),transparent),radial-gradient(ellipse 70% 60% at 52% 72%,color-mix(in srgb,var(--a3) 28%,transparent),transparent 66%); }
+  .agc-plant-buddy img { position:relative; display:block; width:100%; height:100%; object-fit:contain; object-position:50% 100%; transform-origin:50% 92%; animation:agc-plant-sigh 3.8s ease-in-out infinite; pointer-events:none; }
   .agc-plant-buddy:active img { transform:scale(.93); }
   .agc-plant-buddy:focus-visible { outline:2px solid var(--a4); outline-offset:2px; border-radius:20px; }
   .agc-plant-more { position:absolute; right:4px; top:6px; padding:2px 6px; border-radius:99px; background:rgba(16,15,24,.84); box-shadow:inset 0 0 0 1px rgba(255,255,255,.18); color:var(--a4); font-size:11px; font-weight:700; line-height:1.2; font-variant-numeric:tabular-nums; pointer-events:none; }

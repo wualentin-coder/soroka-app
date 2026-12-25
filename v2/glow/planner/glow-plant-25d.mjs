@@ -803,7 +803,7 @@ function makeSpring(k, d, init = 0) {
     reset(val = 0) { this.p = val; this.v = 0; return val; },
     step(target, dt) {
       if (dt <= 0) { this.p = target; this.v = 0; return this.p; }
-      const n = 3, h = dt / n;
+      const n = Math.max(3, Math.ceil(dt / 0.016)), h = dt / n; // на редких кадрах пружина не разбалтывается
       for (let i = 0; i < n; i++) {
         this.v += ((target - this.p) * k - this.v * d) * h;
         this.p += this.v * h;
@@ -906,6 +906,13 @@ function create25D() {
   // По правилу Flow (DECISIONS 26.11): системное «уменьшить движение» Windows не выключает анимации Glow —
   // движение отключает только переключатель «Меньше движения» (#phone.calm) внутри самого Flow.
   const isStill = () => document.hidden || !!document.querySelector('#phone.calm');
+  // Холст остаётся на странице и после ухода с карточки. Пока её не видно, кадры не рисуются: иначе лагает соседний экран.
+  // Начатая сцена доигрывает, а будит холст наклон карточки, который зовёт draw().
+  const unseen = () => {
+    if (st.scene) return false;
+    const page = canvas.closest('.screen');
+    return !!(page && !page.classList.contains('on')) || !!canvas.closest('.plslot')?.inert;
+  };
 
   const st = {
     spline: ['chill'],
@@ -1577,17 +1584,18 @@ function create25D() {
 
   function tick(now) {
     rafId = 0;
-    if (!canvas.isConnected || gl.isContextLost()) { rafPrev = 0; return; }
+    if (!canvas.isConnected || gl.isContextLost() || unseen()) { rafPrev = 0; return; }
     if (isStill()) {
       rafPrev = 0;
       stepAndDraw(poseX, poseY, poseSpin, 0, false);
       return;
     }
-    const dt = rafPrev ? Math.min(0.05, Math.max(0.001, (now - rafPrev) / 1000)) : 0.016;
+    // Без видеокарты кадры редкие, но сцена идёт в настоящем времени, а не замедляется.
+    const dt = rafPrev ? Math.min(isSoft ? 0.4 : 0.05, Math.max(0.001, (now - rafPrev) / 1000)) : 0.016;
     rafPrev = now;
-    slow += (Math.min(dt, 0.075) - slow) * 0.02;
-    if (!isSoft && slow > 0.055 && thin > 0.65) {
-      thin = 0.65;
+    slow += (Math.min(dt, isSoft ? 0.4 : 0.075) - slow) * (isSoft ? 0.2 : 0.02);
+    if (slow > (isSoft ? 0.07 : 0.055) && thin > 0.65) {
+      thin = isSoft ? 0.5 : 0.65;
       canvas.width = Math.round(WIDTH * dense * thin);
       canvas.height = Math.round(HEIGHT * dense * thin);
       slow = 0.02;
@@ -1597,7 +1605,7 @@ function create25D() {
   }
 
   function startLoop() {
-    if (rafId || !canvas.isConnected || gl.isContextLost() || isStill()) return;
+    if (rafId || !canvas.isConnected || gl.isContextLost() || isStill() || unseen()) return;
     rafPrev = 0;
     rafId = requestAnimationFrame(tick);
   }

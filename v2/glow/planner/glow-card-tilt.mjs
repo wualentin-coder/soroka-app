@@ -11,10 +11,10 @@ let answered = false;
  *  paint(x, y, spin, time) рисует плёнку под новый угол, turns прокручивает карточку: −.5 показывает сначала рубашку. */
 export function tiltCard(stage, card, { paint = () => {}, turns = 0 } = {}) {
   let drift = [0, 0], lean_ = null, neutral = null, frame = 0, timer = 0, held = false, x = 0, y = 0, goalX = 0, goalY = 0, lastTime = 0, lastPaint = 0, clock = 0, sway = 0, spin = turns, rest = 0, grip = null, turned = false, speedX = 0, speedY = 0;
-  const screen_ = card.closest('.screen');
+  const screen_ = card.closest('.screen'), slot = card.closest('.plslot');
   // По правилу Glow (DECISIONS 26.11): системный prefers-reduced-motion не отключает движение, только #phone.calm.
   const still = () => document.hidden || !!document.querySelector('#phone.calm');
-  const away = () => still() || (screen_ && !screen_.classList.contains('on'));
+  const away = () => still() || (screen_ && !screen_.classList.contains('on')) || !!slot?.inert; // прокрученная карточка тоже отдыхает
   function draw(time) {
     frame = 0;
     if (!card.isConnected) { stop(); return; }

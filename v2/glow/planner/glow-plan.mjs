@@ -785,13 +785,16 @@ const PLAN_DROP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 
 function renderPlanPlants(screen) {
   const agc = $('.agc', screen);
   if (!agc) return;
+  const due = same(S.sel, TODAY) && plants ? plants.dueToday() : [];
+  // Данные обновляются чаще, чем меняется список: без перемен строки и монстрик остаются на месте.
+  const shown = JSON.stringify(due);
+  if (due.length && agc.plantsShown === shown && $('.agc-plant-buddy', agc) && $('.ag-plant', agc)) return;
+  agc.plantsShown = shown;
   for (const old of $$('.ag-plant, .agc-plant-buddy', agc)) old.remove();
   const synthList = $('.ag-plant-list', agc);
   if (synthList && !$('.ev', synthList)) synthList.remove();
   agc.classList.remove('has-plant-buddy', 'one-plant');
 
-  if (!same(S.sel, TODAY) || !plants) return;
-  const due = plants.dueToday();
   if (!due.length) return;
 
   let agenda = $('#agenda', agc);
@@ -821,7 +824,7 @@ function renderPlanPlants(screen) {
   const lead = due[0];
   agc.insertAdjacentHTML('beforeend', `
     <button type="button" class="agc-plant-buddy${lead.urgent ? ' urgent' : ''}" data-plan-plant="${esc2(lead.id)}" aria-label="${esc2(lead.title)}">
-      <img src="${esc2(lead.img)}" alt="" draggable="false">
+      <img src="${esc2(lead.img)}" alt="" draggable="false" decoding="async">
       ${due.length > 1 ? `<span class="agc-plant-more" aria-hidden="true">+${due.length - 1}</span>` : ''}
     </button>`);
   agc.classList.add('has-plant-buddy');
