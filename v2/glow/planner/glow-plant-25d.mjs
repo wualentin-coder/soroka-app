@@ -5,7 +5,9 @@ import { epicOf } from './glow-plants-epic.mjs';
 // — 5 студийных видов на нативной альфе + 1-шаговый RK2 оптический морф,
 // — собственный 60fps цикл анимации (дыхание, взгляды, моргание, залупленный «Нежится», хрустальный полив),
 // — голографическая фольга (перелив, микро-глиттер, фаска окна, блик стекла),
-// — глубокий 4-слойный 3D-параллакс (углублённая комната-диорама + 24-шаговая карта глубины монстрика + искры).
+// — параллакс: стены, монстрик, его тень, отражение в полу и пылинки пересекаются одним лучом взгляда, каждый на своей глубине,
+//   объём самого монстрика добавляет 24-шаговая карта глубины,
+// — повадки (ACTS): прыжок, выглядывание, танец, сон, чих, светлячок; ответы на касания, уход, ветер и встряску.
 export const WIDTH = 348, HEIGHT = 424;
 
 const ALL_KEYS = ['thirst', 'parched', 'chill', 'drinking', 'joy', 'pet', 'sleep'];
@@ -102,6 +104,9 @@ function readSceneStyle(sceneName) {
   };
 }
 
+// Пылинки, частицы и светлячок летают в тех же координатах комнаты, что и стены.
+const MOTES = 20, PUFFS = 9, DEPTH = 195, STAND = 82;
+
 const VS = `
 attribute vec2 aPos;
 varying vec2 vUv;
@@ -121,7 +126,11 @@ uniform float uMix, uHasFlow, uFlowSwap, uReady;
 uniform vec2 uRes, uTilt, uHeadLook, uLeafLag;
 uniform vec3 uA1, uA2, uA3, uA4;
 uniform float uTime, uParallax, uSpin, uSeed, uTier, uSceneKind;
-uniform float uBreath, uSway, uHop, uSquash, uRock, uArmWave;
+uniform float uBreath, uSway, uHop, uSquash, uRock, uNear, uWind, uFlutter, uSlide;
+uniform vec2 uArms;
+uniform vec3 uEye;
+uniform vec4 uMotes[${MOTES}], uPuffs[${PUFFS}], uFly;
+uniform float uPuffKind;
 uniform float uBlink, uHappy, uWater, uSlosh, uPour, uPourHead, uPourTail, uPourImpact;
 uniform float uThirst, uSleep, uPet, uPetPhase, uPulse, uMotionGlow, uEpic, uFlash;
 
@@ -190,6 +199,24 @@ vec3 holoFilm(vec2 at) {
   base += mix(rainbow, vec3(1.0), 0.55) * spark * (0.95 + 0.45 * uEpic);
 
   return base;
+}
+
+// 0 облачко, 1 нота, 2 «z», 3 звезда
+float puffInk(vec2 e, float kind) {
+  if (kind < 0.5) return (1.0 - smoothstep(0.15, 1.0, length(e))) * 0.55;
+  if (kind < 1.5) {
+    float head = length((e - vec2(-0.28, -0.55)) * vec2(0.86, 1.15)) - 0.30;
+    float stem = sdBox(e - vec2(0.02, 0.08), vec2(0.065, 0.66), 0.05);
+    float flag = sdBox(e - vec2(0.24, 0.56 - (e.x - 0.24) * 0.5), vec2(0.24, 0.11), 0.08);
+    return 1.0 - smoothstep(-0.02, 0.10, min(head, min(stem, flag)));
+  }
+  if (kind < 2.5) {
+    float bars = sdBox(vec2(e.x, abs(e.y) - 0.52), vec2(0.50, 0.09), 0.06);
+    vec2 slant = vec2(e.x * 0.76 - e.y * 0.65, e.x * 0.65 + e.y * 0.76);
+    return 1.0 - smoothstep(-0.02, 0.10, min(bars, sdBox(slant, vec2(0.085, 0.60), 0.05)));
+  }
+  float a = atan(e.x, e.y);
+  return 1.0 - smoothstep(-0.05, 0.10, length(e) - mix(0.46, 0.94, 0.5 + 0.5 * cos(a * 5.0)));
 }
 
 float potHalfWidth(float y) {
@@ -278,11 +305,11 @@ vec2 applyLive2DRig(vec2 uv) {
   float faceMask = exp(-dot((w - vec2(0.50, 0.61)) * vec2(5.2, 6.2), (w - vec2(0.50, 0.61)) * vec2(5.2, 6.2)));
   w -= uHeadLook * vec2(0.019, 0.013) * faceMask;
 
-  float armWaveAmt = (uBreath * 0.085 * (1.0 - uPet * 0.85)) + uArmWave;
+  vec2 armWaveAmt = vec2(uBreath * 0.085 * (1.0 - uPet * 0.85)) + uArms;
   vec2 shL = vec2(0.355, 0.625);
   float maskL = smoothstep(0.375, 0.315, w.x) * smoothstep(0.51, 0.58, w.y) * smoothstep(0.80, 0.72, w.y);
   if (maskL > 0.001) {
-    float aL = armWaveAmt * maskL;
+    float aL = armWaveAmt.x * maskL;
     float ca = cos(aL), sa = sin(aL);
     vec2 pL = w - shL;
     w = shL + vec2(pL.x * ca - pL.y * sa, pL.x * sa + pL.y * ca);
@@ -290,7 +317,7 @@ vec2 applyLive2DRig(vec2 uv) {
   vec2 shR = vec2(0.645, 0.625);
   float maskR = smoothstep(0.625, 0.685, w.x) * smoothstep(0.51, 0.58, w.y) * smoothstep(0.80, 0.72, w.y);
   if (maskR > 0.001) {
-    float aR = -armWaveAmt * maskR;
+    float aR = -armWaveAmt.y * maskR;
     float ca = cos(aR), sa = sin(aR);
     vec2 pR = w - shR;
     w = shR + vec2(pR.x * ca - pR.y * sa, pR.x * sa + pR.y * ca);
@@ -308,6 +335,11 @@ vec2 applyLive2DRig(vec2 uv) {
     float waterShake = sin(uTime * 13.0 + w.x * 11.0) * 0.0105 * uPour;
     w.x -= (breezeX * (1.0 + uSway * 0.65) + waterShake + uLeafLag.x * 0.062) * crown;
     w.y -= (breezeY + uLeafLag.y * 0.044) * crown;
+    // Порыв гнёт верхушки сильнее, чем стебли у горшка; дрожь у каждого листа своя.
+    float reach = clamp((0.51 - w.y) / 0.38, 0.0, 1.0);
+    w.x -= uWind * reach * reach * (0.082 + 0.016 * sin(uTime * 9.0 + w.y * 24.0 + w.x * 13.0));
+    w.y += abs(uWind) * reach * reach * 0.020;
+    w += vec2(sin(uTime * 27.0 + w.x * 31.0 + w.y * 17.0), cos(uTime * 24.0 + w.x * 26.0 - w.y * 21.0)) * uFlutter * crown * 0.0085;
   }
 
   return w;
@@ -315,7 +347,7 @@ vec2 applyLive2DRig(vec2 uv) {
 
 // 24-шаговый parallax occlusion mapping по карте глубины для осязаемого 3D-объёма монстрика
 vec2 depthParallax(vec2 baseUv, vec2 tilt) {
-  vec2 maxShift = tilt * vec2(-0.068, 0.052) * uParallax;
+  vec2 maxShift = tilt * vec2(-0.090, 0.066) * uParallax;
   const int STEPS = 24;
   float stepD = 1.0 / float(STEPS);
   vec2 deltaUv = maxShift * stepD;
@@ -374,10 +406,9 @@ void main() {
   }
 
   // ── ВНУТРИ УТОПЛЕННОГО 3D-ОКНА: РЕАЛЬНАЯ КОМНАТА-ДИОРАМА ──
-  float DEPTH = 195.0;
-  float around = uTilt.x * 0.48 + uSpin * 1.1;
-  float up = clamp(uTilt.y * 0.34 + 0.12, -0.36, 0.56);
-  vec3 eye = vec3(-sin(around) * 680.0 * cos(up), sin(up) * 580.0, max(0.35, cos(around)) * 680.0 * cos(up));
+  float DEPTH = ${DEPTH}.0;
+  vec3 eye = uEye;
+  float standZ = ${STAND}.0 - uNear * 66.0;
 
   vec3 ray = vec3(at, 0.0) - eye;
   vec3 to = vec3(win.x + sign(ray.x) * win.z, win.y + sign(ray.y) * win.w, -DEPTH);
@@ -419,6 +450,18 @@ void main() {
           * (0.55 + 0.45 * sin(sr * 40.0 + uTilt.x * 7.0 + uTilt.y * 5.0 + uTime)) * vec3(1.0, 0.96, 0.88) * 0.72;
     }
 
+    // Тень монстрика на стене: свет падает спереди сверху, поэтому она отстаёт от него при наклоне.
+    vec2 castAt = ((hit.xy + vec2(uTilt.x * 16.0 - uSlide, 30.0) + vec2(0.0, 8.4)) / 1.1215 - win.xy) / (win.zw * 2.0) + 0.5;
+    vec2 castUv = vec2((castAt.x - 0.5) * 0.94 + 0.5, (1.0 - castAt.y) * 0.88 + 0.01 + uHop * 0.8);
+    float cast_ = 0.0;
+    // Карта глубины уже размыта, поэтому силуэт тени выходит мягким с нескольких проб.
+    for (int i = 0; i < 6; i++) {
+      float turn = float(i) * 1.0472;
+      vec2 tap = castUv + vec2(cos(turn), sin(turn)) * 0.017;
+      cast_ += smoothstep(0.06, 0.62, texture2D(uDepthA, clamp(tap, 0.002, 0.998)).r);
+    }
+    bg *= 1.0 - 0.58 * (cast_ / 6.0) * uReady * (1.0 - 0.35 * uNear);
+
     // Мягкое затенение углов диорамы (подчёркивает реальную глубину коробочки)
     vec2 corners = win.zw - abs(in2);
     bg *= mix(0.46, 1.0, smoothstep(-4.0, 44.0, min(corners.x, corners.y)));
@@ -426,13 +469,20 @@ void main() {
     // 3D-ПОЛ ДИОРАМЫ с перспективной тенью и каустическим кольцом под ножками монстрика
     vec3 floorFoil = holoFilm(vec2(hit.x, win.y - win.w + hit.z * 0.85));
     bg = mix(vec3(0.045, 0.046, 0.082), floorFoil * 0.46, 0.38) * (0.94 - 0.32 * inside);
-    vec2 feetPos = vec2(in2.x, hit.z + 82.0) / vec2(66.0, 44.0);
+    vec2 feetPos = vec2(in2.x - uSlide, hit.z + standZ) / vec2(66.0, 44.0);
     float dFeet = length(feetPos);
     float lift = clamp(1.0 - uHop * 9.0, 0.30, 1.0);
     float ao = exp(-dFeet * dFeet * 2.1) * 0.84 * lift * uReady;
     float causticPool = exp(-pow((dFeet - 0.72) * 3.0, 2.0)) * smoothstep(1.6, 0.25, dFeet) * uReady;
     bg *= (1.0 - ao * 0.80);
     bg += mix(uA3, uA4, 0.55) * causticPool * (0.20 + 0.28 * uWater + 0.18 * uHappy) * (1.0 - uThirst * 0.85);
+    // Гладкий пол отражает монстрика: луч отскакивает от пола и попадает в его плоскость.
+    if (hit.z > -standZ) {
+      vec2 mirror = hit.xy + vec2(ray.x, -ray.y) * ((-standZ - hit.z) / ray.z);
+      vec2 mUv = ((mirror + vec2(-uSlide, 8.4)) / 1.1215 - win.xy) / (win.zw * 2.0) + 0.5;
+      vec4 twin = texture2D(uColorA, clamp(vec2((mUv.x - 0.5) * 1.0445 + 0.5, (1.0 - mUv.y) * 0.96 - 0.024 + uHop), 0.002, 0.998));
+      bg = mix(bg, twin.rgb * 0.8, twin.a * uReady * 0.36 * exp(-(mirror.y - hit.y) * 0.016));
+    }
     bg *= mix(0.55, 1.0, smoothstep(0.0, 42.0, min(win.z - abs(in2.x), hit.z + DEPTH)));
   } else {
     // 3D-БОКОВЫЕ СТЕНЫ И ПОТОЛОК ДИОРАМЫ (видны при наклоне — мгновенный эффект глубины!)
@@ -440,18 +490,30 @@ void main() {
       ? vec2(win.x + sign(ray.x) * (win.z - hit.z), hit.y)
       : vec2(hit.x, win.y + win.w - hit.z);
     vec3 wallFoil = holoFilm(wallCoord);
-    float wallTone = tHit == farT.x ? mix(0.46, 0.22, inside) : 0.20;
+    float wallTone = tHit == farT.x ? mix(0.58, 0.28, inside) : 0.26;
     bg = mix(vec3(0.032, 0.030, 0.062), wallFoil, 0.52) * wallTone;
     bg += mix(uA2, uA3, 0.5) * (0.06 + 0.12 * (1.0 - inside) + 0.14 * uEpic);
+  }
+
+  // Торец рамки: у окна есть толщина, и под ней на стены ложится тень.
+  if (tHit != farT.z) {
+    float lipZ = -hit.z;
+    float lip_ = 1.0 - smoothstep(12.0, 13.4, lipZ);
+    vec3 lipFoil = holoFilm(at * 0.94 + vec2(lipZ * 2.0)) * mix(0.62, 1.05, clamp(lamp.y * -sign(ray.y) * step(farT.y, farT.x) + lamp.x * -sign(ray.x) * step(farT.x, farT.y) + 0.45, 0.0, 1.0));
+    bg *= mix(0.40, 1.0, smoothstep(13.0, 46.0, lipZ));
+    bg = mix(bg, lipFoil + vec3(0.30) * (1.0 - smoothstep(0.0, 1.8, abs(lipZ - 12.0))), lip_);
   }
 
   // Тень у самой кромки окна внутри коробки
   bg *= mix(0.58, 1.0, smoothstep(0.0, 14.0, -hole + lamp.y * 3.5));
 
   // ── 2.5D МОНСТРИК В СРЕДНЕМ ПЛАНЕ ДИОРАМЫ ──
+  // Он стоит на полу комнаты на своей глубине: луч взгляда пересекает его плоскость, поэтому стена, монстрик и рамка едут по-разному.
   vec2 wUv = (at - win.xy) / (win.zw * 2.0) + 0.5;
-  vec2 midShift = uTilt * vec2(0.038, -0.028) * uParallax;
-  vec2 artBase = vec2((wUv.x - 0.5) * 1.088 * 0.96 + 0.5, (1.0 - wUv.y) * 0.96 - 0.024) - midShift;
+  vec2 stand = eye.xy + ray.xy * ((-standZ - eye.z) / ray.z);
+  stand = (stand - vec2(0.0, -96.0)) * (1.0 - 0.10 * uNear) + vec2(0.0, -96.0);
+  vec2 sUv = ((stand + vec2(-uSlide, 8.4)) / 1.1215 - win.xy) / (win.zw * 2.0) + 0.5;
+  vec2 artBase = vec2((sUv.x - 0.5) * 1.088 * 0.96 + 0.5, (1.0 - sUv.y) * 0.96 - 0.024);
   vec2 riggedUv = applyLive2DRig(artBase);
   vec2 uv = depthParallax(riggedUv, uTilt);
   float inBounds = step(0.002, uv.x) * step(uv.x, 0.998) * step(0.002, uv.y) * step(uv.y, 0.998);
@@ -615,36 +677,48 @@ void main() {
     cCol += mix(uA3, uA4, 0.60) * wave * (uPulse * 0.18 + uPour * 0.20);
   }
 
+  // Светлячок освещает ту сторону, у которой летит: спереди сам горшок, сзади только контур листьев.
+  if (uFly.w > 0.01) {
+    vec2 toFly = at - uFly.xy;
+    float near_ = exp(-dot(toFly, toFly) / 3600.0) * uFly.w;
+    vec3 flyTint = vec3(1.0, 0.86, 0.42);
+    vec3 flyDir = normalize(vec3(-toFly.x, toFly.y, 34.0));
+    cCol += flyTint * near_ * (uFly.z > 0.0 ? (0.16 + cCol * 1.5) * (0.35 + 0.75 * max(0.0, dot(N, flyDir))) : vec3(0.10 + 0.95 * fres));
+    bg += flyTint * near_ * (uFly.z > 0.0 ? 0.10 : 0.26);
+  }
+
   vec3 finalCol = mix(bg, cCol, alpha);
 
-  // ── ПЕРЕДНИЙ ПЛАН ПАРАЛЛАКСА: ПАРЯЩИЕ ИСКРЫ И ПЫЛИНКИ СВЕТА ──
-  float moteLayer = 0.0;
-  vec3 moteTint = mix(uA3, uA4, 0.60);
-  for (int i = 0; i < 14; i++) {
-    float fi = float(i);
-    float s1 = hash(vec2(fi, 1.7));
-    float s2 = hash(vec2(fi, 5.3));
-    float layerZ = 0.45 + s1 * 1.15;
-    float cyc = fract(s2 + uTime * (0.036 + s1 * 0.034));
-    float mx = 0.10 + 0.80 * fract(s1 * 3.7 + sin(uTime * 0.5 + fi) * 0.04) - uTilt.x * 0.072 * layerZ;
-    float my = 0.12 + cyc * 0.78 + uTilt.y * 0.054 * layerZ;
-    vec2 mp = (wUv - vec2(mx, my)) * vec2(1.088, 1.0);
-    float r = length(mp);
-    float tw = 0.35 + 0.65 * (0.5 + 0.5 * sin(uTime * (2.0 + s2 * 2.6) + fi * 4.0));
-    float fade = smoothstep(0.0, 0.18, cyc) * smoothstep(1.0, 0.78, cyc);
-    float dotG = exp(-r * r * mix(15000.0, 6200.0, s1));
-    float star = 0.0;
-    if (s2 > 0.55) {
-      float ax = abs(mp.x), ay = abs(mp.y);
-      star = (exp(-(ax * 180.0 + ay * 40.0)) + exp(-(ay * 180.0 + ax * 40.0))) * exp(-r * 52.0) * (0.42 + 0.88 * uHappy + 0.48 * uEpic);
+  // ── ПЫЛИНКИ НА СВОЕЙ ГЛУБИНЕ: дальние прячутся за монстрика, ближние плывут у самого стекла и размыты ──
+  vec3 moteTint = mix(mix(uA3, uA4, 0.60), vec3(1.0), 0.38);
+  for (int i = 0; i < ${MOTES}; i++) {
+    vec4 m = uMotes[i];
+    vec2 md = at - m.xy;
+    float r2 = dot(md, md) / (m.z * m.z);
+    if (r2 < 9.0) {
+      float body = m.z > 5.0 ? 1.0 - smoothstep(0.55, 1.35, sqrt(r2)) : exp(-r2 * 1.3);
+      finalCol += moteTint * body * abs(m.w) * (m.w < 0.0 ? 1.0 - alpha : 1.0);
     }
-    moteLayer += (dotG * 0.78 + star) * fade * tw * (0.30 + 0.52 * uHappy + 0.38 * uPour + 0.38 * uEpic) * (1.0 - uThirst * 0.72);
   }
-  finalCol += mix(moteTint, vec3(1.0), 0.38) * moteLayer;
+  if (uFly.w > 0.01) {
+    float fr = length(at - uFly.xy);
+    float hidden = uFly.z > 0.0 ? 1.0 : 1.0 - alpha;
+    finalCol += (vec3(1.0, 0.97, 0.80) * exp(-fr * fr / 9.0) * 1.3 + vec3(1.0, 0.80, 0.34) * exp(-fr * 0.17) * 0.62) * uFly.w * hidden;
+  }
+  if (uPuffKind > -0.5) for (int i = 0; i < ${PUFFS}; i++) {
+    vec4 q = uPuffs[i];
+    float size = abs(q.z);
+    vec2 e = (at - q.xy) / max(size, 0.1);
+    if (q.w > 0.01 && dot(e, e) < 2.6) {
+      float ink = puffInk(e, uPuffKind);
+      vec3 tone = uPuffKind < 0.5 ? mix(uA4, vec3(1.0), 0.70) : uPuffKind < 1.5 ? mix(uA3, vec3(1.0), 0.62) : uPuffKind < 2.5 ? vec3(0.86, 0.88, 1.0) : vec3(1.0, 0.86, 0.40);
+      finalCol = mix(finalCol, tone, ink * q.w * (q.z < 0.0 ? 1.0 - alpha : 1.0));
+    }
+  }
 
   // ── ХРУСТАЛЬНАЯ СТРУЯ ПОЛИВА, БРЫЗГИ И КОЛЬЦО ВСПЛЕСКА ──
   if (uPour > 0.01) {
-    vec2 pUv = artBase - uTilt * vec2(0.018, -0.014) * uParallax;
+    vec2 pUv = artBase;
     float yTop = mix(-0.04, 0.55, uPourTail);
     float yBot = mix(-0.02, 0.528, uPourHead);
     float ySeg = smoothstep(yTop - 0.025, yTop + 0.025, pUv.y)
@@ -842,10 +916,22 @@ function create25D() {
     petPhase: 0,
     petBoost: 0,
     petBoostDur: 1.45,
-    hopTimer: 0,
-    reactKind: '',
-    reactTimer: 0,
-    reactDur: 0.8,
+    face: null,
+    queue: '',
+    act: null,
+    nextAct: 3.4,
+    recent: [],
+    greeted: '',
+    taps: [],
+    spun: 0,
+    tiltVel: 0,
+    gustFrom: -9,
+    gustWay: 1,
+    nextGust: 6,
+    fly: 0,
+    flyAt: 0,
+    puff: null,
+    nextDream: 1.6,
     nextBlink: 1.8,
     blinkPhase: 0,
     nextIdleAct: 2.2,
@@ -857,11 +943,12 @@ function create25D() {
   };
 
   const sp = {
-    tiltX: makeSpring(42, 10.2), tiltY: makeSpring(42, 10.2),
+    tiltX: makeSpring(240, 28), tiltY: makeSpring(240, 28),
     lookX: makeSpring(24, 6.8), lookY: makeSpring(24, 6.8),
     hop: makeSpring(145, 11.2), squash: makeSpring(135, 10.2),
     rock: makeSpring(28, 6.6),
-    armWave: makeSpring(56, 7.4),
+    armWave: makeSpring(56, 7.4), armL: makeSpring(90, 10), armR: makeSpring(90, 10),
+    near: makeSpring(46, 9.4), wind: makeSpring(20, 4.6), slide: makeSpring(64, 7.2),
     leafLagX: makeSpring(34, 4.2), leafLagY: makeSpring(34, 4.2),
     slosh: makeSpring(30, 3.5),
     happy: makeSpring(16, 7.0),
@@ -882,6 +969,16 @@ function create25D() {
 
   function transitionTo(targetKey, instant = false) {
     if (!ALL_KEYS.includes(targetKey)) targetKey = 'chill';
+    // Переход, прерванный на середине, разворачивается или ждёт конца: кадр не прыгает.
+    const last_ = st.spline[st.spline.length - 1];
+    if (!instant && !st.scene && st.spline.length === 2 && st.splineElapsed < st.splineDur) {
+      st.queue = '';
+      if (targetKey === last_) return;
+      if (targetKey === st.spline[0]) { st.spline.reverse(); st.splineElapsed = st.splineDur - st.splineElapsed; st.kineticKind = 'none'; }
+      else st.queue = targetKey;
+      return;
+    }
+    st.queue = '';
     const from = currentKey();
     if (instant || from === targetKey) {
       if (instant) {
@@ -904,6 +1001,98 @@ function create25D() {
       : targetKey === 'pet' ? 'nuzzle'
       : targetKey === 'thirst' ? 'droop'
       : 'perk';
+  }
+
+  // ── ПОВАДКИ: каждое действие добавляет своё к позе покоя и само возвращается к ней ──
+  const smooth = (a, b, t) => { const x = clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+  const arc = (t, a, b) => t > a && t < b ? Math.sin((t - a) / (b - a) * Math.PI) : 0;
+  const swell = (t, long, soft = .45) => smooth(0, soft, Math.min(t, long - t));
+  const baseKey = () => currentLook ? stateKeyFor(currentLook.mood, currentLook.droop, currentLook.wilt, currentLook.level) : 'chill';
+  /** Ненадолго меняет выражение: улыбка, сон, нежность. Грустный монстрик остаётся грустным. */
+  const face = (key, long) => {
+    if (st.scene || !['chill', 'parched', 'joy'].includes(baseKey())) return;
+    st.face = { key, till: clock + long };
+    transitionTo(key);
+    st.kineticKind = 'none';
+  };
+  /** kind: 0 облачко, 1 ноты, 2 сон, 3 звёзды вокруг головы. Точка — в координатах комнаты. */
+  const burst = (kind, life, spread, x = 0, y = 30, z = -40) => { st.puff = { kind, life, spread, x, y, z, from: clock }; };
+  const land = hard => { sp.squash.v -= .9 * hard; sp.leafLagY.v += 6 * hard; burst(0, .62, .04, 0, -88, -STAND + 14); };
+  const ACTS = {
+    hop: [1.5, (p, k, t) => { const up = arc(t, .32, .82); p.squash += .06 * up - .085 * arc(t, 0, .38) - .05 * arc(t, .80, 1.06); p.hop += .092 * up; p.arms = [.5 * up, .5 * up]; }, [[.2, () => face('joy', 1)], [.82, () => land(1)]]],
+    // Подпрыгивает к самому стеклу, заглядывает наружу по сторонам и отходит.
+    peek: [4.2, (p, k, t, s) => { p.near = smooth(.15, .85, t) * (1 - smooth(3.2, 3.8, t)); p.hop += .035 * (arc(t, .1, .48) + arc(t, .48, .86) + arc(t, 3.15, 3.5) + arc(t, 3.5, 3.85)); p.look = [s * Math.sin((t - .9) * 2.6) * 1.1 * k, .16 * k]; p.rock += s * Math.sin((t - .9) * 2.6) * .05 * k; }, [[2.3, () => face('joy', 1)]]],
+    dance: [5.4, (p, k, t) => { const b = t * 5.2; p.rock += Math.sin(b) * .11 * k; p.slide += Math.sin(b) * 7 * k; p.hop += Math.abs(Math.sin(b)) ** 1.4 * .034 * k; p.squash += Math.cos(b * 2) * .030 * k; p.arms = [(.2 + Math.sin(b) * .32) * k, (.2 - Math.sin(b) * .32) * k]; }, [[.1, () => { face('joy', 4.7); burst(1, 1.7, 3.4); }]]],
+    // Напевает с закрытыми глазами.
+    hum: [4.8, (p, k, t) => { p.rock += Math.sin(t * 2.4) * .06 * k; p.slide += Math.sin(t * 2.4) * 3 * k; p.look = [Math.sin(t * 2.4) * .4 * k, -.25 * k]; p.shut = k; }, [[.4, () => burst(1, 1.8, 2.8)]]],
+    // Клюёт носом, засыпает и вздрагивает.
+    doze: [6, (p, k, t) => { const off = smooth(.2, 1.7, t) * (1 - smooth(4.35, 4.5, t)); p.rock += .075 * off; p.squash -= .030 * off; p.look = [.2 * off, .5 * off]; p.hop += .040 * arc(t, 4.4, 4.75); p.squash += .05 * arc(t, 4.4, 4.75); if (t > 4.7) p.look = [Math.sin((t - 4.7) * 6) * .8 * k, 0]; }, [[.7, () => face('sleep', 3.5)], [1.7, () => burst(2, 2.4, 1.6, 26, 78, -46)], [4.7, () => land(.5)]]],
+    sneeze: [2.7, (p, k, t) => { const in_ = smooth(.1, 1.05, t) * (t < 1.14 ? 1 : 0), out = arc(t, 1.1, 1.6); p.squash += .065 * in_ - .10 * out; p.look = [0, -.7 * in_ + .9 * out]; p.rock += Math.sin(t * 30) * .010 * in_; p.near = .22 * out; p.flutter += 1.5 * arc(t, 1.08, 2.1); p.shut = Math.max(in_ * .8, out); }, [[1.12, () => { sp.leafLagY.v -= 9; st.gustFrom = clock; burst(0, .9, .05, 0, -4, -8); }], [1.8, () => face('pet', .8)]]],
+    stretch: [3.2, (p, k, t) => { p.squash += .085 * k; p.arms = [.2 * k, .2 * k]; p.look = [0, -.55 * k]; p.rock += Math.sin(t * 1.9) * .035 * k; p.shut = k; }],
+    shake: [1.6, (p, k, t) => { p.rock += Math.sin(t * 25) * .050 * k; p.flutter += 1.7 * k; p.shut = .9 * k; }],
+    // Любуется листьями, потом корнями в воде.
+    leaves: [3.4, (p, k, t, s) => { p.look = [s * .55 * k, -1 * k]; p.rock -= s * .045 * k; p.squash += .02 * k; p.flutter += .35 * k; }],
+    roots: [3.2, (p, k, t) => { p.look = [Math.sin(t * 2) * .3 * k, .95 * k]; p.squash -= .025 * k; p.slosh += Math.sin(t * 5.6) * 1.1 * k; p.rock += Math.sin(t * 5.6) * .024 * k; }],
+    wave: [2.6, (p, k, t, s) => { const w = Math.sin(t * 11) * .42 * k; p.arms = s > 0 ? [.1 * k, w] : [w, .1 * k]; p.rock -= s * .05 * k; p.near = .18 * k; }, [[.1, () => face('joy', 2)]]],
+    cuddle: [3.6, (p, k, t, s) => { p.rock += s * .04 * k; }, [[.1, () => face('pet', 3)]]],
+    // Светлячок облетает монстрика: то перед стеклом, то за листьями. Он следит за ним и теряет из виду.
+    fly: [7.6, (p, k, t) => { const a = st.flyAt; p.fly = swell(t, 7.6, .7); p.look = [Math.sin(a) * 1.1 * k, (-.25 - Math.sin(a * 1.7) * .6) * k]; p.rock += Math.sin(a) * .05 * k; if (Math.cos(a) > .3) p.near = .16 * k; }, [[5.4, () => face('joy', 1.6)]]],
+    sigh: [3.2, (p, k, t) => { p.squash += .042 * arc(t, .1, 1.3) - .055 * arc(t, 1.2, 3); p.look = [0, .55 * k]; p.shut = .8 * arc(t, .8, 2.6); }, [[1.3, () => burst(0, 1, .2, 0, 12, -26)]]],
+    faint: [3.4, (p, k, t) => { p.rock += Math.sin(t * 2.6) * .085 * k; p.slide += Math.sin(t * 2.6) * 5 * k; p.look = [Math.sin(t * 2.6 + .6) * .6 * k, .3 * k]; }],
+    // Ответы на прикосновения и уход.
+    giggle: [1.5, (p, k, t) => { p.rock += Math.sin(t * 24) * .046 * k; p.hop += Math.abs(Math.sin(t * 12)) * .020 * k; p.squash += Math.sin(t * 24 + 1) * .022 * k; p.arms = [.22 * k, .22 * k]; }, [[0, () => face('joy', 1.1)]]],
+    rustle: [1.7, (p, k, t, s) => { p.flutter += 1.5 * k; p.look = [s * .6 * k, -1 * k]; p.rock += Math.sin(t * 9) * .03 * k; }],
+    dizzy: [3.4, (p, k, t) => { const f = k * (1 - t / 3.9); p.rock += Math.sin(t * 5.4) * .13 * f; p.slide += Math.cos(t * 5.4) * 9 * f; p.hop += (.5 + .5 * Math.sin(t * 10.8)) * .012 * f; p.look = [Math.cos(t * 8) * f, Math.sin(t * 8) * .8 * f]; p.arms = [Math.sin(t * 5.4) * .2 * f, -Math.sin(t * 5.4) * .2 * f]; p.shut = .35 * f; }, [[0, () => burst(3, 3, 0, 0, 104, -STAND)]]],
+    turned: [2, (p, k, t) => { p.slide += Math.sin(t * Math.PI) * 12 * k; p.rock += Math.sin(t * Math.PI) * .10 * k; p.hop += Math.abs(Math.sin(t * Math.PI * 2)) * .030 * k; p.flutter += .7 * k; }, [[.1, () => face('joy', 1.6)]]],
+    fed: [2, (p, k, t) => { p.squash += Math.sin(t * 13) * .040 * k; p.slosh += Math.sin(t * 6.5) * .9 * k; p.look = [0, .4 * k]; }, [[.9, () => face('joy', 1)]]],
+    cleaned: [1.9, (p, k, t) => { p.rock += Math.sin(t * 17) * .055 * k; p.flutter += 1.4 * k; p.look = [0, -.7 * k]; }, [[.7, () => face('joy', 1)]]],
+    check: [1.9, (p, k, t) => { p.look = [.2 * k, .9 * k]; p.squash -= .03 * k; p.rock += .05 * k; }],
+  };
+  const DAILY = ['hop', 'peek', 'dance', 'hum', 'doze', 'sneeze', 'stretch', 'shake', 'leaves', 'roots', 'wave', 'cuddle', 'fly', 'fly'], SAD = ['sigh', 'faint', 'leaves', 'roots'], HELLO = ['wave', 'hop', 'peek'];
+  function begin(name, wait = 0) {
+    st.act = { name, side: Math.random() < .5 ? -1 : 1, from: clock + wait, cue: 0 };
+    st.recent = [name, ...st.recent].slice(0, 7);
+    if (st.puff?.kind) st.puff = null;
+    if (name === 'fly') st.flyAt = -1.2;
+  }
+  const settle = () => { st.act = st.face = st.puff = null; st.queue = ''; };
+
+  // Пылинки живут в комнате: их несёт порыв, расталкивает прыжок, и у каждой своя глубина.
+  const motes = Array.from({ length: MOTES }, (_, i) => {
+    const r = n => { const v = Math.sin((i + 1) * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
+    return { x: r(1) * 300 - 150, y: r(2) * 290 - 92, z: i < 4 ? 14 + r(3) * 44 : -10 - r(3) * 172, vx: 0, up: 5 + r(4) * 9, size: 1.5 + r(5) * 1.5, beat: r(6) * 6.3 };
+  });
+  const moteData = new Float32Array(MOTES * 4), puffData = new Float32Array(PUFFS * 4);
+  /** Точка комнаты на стекле карточки, если смотреть из eye. */
+  const project = (eye, x, y, z) => { const t = eye[2] / (eye[2] - z); return [eye[0] + (x - eye[0]) * t, eye[1] + (y - eye[1]) * t, t]; };
+  function drift(eye, dt, wind, glow) {
+    motes.forEach((m, i) => {
+      m.vx += (wind * 150 + Math.sin(clock * .6 + m.beat) * 5 - m.vx) * Math.min(1, dt * 2.6);
+      m.x += m.vx * dt; m.y += m.up * dt;
+      if (m.x > 158) m.x -= 316; else if (m.x < -158) m.x += 316;
+      if (m.y > 198) m.y -= 290;
+      const [x, y, t] = project(eye, m.x, m.y, m.z), front = m.z > 0;
+      const edge = smooth(-92, -60, m.y) * (1 - smooth(165, 198, m.y)) * smooth(158, 130, Math.abs(m.x));
+      const twinkle = .45 + .55 * (.5 + .5 * Math.sin(clock * (1.6 + m.up * .12) + m.beat));
+      moteData.set([x, y, front ? 5.5 + m.z * .16 : m.size * t * 1.25, (front ? .17 : .80 * (1 + m.z / 420)) * edge * twinkle * glow * (m.z < -STAND ? -1 : 1)], i * 4);
+    });
+  }
+  function scatter(eye) {
+    puffData.fill(0);
+    const q = st.puff, old = q ? clock - q.from : 0;
+    if (!q || old > q.life + q.spread) { st.puff = null; return -1; }
+    for (let i = 0; i < PUFFS; i++) {
+      const way = i % 2 ? 1 : -1, own = old - q.spread * i / (q.kind === 2 ? 3 : PUFFS), k = own / q.life;
+      if (q.kind !== 3 && (k <= 0 || k >= 1)) continue;
+      let x = q.x, y = q.y, z = q.z, size = 8, ink = Math.sin(Math.min(1, Math.max(0, k)) * Math.PI);
+      if (q.kind === 0) { const go = 1 - (1 - k) ** 2; x += way * (16 + i * 7) * go; y += (6 + i % 3 * 7) * go; z += (i % 3 - 1) * 16; size = 8 + 13 * go; ink = (1 - k) * .8; }
+      else if (q.kind === 1) { x += way * (56 + i % 3 * 15) + Math.sin(own * 3 + i) * 9; y += 74 * k + i % 4 * 9; z = i % 3 ? -36 : -138; size = 9 + i % 3 * 2; }
+      else if (q.kind === 2) { if (i > 2) continue; x += 34 * k + Math.sin(own * 2.4) * 7; y += 66 * k; z += 46 * k; size = 5 + 8 * k; }
+      else { if (i > 5) continue; const a = old * 4.4 + i * 1.0472; x += Math.sin(a) * 62; y += Math.sin(a * 2) * 5; z += Math.cos(a) * 54; size = 7.5; ink = Math.min(1, old * 4, (q.life - old) * 2); }
+      const [sx, sy, t] = project(eye, x + sp.slide.p, y, z);
+      puffData.set([sx, sy, size * t * (z < -STAND ? -1 : 1), ink], i * 4);
+    }
+    return q.kind;
   }
 
   function ensurePack(speciesId) {
@@ -951,8 +1140,10 @@ function create25D() {
       ensurePack(spKey);
     }
 
-    if (!keep) st.scene = null;
-    const targetKey = stateKeyFor(next.mood, next.droop, next.wilt, next.level);
+    if (!keep || prevId !== next.id) { st.scene = null; settle(); }
+    const own = stateKeyFor(next.mood, next.droop, next.wilt, next.level);
+    if (st.face && !['chill', 'parched', 'joy'].includes(own)) st.face = null;
+    const targetKey = st.face?.key || own;
     st.waterLevel = clamp(next.level ?? STATE_WATER[targetKey], 0, 1);
 
     const still = isStill();
@@ -979,8 +1170,9 @@ function create25D() {
       paletteAt = performance.now();
     }
 
-    if (st.hopTimer > 0) st.hopTimer = Math.max(0, st.hopTimer - dt);
-    if (st.reactTimer > 0) st.reactTimer = Math.max(0, st.reactTimer - dt);
+    if (st.face && clock > st.face.till) { st.face = null; if (!st.scene) transitionTo(baseKey()); st.kineticKind = 'none'; }
+    if (st.queue && st.splineElapsed >= st.splineDur && !st.scene) { const next = st.queue; transitionTo(next); }
+    if (st.scene) { st.act = st.face = null; st.queue = ''; }
     if (st.idleSigh > 0) st.idleSigh = Math.max(0, st.idleSigh - dt);
     if (st.petBoost > 0) st.petBoost = Math.max(0, st.petBoost - dt);
 
@@ -1145,7 +1337,7 @@ function create25D() {
       if (st.blinkPhase > 0) st.blinkPhase = Math.max(0, st.blinkPhase - dt * 5.6);
       blink = st.blinkPhase > 0 ? Math.sin(st.blinkPhase * Math.PI) : 0;
 
-      if (!isPet && !st.scene) {
+      if (!isPet && !st.scene && !st.act) {
         st.nextIdleAct -= dt;
         if (st.nextIdleAct <= 0) {
           st.nextIdleAct = 2.0 + Math.random() * 2.4;
@@ -1161,12 +1353,42 @@ function create25D() {
       } else st.idleSigh = 0;
     }
 
+    // Приветствие при открытии, потом раз в несколько секунд новая повадка без повторов подряд.
+    const p = { hop: 0, squash: 0, rock: 0, arms: [0, 0], look: null, near: 0, flutter: 0, slide: 0, slosh: 0, shut: 0, fly: 0 };
+    if (animate && !st.scene && activePack?.ready) {
+      const mood = baseKey(), sad = mood === 'thirst', calm = !sad && mood !== 'sleep' && mood !== 'pet';
+      if (st.greeted !== currentLook.id) { st.greeted = currentLook.id; st.recent = []; if (calm) begin(HELLO[Math.floor(Math.random() * HELLO.length)], .9); st.nextAct = 4.5; }
+      if (st.act) {
+        const [long, does, cues = []] = ACTS[st.act.name], at = clock - st.act.from;
+        if (at > long) { st.act = null; st.nextAct = 2 + Math.random() * 3.4; }
+        else if (at > 0) {
+          if (st.act.name === 'fly') st.flyAt += dt * 1.18;
+          while (st.act && st.act.cue < cues.length && at >= cues[st.act.cue][0]) cues[st.act.cue++][1]();
+          does(p, swell(at, long), at, st.act.side);
+        }
+      } else if (calm || sad) {
+        st.nextAct -= dt;
+        if (st.nextAct <= 0) { const list = sad ? SAD.filter(name => name !== st.recent[0]) : DAILY.filter(name => !st.recent.includes(name)); begin(list[Math.floor(Math.random() * list.length)]); }
+      }
+      if (mood === 'sleep') { st.nextDream -= dt; if (st.nextDream <= 0) { st.nextDream = 6.2; burst(2, 2.6, 2, 26, 78, -46); } }
+      // Порыв ветра: листья гнутся, пылинки летят, монстрик упирается.
+      st.nextGust -= dt;
+      if (st.nextGust <= 0) { st.nextGust = 8 + Math.random() * 9; st.gustFrom = clock; st.gustWay = Math.random() < .5 ? -1 : 1; }
+      // Карточку трясут из стороны в сторону: кружится голова.
+      st.spun = st.spun * Math.exp(-dt * .8) + Math.abs(st.tiltVel) * dt;
+      if (st.spun > 4.6 && calm) { st.spun = -3; begin('dizzy'); }
+    }
+    const gustAge = t - st.gustFrom, gust = animate && gustAge < 2.6 ? Math.sin(gustAge / 2.6 * Math.PI) * (1 + .35 * Math.sin(gustAge * 7)) * st.gustWay : 0;
+    blink = Math.max(blink, Math.min(1, p.shut));
+
     const pPhase = st.petPhase;
     const petAmp = 1.0 + petBoostWave * 0.44;
     const led = clamp(Math.hypot(x, y) - 0.22, 0, 1);
     let lookGoalX = lerp(st.idleLook[0], x * 0.96, led);
     let lookGoalY = lerp(st.idleLook[1], y * 0.78, led);
-    if (sceneLook) {
+    if (p.look && !sceneLook && led < 0.55) {
+      lookGoalX = lerp(p.look[0], lookGoalX, led); lookGoalY = lerp(p.look[1], lookGoalY, led);
+    } else if (sceneLook) {
       lookGoalX = sceneLook[0]; lookGoalY = sceneLook[1];
     } else if (petBlend > 0.01 && led < 0.25) {
       lookGoalX = lerp(lookGoalX, Math.sin(pPhase - 0.35) * 0.50 * petAmp, petBlend);
@@ -1184,7 +1406,7 @@ function create25D() {
         rockGoal = lerp(rockGoal, Math.sin(pPhase) * 0.052 * petAmp, petBlend);
         squashGoal = lerp(squashGoal, (-0.020 + Math.cos(pPhase * 2.0) * 0.018 - petBoostWave * 0.026) * petAmp, petBlend);
         armWaveGoal = Math.sin(pPhase * 2.0) * 0.024 * petBlend;
-      } else if (isJoy) {
+      } else if (isJoy && !st.act) {
         rockGoal = Math.sin(t * 2.3) * 0.036;
         squashGoal += Math.sin(t * 4.6) * 0.022;
         hopGoal += Math.max(0, Math.sin(t * 2.3)) * 0.012;
@@ -1222,21 +1444,10 @@ function create25D() {
       }
     }
 
-    if (st.hopTimer > 0) {
-      const k = 1 - st.hopTimer / 0.68;
-      const arc = Math.sin(clamp((k - 0.10) / 0.56, 0, 1) * Math.PI);
-      hopGoal += arc * 0.054;
-      squashGoal += k < 0.14 ? -0.064 : arc * 0.054;
-      armWaveGoal += Math.sin(k * Math.PI * 3) * 0.25;
-    }
-
-    if (st.reactTimer > 0) {
-      const k = 1 - st.reactTimer / Math.max(0.1, st.reactDur);
-      const env = Math.sin(k * Math.PI);
-      if (st.reactKind === 'cleaned') { rockGoal += Math.sin(k * Math.PI * 6) * 0.060 * env; armWaveGoal += 0.20 * env; }
-      else if (st.reactKind === 'turned') { rockGoal += Math.sin(k * Math.PI * 2) * 0.054 * env; hopGoal += 0.024 * env; }
-      else if (st.reactKind === 'fed' || st.reactKind === 'check') { squashGoal += Math.sin(k * Math.PI * 4) * 0.032 * env; }
-    }
+    // Карточку качнули: монстрик упирается, а листья и вода догоняют.
+    hopGoal += p.hop; squashGoal += p.squash;
+    rockGoal += p.rock + clamp(st.tiltVel * -.034, -.12, .12) - gust * .034;
+    const slideGoal = p.slide + clamp(st.tiltVel * -6, -14, 14) + gust * 2.5;
 
     // Если карточка в покое — мягкий живой параллакс-дрейф даже без руки, при наведении — полный размах
     const autoX = animate ? Math.sin(t * 0.78) * 0.18 : 0;
@@ -1258,10 +1469,13 @@ function create25D() {
     const velRock = animate ? (rock - prevRock) / stepDt : 0;
     const velHop = animate ? (hop - prevHop) / stepDt : 0;
     const velTilt = animate ? (tiltX - prevTiltX) / stepDt : 0;
+    st.tiltVel += (velTilt - st.tiltVel) * Math.min(1, dt * 9);
+    const near = sp.near.step(p.near, dt), wind = sp.wind.step(gust, dt), slide = sp.slide.step(slideGoal, dt);
+    const armL = sp.armL.step(p.arms[0], dt), armR = sp.armR.step(p.arms[1], dt);
     const leafLagX = sp.leafLagX.step(clamp(-velRock * 1.25 - velTilt * 0.34, -1.25, 1.25), dt);
     const leafLagY = sp.leafLagY.step(clamp(-velHop * 2.4, -1.25, 1.25), dt);
 
-    const sloshTarget = clamp(-rock * 3.4 - tiltX * 0.42 - velRock * 0.60 - velTilt * 0.22 + (animate ? Math.sin(t * 7.5) * 0.25 * pourImpactGoal : 0), -1.25, 1.25);
+    const sloshTarget = clamp(-rock * 3.4 - tiltX * 0.42 - velRock * 0.60 - velTilt * 0.22 + (animate ? Math.sin(t * 7.5) * 0.25 * pourImpactGoal : 0) + p.slosh, -1.25, 1.25);
     const slosh = sp.slosh.step(sloshTarget, dt);
 
     const bFreq = isSleep ? 1.15 : isThirst ? 1.45 : 2.05;
@@ -1277,6 +1491,14 @@ function create25D() {
     const pulse = sp.pulse.step((isPet || isJoy) ? (0.90 + petBoostWave * 0.35) : pouring ? 0.96 : st.scene?.kind === 'evolve' ? 1.0 : 0.12, dt);
     const water = sp.water.step(curWater, dt);
     const epic = sp.epic.step(epicGoal, dt);
+
+    // Взгляд в координатах комнаты: стены, монстрик, пылинки и частицы считаются из одной точки.
+    const around = tiltX * 0.53 + (spin || 0) * 1.1, up = clamp(tiltY * 0.36 + 0.12, -0.14, 0.56);
+    const eye = [-Math.sin(around) * 680 * Math.cos(up), Math.sin(up) * 580, Math.max(0.35, Math.cos(around)) * 680 * Math.cos(up)];
+    drift(eye, animate ? dt : 0, wind, (.62 + .40 * happy + .30 * pour + .35 * epic) * (1 - thirst * .6));
+    const puffKind = scatter(eye);
+    st.fly += (p.fly - st.fly) * Math.min(1, dt * 8);
+    const flyZ = -STAND + Math.cos(st.flyAt) * 74, flyAt = project(eye, Math.sin(st.flyAt) * 104, 62 + Math.sin(st.flyAt * 1.7) * 52, flyZ);
 
     // ── РЕНДЕР В WEBGL ──
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -1323,7 +1545,16 @@ function create25D() {
     gl.uniform1f(u.uHop, hop);
     gl.uniform1f(u.uSquash, squash);
     gl.uniform1f(u.uRock, rock);
-    gl.uniform1f(u.uArmWave, armWave);
+    gl.uniform2f(u.uArms, armWave + armL, armWave + armR);
+    gl.uniform1f(u.uNear, near);
+    gl.uniform1f(u.uWind, wind);
+    gl.uniform1f(u.uFlutter, p.flutter);
+    gl.uniform1f(u.uSlide, slide);
+    gl.uniform3fv(u.uEye, eye);
+    gl.uniform4fv(u['uMotes[0]'], moteData);
+    gl.uniform4fv(u['uPuffs[0]'], puffData);
+    gl.uniform1f(u.uPuffKind, puffKind);
+    gl.uniform4f(u.uFly, flyAt[0], flyAt[1], flyZ > -STAND ? 1 : -1, st.fly);
     gl.uniform1f(u.uBlink, blink);
     gl.uniform1f(u.uHappy, happy);
     gl.uniform1f(u.uWater, water);
@@ -1446,25 +1677,25 @@ function create25D() {
       st.scene = { kind: 'evolve', elapsed: 0, stage: 0, tell };
       startLoop();
     },
-    pet(kind) {
+    /** kind: касание, поглаживание или вид ухода. low: коснулись горшка, иначе листьев. Три касания подряд кружат голову. */
+    pet(kind, low = true) {
+      if (st.scene) return;
       if (kind === 'pet') {
+        st.act = st.face = null;
         transitionTo('pet');
         st.petBoost = st.petBoostDur;
       } else if (kind === 'tap') {
-        st.hopTimer = 0.68;
-        st.blinkPhase = 0.9;
-      } else {
-        st.reactKind = kind || 'check';
-        st.reactDur = 1.25;
-        st.reactTimer = 1.25;
-        st.hopTimer = 0.45;
-      }
+        st.taps = [...st.taps.filter(at => clock - at < 4.5), clock];
+        const three = st.taps.length > 2;
+        if (three) st.taps = [];
+        begin(baseKey() === 'thirst' ? 'sigh' : three ? 'dizzy' : low ? 'giggle' : 'rustle');
+      } else begin(ACTS[kind] ? kind : 'check');
       startLoop();
     },
+    act(name) { if (ACTS[name] && !st.scene) { begin(name); startLoop(); } },
     stop() {
       st.scene = null;
-      st.hopTimer = 0;
-      st.reactTimer = 0;
+      settle();
     },
   };
 }
@@ -1478,7 +1709,8 @@ export const hold25D = tell => { if (engine?.busy) { engine.water(tell, true); r
 export const release25D = () => engine && engine.release();
 export const pour25D = value => engine && engine.pour(value);
 export const evolve25D = (tell) => { if (engine?.busy) engine.evolve(tell); else { tell('change'); tell('end'); } };
-export const pet25D = kind => engine && engine.pet(kind);
+export const pet25D = (kind, low) => engine && engine.pet(kind, low);
+export const act25D = name => engine && engine.act(name);
 export const stop25D = () => engine && engine.stop();
 
 export function mount25D(place, look) {

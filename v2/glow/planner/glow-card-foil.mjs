@@ -3,11 +3,8 @@ export { auraOf, epicOf, tierName, formName };
 import { softwareGL } from './glow-plants-light.mjs';
 import { FACES, MATTERS, SHAPES, GLASS, STRIDE, plantModel } from './glow-plant-model.mjs';
 import { toonModel } from './glow-plant-toon.mjs';
-import { isToon } from './glow-plants-toon.mjs';
-import { evolve25D, hold25D, mount25D, pet25D, plant25DUrl, pour25D, release25D, staging25D, stop25D, water25D, works25D } from './glow-plant-25d.mjs';
-
-// Новые живые 2.5D-монстрики включены по умолчанию; прежний 3D/рисованный рендер сохранён ниже без удаления.
-export const MONSTERS_25D = true;
+import { isLive, isToon, potOf } from './glow-plants-toon.mjs';
+import { act25D, evolve25D, hold25D, mount25D, pet25D, pour25D, release25D, staging25D, stop25D, water25D, works25D } from './glow-plant-25d.mjs';
 
 // Карточка растения одним холстом: голографическая рамка, в ней окно в коробочку, внутри объёмное растение.
 // Взгляд поворачивается вместе с карточкой, поэтому края окна закрывают растение, а стены видны сбоку.
@@ -35,7 +32,7 @@ const WINDOW = { card: [0, 55, 162, 145, 28], tile: [0, 52, 160, 146, 48] };
 WINDOW.mini = WINDOW.card;
 const BOX = 'float box(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}';
 const ROOM = ['attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,.999,1.);}', `precision highp float;varying vec2 v;
-uniform vec2 tilt,area;uniform vec3 aura;uniform float epic,clock,boom,wave;uniform vec3 e1,e2,e3,eye;uniform vec4 win;uniform float corner,tier,fade,seed,water,sceneKind;uniform vec3 dark_,pale_;uniform sampler2D ring;
+uniform vec2 tilt,area;uniform vec3 aura;uniform float epic,clock,boom,wave;uniform vec3 e1,e2,e3,eye;uniform vec4 win;uniform float corner,tier,fade,seed,water,sceneKind,near,rise;uniform vec3 dark_,pale_;uniform sampler2D ring;
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec2 warp(vec2 p){for(int i=1;i<4;i++){float n=float(i);p+=vec2(sin(p.y*1.7*n+seed+n)+tilt.x*.22,cos(p.x*1.5*n+seed*1.7-n)+tilt.y*.22)*.42/n;}return p;}
 ${BOX}
@@ -51,10 +48,11 @@ vec3 film(vec2 at){
   color=mix(color,vec3(1.,.97,1.),light*light*.72);
   float edge=1.-smoothstep(0.,.13,abs(fract(phase*1.15+.12)-.5));
   color=mix(color,rainbow*vec3(1.2,1.1,1.15)+.08,edge*(.28+.18*tier));
-  if(tier>1.5){
-    vec2 grid=uv*62.,cell=floor(grid);float s=hash(cell+seed*3.),t=hash(cell+17.);
+  {
+    // Блёстки лежат глубже плёнки и отстают от неё при наклоне.
+    vec2 grid=(uv+(at-eye.xy)*.075/348.)*62.,cell=floor(grid);float s=hash(cell+seed*3.),t=hash(cell+17.);
     float dotted=1.-smoothstep(.0,.16+.3*t,length(fract(grid)-.5-.3*(vec2(s,t)-.5)));
-    color+=step(tier>2.5?.86:.94,s)*dotted*pow(max(0.,sin(t*60.+tilt.x*8.+tilt.y*6.)),6.);
+    color+=step(tier>2.5?.86:tier>1.5?.945:.972,s)*dotted*pow(max(0.,sin(t*60.+tilt.x*8.+tilt.y*6.)),6.);
   }
   return color;
 }
@@ -88,8 +86,8 @@ void main(){
     if(t==far.z){
       color=paper(hit.xy*1.1);color*=mix(vec3(1.),vec3(.30,.26,.46),dim);
       color=mix(color,sceneKind>2.5?pale_*1.25:sceneKind>.5?pale_*1.06:vec3(1.,.98,1.),.5*exp(-dot(in2-vec2(0.,20.),in2-vec2(0.,20.))/16000.));
-      color=mix(color,color*.35,dim*.7*exp(-dot(in2,in2)/14000.));vec2 r=in2/vec2(134.)*.5+.5;
-      if(r.x>0.&&r.x<1.&&r.y>0.&&r.y<1.)color=mix(color,epic>.1?mix(aura,vec3(1.),.35):sceneKind<.5?vec3(.12,.08,.30):sceneKind>2.5?vec3(.80,.78,1.):dark_*.42,texture2D(ring,r).a*(sceneKind<.5?.9:sceneKind<1.5?.72:.42));
+      color=mix(color,color*.35,dim*.7*exp(-dot(in2,in2)/14000.));
+
       vec2 corners=win.zw-abs(in2);color*=mix(shadeTone(vec3(.60,.50,.92)),vec3(1.),smoothstep(-6.,40.,min(corners.x,corners.y)));
       if(epic>.01){
         vec2 c_=in2-vec2(0.,6.);float d_=length(c_);
@@ -100,14 +98,25 @@ void main(){
       vec2 shade=in2-vec2(-tilt.x*34.+8.,-12.+tilt.y*20.);color*=1.-vec3(.30,.32,.12)*exp(-dot(shade,shade)/7600.);
     }else if(t==far.y&&ray.y<0.){
       color=paper(vec2(hit.x,win.y-win.w+hit.z*.9))*(.92-.22*inside);
-      vec2 shade=vec2(in2.x+8.,hit.z+92.)/vec2(82.,64.);color*=1.-vec3(.60,.62,.42)*exp(-dot(shade,shade)*1.3);vec2 sit=vec2(in2.x,hit.z+78.)/vec2(48.,34.);color*=1.-vec3(.55,.55,.40)*exp(-dot(sit,sit)*1.4);
+      float z_=hit.z-near*40.,off=1.+rise*1.3;vec2 shade=vec2(in2.x+8.,z_+92.)/vec2(82.,64.);color*=1.-vec3(.60,.62,.42)*exp(-dot(shade,shade)*1.3);vec2 sit=vec2(in2.x,z_+78.)/(vec2(48.,34.)*off);color*=1.-vec3(.55,.55,.40)*exp(-dot(sit,sit)*1.4)*(1.-rise*.55);
       color*=mix(shadeTone(vec3(.72,.64,.9)),vec3(1.),smoothstep(0.,40.,min(win.z-abs(in2.x),hit.z+${DEPTH}.)));
     }else{
       vec2 wall=t==far.x?vec2(win.x+sign(ray.x)*(win.z-hit.z),hit.y):vec2(hit.x,win.y+win.w-hit.z);
       color=paper(wall)*(t==far.x?shadeTone(mix(vec3(.86,.80,1.),vec3(.52,.44,.82),inside)):shadeTone(vec3(.50,.43,.78)));
     }
+    // Название парит между стеной и растением, на стену падает его мягкая тень.
+    if(hit.z<-122.){
+      vec2 mid=(eye+ray*((-122.-eye.z)/ray.z)).xy-win.xy,flat2=mid;float q=clock*.045,qc=cos(q),qs=sin(q);mid=vec2(mid.x*qc-mid.y*qs,mid.x*qs+mid.y*qc);
+      vec2 r=mid/264.+.5,drop_=flat2+vec2(9.,-11.)-tilt*vec2(7.,-5.);drop_=vec2(drop_.x*qc-drop_.y*qs,drop_.x*qs+drop_.y*qc)/264.+.5;
+      if(t==far.z&&drop_.x>0.&&drop_.x<1.&&drop_.y>0.&&drop_.y<1.)color*=1.-.15*texture2D(ring,drop_,3.2).a*(1.-dim);
+      if(r.x>0.&&r.x<1.&&r.y>0.&&r.y<1.)color=mix(color,epic>.1?mix(aura,vec3(1.),.35):sceneKind<.5?vec3(.12,.08,.30):sceneKind>2.5?vec3(.80,.78,1.):dark_*.42,texture2D(ring,r).a*(sceneKind<.5?.9:sceneKind<1.5?.72:.42));
+    }
     if(t!=far.z){color*=mix(vec3(1.),vec3(.34,.30,.50),dim);float low_=1.-smoothstep(0.,150.,length(vec2(in2.x,hit.z+92.)));color+=aura*epic*(t==far.y&&ray.y<0.?low_*.75:.10+.16*inside);}
-    color*=mix(shadeTone(vec3(.62,.54,.86)),vec3(1.),smoothstep(0.,12.,-hole+lamp.y*3.));
+    // У рамки есть толщина: за краем окна виден её торец, он бросает тень в комнату.
+    vec2 cut=at+ray.xy*(13./-ray.z)-win.xy;float side_=box(cut,win.zw,corner);
+    color*=mix(shadeTone(vec3(.50,.43,.76)),vec3(1.),smoothstep(0.,20.,-side_+lamp.y*4.));
+    vec2 out3=sign(cut)*normalize(max(abs(cut)-win.zw+corner,0.)+1e-3);
+    color=mix(color,film(cut+win.xy)*mix(vec3(.46,.40,.70),vec3(1.12),smoothstep(-.9,.9,dot(-out3,lamp)))+aura*epic*.35,smoothstep(-.7,.5,side_));
     // Последняя точка окна переходит в фаску: без этого край идёт ступеньками.
     vec2 lip=normalize((at-win.xy)/win.zw+1e-4);color=mix(color,mix(vec3(.18,.12,.42),vec3(1.),smoothstep(-.7,.8,-dot(lip,lamp))),smoothstep(-1.1,0.,hole)*.85);
   }else{
@@ -125,13 +134,13 @@ void main(){
   color=mix(color,vec3(1.),boom);float in_=1.-smoothstep(-.6,.6,rim_);
   gl_FragColor=vec4(clamp(color,0.,1.)*in_+aura*.7*epic*(1.-in_),in_);
 }`];
-const PLANT = [`precision highp float;attribute vec3 place,normal,color,pivot,move;attribute vec4 rim;uniform vec3 eye;uniform vec4 win;uniform vec2 turn;uniform vec2 area;uniform float epic,suck,clock,droop,hop,level,blink,brow,grow;uniform vec2 gaze,trail,arms,feet;uniform vec4 pose;uniform float squash,flat_,reach;uniform vec2 fold,flow;uniform vec4 can;uniform vec3 rose;
+const PLANT = [`precision highp float;attribute vec3 place,normal,color,pivot,move;attribute vec4 rim;uniform vec3 eye;uniform vec4 win;uniform vec2 turn;uniform vec2 area;uniform float epic,suck,clock,droop,hop,level,blink,brow,grow;uniform vec2 gaze,trail,arms,feet;uniform vec4 pose;uniform float squash,flat_,reach,near,leap,whirl,wind;uniform vec2 fold,flow;uniform vec4 can;uniform vec3 rose;
 varying vec3 vNormal,vColor,vAt,vOut,vRaw;varying vec2 vScreen;varying float vKind,vEdge,vRoot,vAge;
 void main(){
   vec3 p=place,n=normal,o=rim.xyz;float kind=move.z,angle=0.;
   if(kind>5.5&&kind<6.5){float y=mix(207.,157.,level);p.y=y+sin(clock*1.9+p.x*.12)*.5;float r=clamp((213.-y)/12.,0.,1.);p.xz=vec2(100.,0.)+(p.xz-vec2(100.,0.))*mix(.45,1.,sqrt(r));}
-  if(kind>.5&&kind<1.5)angle=move.x*(droop*.62+droop*droop*.62+sin(clock*1.45-move.y*.9)*.036);
-  else if(kind>1.5&&kind<2.5)angle=move.x*(droop*.2+sin(clock*1.45-move.y*.9)*.012);
+  if(kind>.5&&kind<1.5)angle=move.x*(droop*.62+droop*droop*.62+sin(clock*1.45-move.y*.9)*.036)+wind*(sin(clock*4.7-pivot.x*.08+move.y)*.6+sin(clock*8.3+move.y*2.3)*.4);
+  else if(kind>1.5&&kind<2.5)angle=move.x*(droop*.2+sin(clock*1.45-move.y*.9)*.012)+wind*.16*sin(clock*4.1-pivot.x*.08+move.y);
   // Лицо поворачивается вокруг горшка целиком, радужка и блик уходят дальше белка.
   bool eye_=kind>2.5&&kind<3.5,face_=kind>7.5&&kind<8.5||kind>9.5&&kind<11.5;
   if(eye_||face_){
@@ -182,10 +191,12 @@ void main(){
     mat3 all=lean*nod*yaw;b=base+all*d;b.y-=pose.w;bn=all*bn;o=all*o;
     p=mix(b,p,stay);n=mix(bn,n,stay);
   }
+  // Прыжок и оборот двигают монстрика целиком, вместе с ножками.
+  if(kind<19.5){p.y-=leap;float wc=cos(whirl),ws=sin(whirl);vec2 w=vec2(p.x-100.,p.z-2.);p.x=100.+w.x*wc+w.y*ws;p.z=2.+w.y*wc-w.x*ws;n.xz=vec2(n.x*wc+n.z*ws,n.z*wc-n.x*ws);o.xz=vec2(o.x*wc+o.z*ws,o.z*wc-o.x*ws);}
   vec3 q=vec3((p.x-100.)*(1.-hop*.07-breath*.007),(213.-p.y)*(1.+hop*.09+breath*.011),p.z*(1.-hop*.07-breath*.007))*1.33;n.y=-n.y;o.y=-o.y;
   float c=cos(turn.x),s=sin(turn.x);q.xz=vec2(q.x*c+q.z*s,q.z*c-q.x*s);n.xz=vec2(n.x*c+n.z*s,n.z*c-n.x*s);o.xz=vec2(o.x*c+o.z*s,o.z*c-o.x*s);
   float a=turn.y,ca=cos(a),sa=sin(a);q.xy=vec2(q.x*ca-q.y*sa,q.x*sa+q.y*ca);
-  vec3 at=vec3(win.x,win.y-win.w+1.+max(0.,hop)*7.,-92.)+q;
+  float close_=kind<19.5?near:0.;vec3 at=vec3(win.x,win.y-win.w+1.+max(0.,hop)*7.,-92.+close_*40.)+q*(1.+close_*.07);
   float t=eye.z/(eye.z-at.z);vec2 on=eye.xy+(at.xy-eye.xy)*t;
   gl_Position=vec4(on/(area*.5),clamp(-(at.z+40.)/400.,-.99,.99),1.);
   if(kind>22.5&&kind<23.5)n=normal;vNormal=n;vColor=color;vAt=at;vScreen=on;vKind=kind;vOut=o;vEdge=rim.w;
@@ -393,6 +404,48 @@ void main(){
   }
   gl_FragColor=vec4(clamp(color,0.,1.),1.);
 }`];
+// Мелочь в воздухе: пылинки на разной глубине (ближние размыты и заходят на рамку), светлячок, сердечки, ноты, сон.
+const MOTES = [`precision highp float;attribute vec2 p;attribute vec4 s;uniform vec3 eye;uniform vec4 win,puff,shape;uniform vec2 area,fly;uniform float clock,blow;
+varying vec2 v,on;varying float a_,soft_,kind,z_;
+void main(){
+  v=p;kind=s.w;vec3 at;float size=0.;a_=0.;soft_=0.;
+  if(kind<.5){
+    float t=fract(s.y+clock*(.012+.016*s.x)),u=fract(s.x+blow*(.6+.8*s.z)),deep=s.z;
+    at=vec3(win.x+(u*2.-1.)*win.z+sin(clock*.35+deep*40.)*9.,win.y-win.w+t*win.w*2.,mix(-176.,34.,deep));
+    soft_=clamp(abs(at.z+88.)/122.,0.,1.);size=1.+fract(s.x*7.3)*1.1+soft_*soft_*(at.z>-88.?5.:1.4);
+    a_=smoothstep(0.,.14,t)*smoothstep(1.,.84,t)*smoothstep(0.,.08,u)*smoothstep(1.,.92,u)*mix(.85,.30,soft_)*(.6+.4*sin(clock*(1.+s.x)+s.y*30.));
+  }else if(kind<1.5){
+    float a=fly.x-s.x*.34;at=vec3(win.x-sin(a)*104.,win.y+26.+sin(a*1.7)*52.,-74.+cos(a)*98.);
+    size=s.x<.01?27.:11.*(1.-s.x);a_=fly.y*(s.x<.01?1.:.5*(1.-s.x));
+  }else{
+    float t=(puff.w-s.y*shape.z)/shape.w,on_=step(0.,t)*step(t,1.)*step(s.x,shape.y);float dir=fract(s.x*12.*.618)*2.-1.;
+    if(shape.x<.5){at=puff.xyz+vec3(dir*46.,s.z*16.-t*4.,22.+s.x*40.)*(1.-pow(1.-clamp(t,0.,1.),2.4));size=3.+7.*t;a_=.6*(1.-t);}
+    else{at=puff.xyz+vec3(dir*(20.+34.*t)+sin(t*7.+s.x*20.)*5.,t*(64.+s.z*40.),s.z*46.*t);size=(shape.x>2.5?9.:10.5)*(.7+s.z*.6)*smoothstep(0.,.18,t);a_=smoothstep(1.,.62,t);}
+    a_*=on_;size*=on_;
+  }
+  z_=at.z;at.xy+=p*size;float t=eye.z/(eye.z-at.z);on=eye.xy+(at.xy-eye.xy)*t;
+  gl_Position=vec4(on/(area*.5),clamp(-(at.z+40.)/400.,-.99,.99),1.);
+}`, `precision highp float;varying vec2 v,on;varying float a_,soft_,kind,z_;uniform vec4 win,shape;uniform float corner,epic;uniform vec3 pale_;
+${BOX}
+float seg(vec2 p,vec2 a,vec2 b){vec2 d=b-a;return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.));}
+void main(){
+  if(z_<0.&&box(on-win.xy,win.zw,corner)>0.)discard;
+  float r=length(v),a=0.;vec3 c=vec3(1.);
+  if(kind<.5){a=mix(exp(-r*r*3.2)-.04,smoothstep(1.,.78,r)*(.62+.38*smoothstep(.45,.95,r)),soft_*soft_);c=mix(vec3(1.),pale_,.35);}
+  else if(kind<1.5){float core=exp(-r*r*46.),halo=pow(max(0.,1.-r),2.6);a=min(1.,core*1.5+halo*.62);c=mix(vec3(1.,.80,.26),vec3(1.,1.,.88),clamp(core*1.4,0.,1.));}
+  else if(shape.x<.5){a=smoothstep(1.,.1,r)*.8;c=vec3(1.,.985,.95);}
+  else if(shape.x<1.5){vec2 q=v*1.28+vec2(0.,.12);float m=dot(q,q)-1.;a=smoothstep(.07,-.07,m*m*m-q.x*q.x*q.y*q.y*q.y);c=mix(vec3(1.,.36,.56),vec3(1.,.72,.80),smoothstep(.5,0.,length(v-vec2(-.34,.34))));}
+  else if(shape.x<2.5){float d=min(length((v-vec2(-.34,-.52))*vec2(.85,1.15))-.24,min(seg(v,vec2(-.12,-.5),vec2(-.12,.72))-.07,seg(v,vec2(-.12,.68),vec2(.44,.34))-.10));a=smoothstep(.06,-.04,d);}
+  else{float d=min(seg(v,vec2(-.5,.55),vec2(.5,.55)),min(seg(v,vec2(.5,.55),vec2(-.5,-.55)),seg(v,vec2(-.5,-.55),vec2(.5,-.55))))-.13;a=smoothstep(.06,-.04,d);c=vec3(.93,.95,1.);}
+  a*=a_;gl_FragColor=vec4(c*a,a);
+}`];
+const motes = () => {
+  const out = [], put = (...s) => { for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) out.push(x, y, ...s); }, dice = (i, n) => { const v = Math.sin(i * 91.7 + n * 47.3) * 43758.5; return v - Math.floor(v); };
+  for (let i = 0; i < 34; i++) put(dice(i, 1), dice(i, 2), i / 34, 0);
+  for (let i = 0; i < 7; i++) put(i / 7, 0, 0, 1);
+  for (let i = 0; i < 12; i++) put((i + .5) / 12, dice(i, 5), dice(i, 6), 2);
+  return new Float32Array(out);
+};
 const rgb = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255);
 /** Название вида по кругу: белым по прозрачному, цвет даёт стена. */
 function ringPicture(text) {
@@ -415,7 +468,7 @@ function create() {
   const gl = canvas.getContext('webgl', { alpha: true, antialias: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
   if (gl && softwareGL(gl)) { gl.getExtension('WEBGL_lose_context')?.loseContext(); return null; } // 3D на процессоре подвешивает телефон: растение рисуется плоским
   if (!gl) return null;
-  let room, plant, toon, quad, mesh, specks, texture, scene, target;
+  let room, plant, toon, air, quad, mesh, specks, floats, texture, scene, target;
   function program([vertex, fragment]) {
     const made = gl.createProgram();
     for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
@@ -430,8 +483,9 @@ function create() {
     return { made, set(values) { for (const [name, value] of Object.entries(values)) if (at[name]) Array.isArray(value) ? gl['uniform' + value.length + 'f'](at[name], ...value) : gl.uniform1f(at[name], value); } };
   }
   function prepare() {
-    room = program(ROOM); plant = program(PLANT); toon = program(TOON);
-    if (!room || !plant || !toon) return false;
+    room = program(ROOM); plant = program(PLANT); toon = program(TOON); air = program(MOTES);
+    if (!room || !plant || !toon || !air) return false;
+    floats = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, floats); gl.bufferData(gl.ARRAY_BUFFER, motes(), gl.STATIC_DRAW);
     quad = gl.createBuffer(); mesh = gl.createBuffer(); specks = gl.createBuffer(); texture = gl.createTexture();
     gl.bindBuffer(gl.ARRAY_BUFFER, quad);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -452,15 +506,21 @@ function create() {
   function fit(next) { if (next === pad && canvas.width) return; pad = next; canvas.width = (WIDTH + pad * 2) * dense * thin_; canvas.height = (HEIGHT + pad * 2) * dense * thin_; canvas.style.cssText = pad ? `position:absolute;left:${-pad}px;top:${-pad}px;width:calc(100% + ${pad * 2}px);height:calc(100% + ${pad * 2}px);max-width:none` : ''; }
   // Лейка и капли общие для обеих рисовок: берутся из модели стеклянного горшка.
   const canModel = () => { const all = plantModel({ species: 'monstera', stage: 1, face: 'none' }, 'calm', GLASS, 'can'), out = [], size = STRIDE * 3; for (let i = 0; i < all.length; i += size) if (all[i + 14] > 19.5 && all[i + 14] < 22.5) out.push(...all.subarray(i, i + size)); return new Float32Array(out); };
-  function load() {
-    fit(look.frame !== 'tile' && (scene_?.to || epicOf(look.plant.stage)) ? 64 : 0);
-    const mood = mime || look.mood, { species, need, kind, stage = 0, face = 'smile', tint = '', shape = 'ball', matter = 'smoke' } = look.plant, keep = (key, make) => { if (!models.has(key)) models.set(key, make()); return models.get(key); };
-    const drawn = isToon(matter), key_ = [drawn, species, need, kind, stage].join('|'); spare = models.has(key_) ? '' : key_;
-    const body = keep(key_, () => drawn ? toonModel(look.plant, look.mood) : plantModel(look.plant, look.mood, GLASS));
+  function head_() {
+    const { species, need, kind, face = 'smile', tint = '', shape = 'ball', matter = 'smoke' } = look.plant, mood = mime || grin?.name || look.mood, drawn = isToon(matter), keep = (key, make) => { if (!models.has(key)) models.set(key, make()); return models.get(key); };
     let head = drawn ? keep(['toon', face, mood, tint, shape, need, kind, look.plant.clay].join('|'), () => toonModel(look.plant, mood, 'face')) : keep(['face', face, mood, tint, shape, matter].join('|'), () => plantModel(look.plant, mood, GLASS, 'face'));
     potCount = drawn ? head.length / STRIDE : 0;
     if (drawn) { const can = keep('can', () => canModel()), both = new Float32Array(head.length + can.length); both.set(head); both.set(can, head.length); head = both; }
-    count = body.length / STRIDE; faceCount = head.length / STRIDE; if (models.size > 60) models.clear();
+    faceCount = head.length / STRIDE;
+    return head;
+  }
+  function load() {
+    fit(look.frame !== 'tile' && (scene_?.to || epicOf(look.plant.stage)) ? 64 : 0);
+    const { species, need, kind, stage = 0, matter = 'smoke' } = look.plant, keep = (key, make) => { if (!models.has(key)) models.set(key, make()); return models.get(key); };
+    const drawn = isToon(matter), key_ = [drawn, species, need, kind, stage].join('|'); spare = models.has(key_) ? '' : key_;
+    const body = keep(key_, () => drawn ? toonModel(look.plant, look.mood) : plantModel(look.plant, look.mood, GLASS));
+    const head = head_();
+    count = body.length / STRIDE; if (models.size > 60) models.clear();
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh);
     if (loaded !== body || head.byteLength > room_) { loaded = body; room_ = Math.max(FACE_ROOM, head.byteLength); gl.bufferData(gl.ARRAY_BUFFER, body.byteLength + room_, gl.DYNAMIC_DRAW); gl.bufferSubData(gl.ARRAY_BUFFER, 0, body); }
     const dust = keep(['dust', species, scene_?.to || stage].join('|'), () => auraModel(species, scene_?.to || stage, STRIDE)); spot = dust.length / STRIDE;
@@ -480,17 +540,10 @@ function create() {
   }
   // Повадки. Главное состояние покой: сидит, дышит, ручки опущены. Раз в несколько секунд случается одно небольшое действие.
   const spring = (stiff, soft_) => ({ p: 0, v: 0, to(target, step) { for (let k = 0; k < 4; k++) { this.v += ((target - this.p) * stiff - this.v * soft_) * step / 4; this.p += this.v * step / 4; } return this.p; } });
-  const S = { yaw: spring(26, 8), nod: spring(26, 8), roll: spring(24, 7), up: spring(150, 11), squash: spring(170, 11), hairX: spring(30, 3.2), hairZ: spring(30, 3.2), armL: spring(48, 9), armR: spring(48, 9), foldL: spring(48, 10), foldR: spring(48, 10), footL: spring(120, 16), footR: spring(120, 16), slosh: spring(30, 1.7), open: spring(60, 13), low: spring(60, 13), slant: spring(40, 11) };
+  const S = { yaw: spring(26, 8), nod: spring(26, 8), roll: spring(24, 7), up: spring(150, 11), squash: spring(170, 11), hairX: spring(30, 3.2), hairZ: spring(30, 3.2), armL: spring(48, 9), armR: spring(48, 9), foldL: spring(48, 10), foldR: spring(48, 10), footL: spring(120, 16), footR: spring(120, 16), slosh: spring(30, 1.7), open: spring(60, 13), low: spring(60, 13), slant: spring(40, 11), near: spring(320, 30) };
   const swell = (t, long, soft_ = .45) => { const k = Math.max(0, Math.min(1, Math.min(t, long - t) / soft_)); return k * k * (3 - 2 * k); };
   // Каждое действие добавляет своё к позе покоя: k плавно растёт и спадает.
   const ACTS = {
-    tap: [1, (p, k, t, s) => {
-      const jump = Math.sin(Math.PI * ease(.08, .58, t));
-      p.up += 10 * jump;
-      p.roll += s * .12 * jump;
-      p.arms = [1.4 * jump, 1.4 * jump];
-      p.feet = [jump * .55, -jump * .55];
-    }],
     pet: [2.2, (p, k, t, s) => {
       const nuzzle = s * Math.sin(t * 4.8) * k;
       p.roll = nuzzle * .14;
@@ -507,38 +560,72 @@ function create() {
     leaves: [3.4, (p, k, t, s) => { p.y -= 1.3 * k; p.x += s * .45 * k; p.eye = [s * .5 * k, -1 * k]; }], // любуется листьями
     tilt: [2.6, (p, k, t, s) => { p.roll += s * .10 * k; p.arms = p.arms.map(a => a + .12 * k); }],
     feet: [3.6, (p, k, t) => { const w = Math.sin(t * 5) * .34 * k; p.feet = [p.feet[0] + w, p.feet[1] - w]; p.eye = [0, .7 * k]; }],
-    hum: [5.2, (p, k, t) => { p.roll += Math.sin(t * 2.4) * .07 * k; p.x += Math.sin(t * 2.4) * .16 * k; p.feet[1] += (Math.sin(t * 4.8) * .5 + .5) * .36 * k; p.lids[0] -= .28 * k; }], // напевает и отбивает ритм ножкой
+    hum: [5.2, (p, k, t) => { p.roll += Math.sin(t * 2.4) * .07 * k; p.x += Math.sin(t * 2.4) * .16 * k; p.feet[1] += (Math.sin(t * 4.8) * .5 + .5) * .36 * k; p.lids[0] -= .28 * k; }, [[.5, () => burst(2, .4, 3.4, 1.7)]]], // напевает и отбивает ритм ножкой
     stretch: [3.1, (p, k, t) => { p.arms = p.arms.map(a => a + 2.25 * k); p.y -= .7 * k; p.tall += .075 * k; p.feet = p.feet.map(f => f - .3 * k); p.lids[0] -= .62 * k; }],
     scratch: [2.7, (p, k, t, s) => { const i = s > 0 ? 1 : 0; p.arms[i] += (1.75 + Math.sin(t * 17) * .10) * k; p.fold[i] += .75 * k; p.roll += s * .07 * k; p.lids[0] -= .3 * k; }],
     shake: [1.5, (p, k, t) => { p.roll += Math.sin(t * 24) * .055 * k; p.lids[0] -= .7 * k; }], // отряхивает листья
     doze: [6, (p, k, t) => { p.y += 1.1 * k; p.roll += .05 * k; p.lids[0] -= .74 * k * (t > 4.9 ? .1 : 1); p.tall -= .02 * k; }],
     wave: [2.3, (p, k, t, s) => { p.arms[s > 0 ? 1 : 0] += (1.9 + Math.sin(t * 10) * .3) * k; p.roll -= s * .04 * k; }],
+    hop: [1.9, (p, k, t) => { p.tall -= .13 * arc(t, 0, .5) + .08 * arc(t, .84, 1.1); p.leap = 17 * arc(t, .42, .86) + 7 * arc(t, 1.06, 1.36); const air = arc(t, .36, .95); p.arms = p.arms.map(a => a + 1.5 * air); p.feet = p.feet.map(f => f - .5 * air); p.y -= .5 * air; }, [[.36, () => smile('joy', 1.4)], [.86, () => land(1)], [1.36, () => land(.5)]]],
+    // Подпрыгивает к самому стеклу, оглядывается, стучит и возвращается.
+    peek: [5.2, (p, k, t, s) => { const at = ease(.40, .74, t) * (1 - ease(4.1, 4.44, t)); p.near = at; p.leap = 11 * arc(t, .40, .74) + 11 * arc(t, 4.1, 4.44); p.tall -= .10 * arc(t, .05, .45) + .10 * arc(t, 3.75, 4.15); const see = Math.sin((t - .8) * 2.3) * at * (t > 1 && t < 3.6 ? 1 : 0); p.x += see * .9; p.y += .35 * at; p.eye = [see * 1.1, .1]; const tap = t > 2.3 && t < 3.4 ? 1 : 0; p.arms[s > 0 ? 1 : 0] += (1.35 + Math.sin(t * 19) * .30) * tap; p.fold[s > 0 ? 1 : 0] += .95 * tap; p.y += Math.max(0, Math.sin(t * 19)) * .25 * tap; }, [[.1, () => smile('wonder', 2)], [.74, () => land(.7)], [2.2, () => smile('joy', 1.6)], [4.44, () => land(.7)]]],
+    sneeze: [2.7, (p, k, t) => { const in_ = ease(.1, 1.1, t) * (t < 1.18 ? 1 : 0), out = arc(t, 1.12, 1.75); p.y += -1.1 * in_ + 2 * out; p.tall += .075 * in_; p.lids[0] -= .9 * Math.max(in_, out); p.arms = p.arms.map(a => a + .5 * in_ - .3 * out); p.roll += Math.sin(t * 30) * .012 * in_; }, [[.25, () => smile('wonder', .85)], [1.1, () => { smile('bliss', .9); S.squash.v -= 3; S.hairZ.v -= 1.5; flutter = .20; burst(0, 1, .08, .8, [0, -88, -22]); }]]],
+    dance: [5.2, (p, k, t) => { const b = t * 5.2; p.roll += Math.sin(b) * .13 * k; p.x += Math.sin(b) * .35 * k; p.leap = Math.abs(Math.sin(b)) ** 1.4 * 5 * k; p.tall += Math.cos(b * 2) * .035 * k; p.arms = p.arms.map((a, i) => a + (1.1 + Math.sin(b + i * Math.PI) * .9) * k); p.feet = [p.feet[0] - Math.max(0, Math.sin(b)) * .4 * k, p.feet[1] - Math.max(0, -Math.sin(b)) * .4 * k]; }, [[.2, () => { smile('joy', 4.6); burst(2, .6, 3.6, 1.6); }]]],
+    twirl: [1.9, (p, k, t, s) => { p.whirl = Math.PI * 2 * s * ease(.34, 1.16, t); p.leap = 13 * arc(t, .34, 1.05); p.tall -= .12 * arc(t, 0, .42); p.arms = p.arms.map(a => a + 1.2 * arc(t, .3, 1.3)); }, [[.3, () => { smile('joy', 1.5); flutter = .10; }], [1.05, () => land(.9)]]],
+    yawn: [3.3, (p, k, t) => { const o = arc(t, .3, 2.5); p.y -= 1 * o; p.tall += .07 * o; p.lids[0] -= .95 * o; p.arms = p.arms.map((a, i) => a + (i ? 2 : 1.3) * o); }, [[.35, () => smile('wonder', 1.8)]]],
+    clap: [2.2, (p, k, t) => { p.arms = p.arms.map(a => a + 1.05 * k); p.fold = p.fold.map(f => f + (.75 + Math.sin(t * 15) * .38) * k); p.up += Math.abs(Math.sin(t * 7.5)) * 1.4 * k; }, [[.2, () => smile('joy', 1.8)]]],
+    // Светлячок облетает растение: то перед стеклом, то за листьями. Монстрик следит за ним и теряет из виду.
+    fly: [7.4, (p, k, t) => { const a = flyAt(t), back = Math.cos(a) < 0; flight = [a, swell(t, 7.4, .7)]; const look_ = [-Math.sin(a), -.25 - Math.sin(a * 1.7) * .7]; p.eye = look_.map(v => v * 1.15 * k); p.x += look_[0] * (back ? 1.5 : 1.15) * k; p.y += look_[1] * .7 * k; if (!back) p.arms[look_[0] > 0 ? 1 : 0] += (1.1 + Math.sin(t * 6) * .2) * k; }, [[.3, () => smile('wonder', 2.2)], [5.6, () => smile('joy', 1.8)]]],
+    sigh: [3.4, (p, k, t) => { const in_ = arc(t, .1, 1.4), out = arc(t, 1.2, 3.2); p.tall += .05 * in_ - .06 * out; p.y += .5 * out; p.arms = p.arms.map(a => a - .1 * out); p.lids[0] -= .4 * out; }, [[1.35, () => burst(0, .3, .2, 1.1, [0, -92, -26])]]],
+    fan: [3.2, (p, k, t, s) => { const i = s > 0 ? 1 : 0; p.arms[i] += (2.6 + Math.sin(t * 9) * .9) * k; p.fold[i] += 1.2 * k; p.y -= .5 * k; }], // обмахивается: жарко без воды
+    // Ответы на прикосновения.
+    giggle: [1.5, (p, k, t) => { p.roll += Math.sin(t * 25) * .05 * k; p.up += Math.abs(Math.sin(t * 13)) * 1.5 * k; p.arms = p.arms.map(a => a + .55 * k); p.fold = p.fold.map(f => f + .9 * k); p.feet = [Math.sin(t * 22) * .3 * k, -Math.sin(t * 22) * .3 * k]; }],
+    rustle: [1.6, (p, k, t, s) => { p.y -= .9 * k; p.x += s * .5 * k; p.eye = [s * .7 * k, -1 * k]; p.roll += Math.sin(t * 9) * .03 * k; }],
+    dizzy: [3, (p, k, t) => { const f = k * (1 - t / 3.4); p.roll += Math.sin(t * 5.4) * .17 * f; p.x += Math.cos(t * 5.4) * .7 * f; p.y += Math.sin(t * 5.4) * .4 * f; p.eye = [Math.cos(t * 9) * 1.1 * f, Math.sin(t * 9) * 1.1 * f]; p.arms = p.arms.map((a, i) => a + (.9 + Math.sin(t * 5.4 + i * 3) * .4) * f); }, [[0, () => smile('wonder', 2.4)]]],
   };
-  const DAILY = ['look', 'leaves', 'tilt', 'feet', 'hum', 'stretch', 'scratch', 'shake', 'look', 'doze', 'leaves', 'hum'], SAD = ['leaves', 'look', 'doze', 'look'];
-  let act = null, reaction = null, nextAct = 2.2, recent = ['wave'], wasMood = '', mime = '', scene_ = null, lookAt = [0, 0], greeted = false;
-  const begin = name => { act = { name, side: Math.random() < .5 ? -1 : 1, from: clock }; recent = [name, ...recent].slice(0, 3); };
+  const arc = (t, from, to) => t > from && t < to ? Math.sin((t - from) / (to - from) * Math.PI) : 0, flyAt = t => t * 1.18 - 1.2;
+  let grin = null, flutter = 0, flight = [0, 0], puff = null, swing = [0, 0], spun = 0, blow = 0, nextGust = 5, gustFrom = -9, wasId = '', nextDream = 0, taps = [];
+  const rename = () => { gl.bindBuffer(gl.ARRAY_BUFFER, mesh); gl.bufferSubData(gl.ARRAY_BUFFER, loaded.byteLength, head_()); };
+  const smile = (name, long) => { if (look.mood === 'thirst' || mime) return; grin = { name, till: clock + long }; rename(); };
+  /** Вид: 0 облачко, 1 сердечки, 2 ноты, 3 сон. Точка отсчитывается от растения в точках карточки. */
+  const burst = (kind, share, spread, life, at = [0, -58, 0]) => { puff = { kind, share, spread, life, at, from: clock }; };
+  const land = hard => { S.squash.v -= 2.8 * hard; S.hairZ.v -= .5 * hard; flutter = Math.max(flutter, .07 * hard); burst(0, .8, .05, .6, [0, -138, -4]); };
+  const DAILY = ['look', 'leaves', 'tilt', 'feet', 'hum', 'stretch', 'scratch', 'shake', 'doze', 'hop', 'peek', 'sneeze', 'dance', 'twirl', 'yawn', 'clap', 'fly', 'fly'], SAD = ['leaves', 'look', 'doze', 'sigh', 'fan', 'look'], HANDS = ['feet', 'scratch', 'clap', 'fan', 'wave'];
+  let act = null, nextAct = 2.2, recent = ['wave'], wasMood = '', mime = '', scene_ = null, lookAt = [0, 0];
+  const begin = name => { act = { name, side: Math.random() < .5 ? -1 : 1, from: clock, cue: 0 }; recent = [name, ...recent].slice(0, 6); };
   const LIDS = { joy: [1, .42, 0], bliss: [0, .25, 0], sleep: [0, .3, 0], wonder: [1.22, 1.15, 0], thirst: [.80, 1, .20], calm: [.96, .92, 0] };
   function live(step, x, y, led, now) {
     const mood = mime || look.mood, sad = mood === 'thirst', calm = mood === 'calm' || mood === 'wonder', lid = LIDS[mood] || LIDS.calm;
-    if (!now) { for (const each of Object.values(S)) { each.p = 0; each.v = 0; } S.open.p = lid[0]; S.low.p = lid[1]; S.slant.p = lid[2]; return { pose: [0, 0, 0, 0], trail: [0, 0], arms: sad ? [-.2, -.2] : [.06, .06], fold: [.3, .3], feet: [0, 0], squash: 0, slosh: [0, .7], lids: lid }; }
-    if (mood !== wasMood) { wasMood = mood; S.squash.v += .9; act = null; nextAct = clock + 2 + Math.random() * 2; }
+    if (!now) { for (const each of Object.values(S)) { each.p = 0; each.v = 0; } S.open.p = lid[0]; S.low.p = lid[1]; S.slant.p = lid[2]; return { pose: [0, 0, 0, 0], trail: [0, 0], arms: sad ? [-.2, -.2] : [.06, .06], fold: [.3, .3], feet: [0, 0], squash: 0, slosh: [0, .7], lids: lid, near: 0, leap: 0, whirl: 0, wind: 0 }; }
+    if (mood !== wasMood) { wasMood = mood; S.squash.v += .9; if (!act?.touch) act = null; nextAct = clock + 2 + Math.random() * 2; }
     if (hop > .69) S.squash.v -= 2.6;
-    if (!greeted) { greeted = true; act = { name: 'wave', side: 1, from: clock + .9 }; }
-    if (reaction) { begin(reaction); reaction = null; }
-    if (act && clock > act.from + ACTS[act.name][0]) { act = null; nextAct = clock + 3.2 + Math.random() * 4.2; }
-    if (!act && !scene_ && clock > nextAct && (calm || sad)) { const list = (sad ? SAD : DAILY).filter(name => !recent.includes(name) || sad); begin(list[Math.floor(Math.random() * list.length)]); }
+    const drawn = isToon(look.plant.matter), can = name => !drawn || !HANDS.includes(name);
+    if (grin && (clock > grin.till || mime)) { grin = null; rename(); }
+    // Каждое растение здоровается, когда открывают его карточку.
+    if (wasId !== look.id) { wasId = look.id; puff = null; spun = 0; if (!sad && mood !== 'sleep') { begin(['wave', 'hop', 'peek'].filter(can)[Math.floor(Math.random() * (drawn ? 2 : 3))]); act.from = clock + .8; act.touch = true; } }
+    if (act && clock > act.from + ACTS[act.name][0]) { act = null; nextAct = clock + 2.6 + Math.random() * 3.6; }
+    if (!act && !scene_ && clock > nextAct && (calm || sad)) { const list = (sad ? SAD : DAILY).filter(name => can(name) && (!recent.includes(name) || sad && name !== recent[0])); begin(list[Math.floor(Math.random() * list.length)]); }
     const watch = calm ? led : 0, slow_ = sad ? .55 : 1;
-    const p = { x: Math.sin(clock * .43) * .10, y: Math.sin(clock * .31 + 1) * .08, roll: Math.sin(clock * .37 + 2) * .010, up: 0, tall: 0, arms: [.06, .06].map((a, i) => a + Math.sin(clock * 1.75 + i * .4) * .03), fold: [.3, .3], feet: [.04, .04], lids: [...lid], eye: null };
+    const p = { x: Math.sin(clock * .43) * .10, y: Math.sin(clock * .31 + 1) * .08, roll: Math.sin(clock * .37 + 2) * .010, up: 0, tall: 0, arms: [.06, .06].map((a, i) => a + Math.sin(clock * 1.75 + i * .4) * .03), fold: [.3, .3], feet: [.04, .04], lids: [...lid], eye: null, near: 0, leap: 0, whirl: 0 };
     if (mood === 'joy') { const k = Math.sin(clock * 11); p.y = -.2; p.roll = k * .05; p.arms = [2 + Math.sin(clock * 13) * .22, 2 - Math.sin(clock * 13) * .22]; p.feet = [k * .4, -k * .4]; p.up = Math.abs(Math.cos(clock * 8)) * 2.2; }
     else if (mood === 'bliss') { p.y = .35; p.roll = Math.sin(clock * 2.6) * .075 + x * .06; p.arms = [1.15, 1.15]; p.fold = [.95, .95]; p.feet = [Math.sin(clock * 5) * .12, -Math.sin(clock * 5) * .12]; }
     else if (sad) { p.y = .75; p.x *= .5; p.arms = [-.14, -.14]; p.fold = [.5, .5]; p.feet = [.22, .22]; p.tall = -.02 + Math.max(0, Math.sin(clock * .9)) ** 6 * .03; }
-    if (act && clock > act.from) { const t = clock - act.from, [long, does] = ACTS[act.name]; does(p, swell(t, long) * (1 - watch * .8) * slow_, t, act.side); }
+    else if (mood === 'sleep') { const b = Math.sin(clock * 1.1); p.y = .55 + b * .16; p.roll = .05 + Math.sin(clock * .55) * .02; p.tall = b * .028; if (clock > nextDream) { nextDream = clock + 6.5; burst(3, .3, 2.2, 2.6, [16, -62, 10]); } }
+    if (act && scene_) act = null;
+    if (act?.name !== 'fly') flight = [flight[0] + step * 1.18, flight[1] * Math.exp(-step * 6)];
+    if (act && clock > act.from) { const t = clock - act.from, [long, does, cues = []] = ACTS[act.name]; while (act.cue < cues.length && t >= cues[act.cue][0]) cues[act.cue++][1](); does(p, swell(t, long) * (1 - watch * .8) * slow_, t, act.side); }
+    // Карточку качнули: монстрик балансирует, листья и вода отстают.
+    p.roll -= Math.max(-.13, Math.min(.13, swing[0] * .032)); p.y -= Math.max(-.6, Math.min(.6, swing[1] * .12)); { const off = Math.min(1, Math.max(0, Math.hypot(...swing) - .7) * .35); p.arms = p.arms.map(a => a + off * .8); }
+    S.hairX.v -= swing[0] * .62 * step; S.hairZ.v -= swing[1] * .5 * step; S.slosh.v -= swing[0] * .9 * step;
+    // Порыв ветра раз в несколько секунд пробегает по листьям и сносит пылинки.
+    if (clock > nextGust) { gustFrom = clock; nextGust = clock + 8 + Math.random() * 8; }
+    const gust = swell(clock - gustFrom, 3.4, 1.2) * (sad ? .4 : 1); blow += step * gust * .10; flutter *= Math.exp(-step * 2.1);
     if (watch) { p.x += (x - p.x) * watch; p.y += y * .8 * watch; p.roll += x * .06 * watch; p.eye = null; p.arms[x > 0 ? 1 : 0] += .55 * watch * Math.min(1, Math.abs(x) * 1.6); }
     if (scene_) stagePose(p);
     lookAt = p.eye || [0, 0];
     const yaw = S.yaw.to(p.x * .42, step), nod = S.nod.to(p.y * .13, step), roll = S.roll.to(p.roll, step), up = S.up.to(p.up, step), bend = S.squash.to(p.tall + S.up.v * .0012, step);
     const hx = S.hairX.to(roll * .9 + yaw * .25, step), hz = S.hairZ.to(nod * .6, step), lids = [S.open.to(p.lids[0], step), S.low.to(p.lids[1], step), S.slant.to(p.lids[2], step)];
-    return { pose: [yaw, nod, roll, up], trail: [(hx - roll * .9 - yaw * .25) * 1.1, (hz - nod * .6) * -1.1], arms: [S.armL.to(p.arms[0], step), S.armR.to(p.arms[1], step)], fold: [S.foldL.to(p.fold[0], step), S.foldR.to(p.fold[1], step)], feet: [S.footL.to(p.feet[0], step), S.footR.to(p.feet[1], step)], squash: Math.max(-.16, Math.min(.16, bend)),
+    return { near: S.near.to(p.near, step), leap: p.leap, whirl: p.whirl, wind: gust * .055 + flutter + Math.min(.06, Math.hypot(...swing) * .012), pose: [yaw, nod, roll, up], trail: [(hx - roll * .9 - yaw * .25) * 1.1 + gust * .035 + x * .03, (hz - nod * .6) * -1.1], arms: [S.armL.to(p.arms[0], step), S.armR.to(p.arms[1], step)], fold: [S.foldL.to(p.fold[0], step), S.foldR.to(p.fold[1], step)], feet: [S.footL.to(p.feet[0], step), S.footR.to(p.feet[1], step)], squash: Math.max(-.16, Math.min(.16, bend)),
       slosh: [Math.max(-.22, Math.min(.22, S.slosh.to(-roll * 1.5 - S.roll.v * .10 - yaw * .12, step))), .6 + Math.min(1.6, Math.abs(S.slosh.v) * 1.1 + (scene_ ? pouring() * 1.1 : 0))], lids };
   }
   // Полив: лейка вплывает, горшок поднимает глаза, пьёт с закрытыми глазами, листья встают, потом радость.
@@ -567,8 +654,10 @@ function create() {
   /** x и y от −1 до 1, spin в оборотах. Без now кадр неподвижен. */
   function draw(x = 0, y = 0, spin = 0, now = 0) {
     if (!look || gl.isContextLost()) return;
-    pose = [x, y, spin];
     const step = now && last ? Math.min(.1, (now - last) / 1000) : 0;
+    // Скорость карточки: от неё качаются листья и вода. Больше оборота подряд — кружится голова.
+    if (step) { const soft_ = 1 - Math.exp(-step * 16); swing = swing.map((v, i) => v + (Math.max(-7, Math.min(7, ([x, y][i] - pose[i]) / step)) - v) * soft_); spun += Math.abs(spin - pose[2]); if (Math.abs(spin) < .02 && spun) { if (spun > .85 && !scene_ && !['thirst', 'sleep'].includes(look.mood)) { begin('dizzy'); act.touch = true; } spun = 0; } }
+    pose = [x, y, spin];
     last = now; clock += step; if (now) seen = performance.now();
     // Слабый телефон: лучше ровное движение на холсте попроще.
     // Одиночная запинка (открытие экрана, снимки) не в счёт: холст упрощается, только когда медленно всё время.
@@ -590,7 +679,7 @@ function create() {
     const warmth = { joy: .9, bliss: .95, sleep: .75, thirst: .12 }[mime || look.mood] ?? .62; blush_ += (warmth - blush_) * (now ? 1 - Math.exp(-step * 5) : 1);
     raise_ = clock < lifted ? 1 : 0; lift += ((raise_ + (hop > 0 ? 1.6 : 0)) * 1.5 - lift) * (now ? 1 - Math.exp(-step * 12) : 1);
     // Взгляд в осях карточки. Угол внутри чуть больше настоящего: глубина читается и при слабом наклоне.
-    const around = x * 24 * Math.PI / 180 + spin * Math.PI * 2, up = Math.max(.18, y * 15 * Math.PI / 180 + .17), front = Math.max(.32, Math.cos(around));
+    const around = x * 29 * Math.PI / 180 + spin * Math.PI * 2, up = Math.max(.03, y * .34 + .19), front = Math.max(.32, Math.cos(around));
     const eye = [-Math.sin(around) * 1000 * Math.cos(up), Math.sin(up) * 1000, front * Math.cos(up) * 1000];
     const tones = TONES[look.element].map(rgb), win = WINDOW[look.frame], jump = hop > 0 ? Math.sin((.7 - hop) * 18) * hop * 1.5 : (mime || look.mood) === 'joy' ? Math.max(0, Math.sin(clock * 7)) * .5 : 0;
     const area = [WIDTH + pad * 2, HEIGHT + pad * 2], glow_ = { epic: epic * (1 - .75 * wilt), aura: rgb(auraOf(look.plant.species)), clock };
@@ -598,7 +687,7 @@ function create() {
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
     gl.useProgram(room.made); gl.bindBuffer(gl.ARRAY_BUFFER, quad); attributes(room.made, [['p', 2]], 2);
     const [, sceneKind, shadow, bright] = sceneOf(look.plant.scene);
-    room.set({ ...shared, area: [WIDTH, HEIGHT], boom: alive.boom || 0, wave: alive.wave || 0, sceneKind, dark_: rgb(shadow), pale_: rgb(bright), tilt: [x, y], tier: look.tier, fade: look.fade, seed: look.seed, water: level });
+    room.set({ ...shared, area: [WIDTH, HEIGHT], boom: alive.boom || 0, wave: alive.wave || 0, sceneKind, dark_: rgb(shadow), pale_: rgb(bright), tilt: [x, y], tier: look.tier, fade: look.fade, seed: look.seed, water: level, near: alive.near, rise: Math.min(1, alive.leap / 17) });
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.viewport(0, 0, WIDTH, HEIGHT); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); room.set({ area });
@@ -609,42 +698,63 @@ function create() {
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh);
     const drawn = isToon(look.plant.matter), use = one => { gl.useProgram(one.made); attributes(one.made, [['place', 3], ['normal', 3], ['color', 3], ['pivot', 3], ['move', 3], ['rim', 4]], STRIDE); one.set(values); };
     const lamp = [-.42 - x * .5, .62 + y * .3, .66], size = Math.hypot(...lamp);
-    const values = { ...shared, area, suck: 0, grow: 1, flash: 0, turn: [Math.sin(clock * .6) * .05, 0], clock, droop, wilt, reach: look.plant.shape === 'bowl' ? 2.6 : 1, flat_: (SHAPES[look.plant.shape] || [])[3] || 0, matter: Math.max(0, MATTERS.findIndex(([id]) => id === (look.plant.matter || 'smoke'))), potTint: rgb(look.plant.tint || '#f3e9e1'), level, ...alive, gaze, blink: wink * (1 + Math.max(0, jump) * .10), brow: lift, blush: look.plant.face === 'none' || look.plant.face === 'portrait' ? 0 : blush_, hop: jump * .4, sun: lamp.map(n => n / size) };
+    const values = { ...shared, area, near: 0, leap: 0, whirl: 0, wind: 0, suck: 0, grow: 1, flash: 0, turn: [Math.sin(clock * .6) * .05, 0], clock, droop, wilt, reach: look.plant.shape === 'bowl' ? 2.6 : 1, flat_: (SHAPES[look.plant.shape] || [])[3] || 0, matter: Math.max(0, MATTERS.findIndex(([id]) => id === (look.plant.matter || 'smoke'))), potTint: rgb(look.plant.tint || '#f3e9e1'), level, ...alive, gaze, blink: wink * (1 + Math.max(0, jump) * .10), brow: lift, blush: look.plant.face === 'none' || look.plant.face === 'portrait' ? 0 : blush_, hop: jump * .4, sun: lamp.map(n => n / size) };
     if (drawn) { gl.disable(gl.BLEND); use(toon); gl.drawArrays(gl.TRIANGLES, count, potCount); gl.drawArrays(gl.TRIANGLES, 0, count); gl.enable(gl.BLEND); }
     use(plant);
     // Сначала горшок: полупрозрачные листья ложатся поверх него.
     if (drawn) gl.drawArrays(gl.TRIANGLES, count + potCount, faceCount - potCount); else { gl.drawArrays(gl.TRIANGLES, count, faceCount); gl.drawArrays(gl.TRIANGLES, 0, count); }
     if (spot && look.frame !== 'mini') { gl.depthMask(false); gl.bindBuffer(gl.ARRAY_BUFFER, specks); attributes(plant.made, [['place', 3], ['normal', 3], ['color', 3], ['pivot', 3], ['move', 3], ['rim', 4]], STRIDE); gl.drawArrays(gl.TRIANGLES, 0, spot); gl.depthMask(true); }
+    if (look.frame !== 'card') return;
+    const old = puff ? clock - puff.from : 9, tall_ = puff && puff.at[1] < -120 ? puff.at[1] : (puff?.at[1] || 0) + alive.leap;
+    if (puff && old > puff.spread + puff.life) puff = null;
+    gl.depthMask(false); gl.useProgram(air.made); gl.bindBuffer(gl.ARRAY_BUFFER, floats); attributes(air.made, [['p', 2], ['s', 4]], 6);
+    air.set({ ...shared, area, blow, pale_: rgb(bright), fly: flight, puff: puff ? [win[0] + puff.at[0], win[1] + tall_, -40 + puff.at[2] + alive.near * 40, old] : [0, 0, 0, 0], shape: puff ? [puff.kind, puff.share, puff.spread, puff.life] : [0, 0, 1, 1] });
+    gl.drawArrays(gl.TRIANGLES, 0, 53 * 6); gl.depthMask(true);
   }
   canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); canvas.hidden = true; });
   canvas.addEventListener('webglcontextrestored', () => { if (prepare()) { canvas.hidden = false; loaded = loadedDust = null; if (look) { load(); draw(...pose); } } });
   return { canvas, draw, wear, forget() { models.delete(spare); }, get busy() { return last && performance.now() - seen < 250; }, water(tell, held = false) { if (!scene_) scene_ = { from: clock, next: 0, tell, held }; }, release() { if (!scene_?.held) return; scene_.held = false; if (clock - scene_.from >= 2.39) scene_.from = clock - 3.55; }, pour(value) { if (look) look.level = Math.max(0, Math.min(1, value)); },
+    act(name) { if (ACTS[name] && !scene_) { begin(name); act.touch = true; } },
     evolve(tell, next) { if (scene_) return; const now_ = look; look = next; load(); look = now_; load(); scene_ = { from: clock, next: 0, tell, grow: true, to: epicOf(next.plant.stage) ? next.plant.stage : 0, at: 3 }; if (scene_.to) load(); },
-    pet(kind) { hop = .7; reaction = ACTS[kind] ? kind : null; },
-    stop() { scene_ = act = reaction = null; mime = ''; hop = 0; },
+    /** kind: касание, поглаживание или вид ухода. low: коснулись горшка, иначе листьев. Три касания подряд кружат монстрика. */
+    pet(kind, low = true) {
+      hop = .7; if (!look || scene_ || !last) return;
+      if (kind === 'tap') taps = [...taps.filter(at => clock - at < 4.5), clock];
+      const name = kind !== 'tap' ? kind : look.mood === 'thirst' ? 'sigh' : taps.length > 2 ? 'twirl' : low ? 'giggle' : 'rustle';
+      if (name === 'twirl') taps = [];
+      if (!low || kind === 'cleaned') flutter = .17;
+      if (ACTS[name]) { begin(name); act.touch = true; }
+    },
+    stop() { scene_ = act = puff = null; mime = ''; hop = 0; },
     get staging() { return !!scene_; }, get look() { return look; } };
 }
 const ready = () => (foil ??= create() || false);
 const seedOf = text => [...text].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) % 997, 7) / 100;
 export const foilLook = (plant, element, tier, droop, mood, level = droop ? 0 : .7, wilt = droop) => ({ wilt, level: Math.max(0, Math.min(1, level)), id: plant.id, plant, element, tier, droop, mood, fade: wilt * .45, seed: seedOf(plant.id), ring: plant.species_name, frame: 'card' });
-export const foilWorks = () => MONSTERS_25D ? works25D() : !!ready();
+// Карточку рисует один из двух холстов: «Живой» вид ведёт glow-plant-25d.mjs, «Стекло» и «Рисунок» — холст выше.
+let living = true;
+const bare = look => ({ ...look, plant: { ...look.plant, matter: isToon(look.plant.matter) ? look.plant.matter : potOf(look.plant.matter) } });
+export const foilWorks = matter => isLive(matter) ? works25D() : !!ready();
 /** Сцена полива. tell получает 'come', 'drink' (пора показать новый запас воды), 'joy' и 'end'. Без движения сразу итог. */
-export const waterFoil = tell => { if (MONSTERS_25D) { water25D(tell); return; } if (foil?.busy) foil.water(tell); else { tell('drink'); tell('end'); } };
+export const waterFoil = tell => { if (living) water25D(tell); else if (foil?.busy) foil.water(tell); else { tell('drink'); tell('end'); } };
 /** Полив с удержанием: струя льётся до releaseFoil. pourFoil ведёт уровень воды в горшке. */
-export const holdFoil = tell => MONSTERS_25D ? hold25D(tell) : (foil?.busy ? (foil.water(tell, true), true) : false);
-export const releaseFoil = () => MONSTERS_25D ? release25D() : (foil && foil.release());
-export const pourFoil = value => MONSTERS_25D ? pour25D(value) : (foil && foil.pour(value));
+export const holdFoil = tell => { if (living) return hold25D(tell); if (!foil?.busy) return false; foil.water(tell, true); return true; };
+export const releaseFoil = () => living ? release25D() : foil && foil.release();
+export const pourFoil = value => living ? pour25D(value) : foil && foil.pour(value);
 /** Сцена эволюции. tell получает 'come', 'change' (пора показать новый облик) и 'end'. */
-export const evolveFoil = (tell, next) => { if (MONSTERS_25D) { evolve25D(tell, next); return; } if (foil?.busy) foil.evolve(tell, next); else { tell('change'); tell('end'); } };
-export const foilStaging = () => MONSTERS_25D ? staging25D() : !!foil?.staging;
-export const petFoil = kind => MONSTERS_25D ? pet25D(kind) : (foil && foil.pet(kind));
-export const stopFoil = () => MONSTERS_25D ? stop25D() : (foil && foil.stop());
+export const evolveFoil = (tell, next) => { if (living) evolve25D(tell); else if (foil?.busy) foil.evolve(tell, bare(next)); else { tell('change'); tell('end'); } };
+export const foilStaging = () => living ? staging25D() : !!foil?.staging;
+export const petFoil = (kind, low) => living ? pet25D(kind, low) : foil && foil.pet(kind, low);
+/** Показать действие по имени: для проверки движений. */
+export const actFoil = name => living ? act25D(name) : foil && foil.act(name);
+export const stopFoil = () => { stop25D(); foil && foil.stop(); };
 /** Ставит живой холст в карточку и возвращает перерисовку под новый наклон. */
 export function mountFoil(place, look) {
-  if (MONSTERS_25D) return mount25D(place, look);
+  living = isLive(look.plant.matter);
+  if (living) return mount25D(place, look);
   if (!ready()) return () => {};
   const same = foil.look?.id === look.id && foil.look.frame === look.frame;
-  foil.wear(look, same);
+  foil.wear(bare(look), same);
   if (foil.canvas.parentNode !== place) place.replaceChildren(foil.canvas);
   if (!same || !foil.busy) foil.draw(0, 0);
   return foil.draw;
@@ -654,10 +764,9 @@ const stills = new Map();
 const stillKey = card => [card.id, card.plant.stage, card.plant.species, card.plant.clay, card.plant.face, card.plant.tint, card.plant.scene, card.plant.shape, card.plant.matter, card.wilt, card.element, card.tier, card.droop, card.mood, card.level.toFixed(2)].join('|');
 /** Растение без комнаты, обрезанное по силуэту и стоящее на нижнем крае. Модель сразу забывается: десяток больших растений в памяти телефону тяжёл. */
 export function foilMini(card, side = 216) {
-  if (MONSTERS_25D) return plant25DUrl(card.plant?.species, card.mood, card.droop, card.wilt, card.level);
   if (!ready()) return '';
   const before = foil.look, place = foil.canvas.isConnected;
-  foil.wear({ ...card, ring: '', frame: 'mini' });
+  foil.wear({ ...bare(card), ring: '', frame: 'mini' });
   foil.draw(-.2, .05);
   const { width, height } = foil.canvas, w = 360, h = Math.round(w * height / width), small = document.createElement('canvas'), pen = small.getContext('2d', { willReadFrequently: true });
   small.width = w; small.height = h;
@@ -678,14 +787,13 @@ export function foilMini(card, side = 216) {
   if (before && place) { foil.wear(before); foil.draw(); }
   return url;
 }
-export const stillReady = card => MONSTERS_25D ? plant25DUrl(card.plant?.species, card.mood, card.droop, card.wilt, card.level) : (stills.get(stillKey(card)) || '');
+export const stillReady = card => stills.get(stillKey(card)) || '';
 export function foilStill(card) {
-  if (MONSTERS_25D) return plant25DUrl(card.plant?.species, card.mood, card.droop, card.wilt, card.level);
   const key = stillKey(card);
   if (stills.has(key)) return stills.get(key);
   if (!ready()) return '';
   const before = foil.look, place = foil.canvas.isConnected;
-  foil.wear({ ...card, ring: '', frame: 'tile' });
+  foil.wear({ ...bare(card), ring: '', frame: 'tile' });
   foil.draw(-.32, .05);
   const small = document.createElement('canvas');
   small.width = 366; small.height = 446;

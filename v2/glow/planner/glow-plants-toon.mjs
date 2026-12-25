@@ -2,10 +2,13 @@ import { grown } from './glow-plants-growth.mjs';
 
 // Рисованный вариант растений: крупные листья из двух половин, круглый горшок, блестящие глаза.
 // Из этого же рисунка glow-plant-toon.mjs собирает объёмную модель для карточки.
-// Выбор хранится в поле материала горшка: toonmatte значит «рисованное, а стеклянному вернуть матовый горшок».
+// Вид карточки хранится в поле материала горшка: smoke — «Живой», glasssmoke — «Стекло», toonsmoke — «Рисунок».
+// Так горшок помнит свой материал при смене вида, а сервер менять не нужно.
 export const isToon = matter => /^toon/.test(matter || '');
-export const toonMatter = matter => isToon(matter) ? matter : 'toon' + (matter || 'smoke');
-export const glassMatter = matter => isToon(matter) ? matter.slice(4) || 'smoke' : matter || 'smoke';
+export const isLive = matter => !/^(toon|glass)/.test(matter || '');
+export const potOf = matter => (matter || '').replace(/^(toon|glass)/, '') || 'smoke';
+export const toonMatter = matter => 'toon' + potOf(matter);
+export const glassMatter = matter => 'glass' + potOf(matter);
 
 const HALF = {
   oval: 'M0 0C15-10 29-32 28-58C27-80 13-94 0-104Z',

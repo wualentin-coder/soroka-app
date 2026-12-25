@@ -1,14 +1,14 @@
 import { getModuleHost } from './runtime-session.js';
-import { HEIGHT, MONSTERS_25D, TONES, WIDTH, auraOf, epicOf, evolveFoil, foilLook, foilStaging, foilWorks, formName, holdFoil, mountFoil, petFoil, pourFoil, releaseFoil, stopFoil, tierName, waterFoil } from './glow-card-foil.mjs';
+import { HEIGHT, TONES, WIDTH, auraOf, epicOf, evolveFoil, foilLook, foilStaging, foilWorks, formName, holdFoil, mountFoil, petFoil, pourFoil, releaseFoil, stopFoil, tierName, waterFoil } from './glow-card-foil.mjs';
 import { plant25DUrl } from './glow-plant-25d.mjs';
 import { tiltCard } from './glow-card-tilt.mjs';
 import { plantSheet } from './glow-plants-add.mjs';
 import { plantArt } from './glow-plants-art.mjs';
 import { plantSounds } from './glow-plants-sound.mjs';
-import { isToon } from './glow-plants-toon.mjs';
+import { isLive } from './glow-plants-toon.mjs';
 import { LEVEL_NAMES } from './glow-plants-growth.mjs';
 import { lightSlow, paintLight, seedOf } from './glow-plants-light.mjs';
-import { LOOK_PARTS, fillStills, lookPicker, mini, sample, still, trimMinis } from './glow-plants-look.mjs';
+import { fillStills, lookParts, lookPicker, mini, portrait, sample, still, trimMinis } from './glow-plants-look.mjs';
 import { confirmMore, moreEmpty, moreField, moreForm, moreInput, moreList, moreRow, repaintMore } from './glow-more-ui.mjs';
 
 ic.leaf = I('<path d="M5 19C3.5 10 9 4.5 20 4c.5 10-4.5 16-13 14.5"/><path d="M4 21c1.5-5 4.5-8.5 9.5-11"/>');
@@ -54,7 +54,7 @@ function accusativePlant(name) {
 export function connectPlants() {
   const sound = plantSounds();
   let host, state = null, species = null, phase = 'idle', loading = null, busy = false, selected = null;
-  let tab = 'care', part = LOOK_PARTS[0][0];
+  let tab = 'care', part = 'style';
   const listeners = new Set();
   const notify = () => { for (const fn of listeners) try { fn(); } catch {} };
   for (const id of ['plants', 'plant']) {
@@ -122,7 +122,7 @@ export function connectPlants() {
   const late = plant => Math.max(0, -(until(plant) ?? 0));
   const droop = plant => plant.last ? Math.min(.8, plant.progress * .4 + late(plant) * .05).toFixed(2) : 0;
   const wilt = plant => late(plant) ? .62 * (1 - Math.exp(-late(plant) * .14)) : 0; // желтеют старые листья, растение остаётся узнаваемым
-  const picture = plant => MONSTERS_25D
+  const picture = plant => isLive(plant.matter)
     ? `<img class="pl-art pl-25d" src="${plant25DUrl(plant.species, mood(plant), Number(droop(plant)), wilt(plant), (water(plant) ?? 30) / 100)}" alt="" draggable="false">`
     : plantArt({ ...plant, stage: stage(plant) }, mood(plant));
   const speech = plant => {
@@ -207,7 +207,9 @@ export function connectPlants() {
     }
     const view = look(plant);
     if (acting(real)?.full) Object.assign(view, { level: 1, droop: 0, wilt: 0, fade: 0 });
-    if (foilWorks()) paint = mountFoil($('.plfoil', box), view); else $('.plscene', box).innerHTML = picture(plant);
+    const live = foilWorks(plant.matter), art = $('.plscene', box);
+    if (live) { paint = mountFoil($('.plfoil', box), view); if (art.firstChild) art.replaceChildren(); }
+    else { paint = () => {}; $('.plfoil', box).replaceChildren(); art.innerHTML = picture(plant); }
   }
 
   const chores = plant => (plant.chores || []).map(item => move(icons[item.kind], CHORE[item.kind][0], item.ready ? 'Пора' + (item.points ? ' · +' + item.points : '') : item.rest ? 'Весной' : 'Через ' + days(gap(state.today, item.next)),
@@ -219,10 +221,10 @@ export function connectPlants() {
       const { points, next, share, level, streak } = grown(plant), now = stage(plant), waits = level > now;
       return `<div class="glass plgrow"><div><b>${esc2(formOf(plant, now))}</b><span>${next ? points + ' из ' + next : points}</span></div><div class="plxp"><i style="--w:${waits ? 1 : share}"></i></div>
         <p>${waits ? 'Готово к новому уровню' : next ? `До «${esc2(formOf(plant, level + 1))}» осталось опыта: ${next - points}` : 'Это вершина роста'}${streak > 1 ? `<br>Полито вовремя подряд: ${streak}` : ''}</p></div>
-        <div class="plpath" role="list" aria-label="Уровни">${LEVEL_NAMES.map((_, i) => `<div role="listitem" class="${i + 1 > now ? 'later' : ''}${i + 1 === now ? ' now' : ''}${epicOf(i + 1) ? ' epic' : ''}"${i + 1 === now ? ' aria-current="step"' : ''}>${still(sample(plant.species, i + 1, isToon(plant.matter) ? { matter: plant.matter, need: plant.need, kind: plant.kind } : {}))}<b>${i + 1}</b><span>${esc2(formOf(plant, i + 1))}</span></div>`).join('')}</div>
+        <div class="plpath" role="list" aria-label="Уровни">${LEVEL_NAMES.map((_, i) => `<div role="listitem" class="${i + 1 > now ? 'later' : ''}${i + 1 === now ? ' now' : ''}${epicOf(i + 1) ? ' epic' : ''}"${i + 1 === now ? ' aria-current="step"' : ''}>${still(sample(plant.species, i + 1, isLive(plant.matter) ? {} : { matter: plant.matter, need: plant.need, kind: plant.kind }))}<b>${i + 1}</b><span>${esc2(formOf(plant, i + 1))}</span></div>`).join('')}</div>
         <div class="gap"></div>${moreList(moreRow(ic.leaf, 'За что даётся опыт', '', 'data-plant-rules'))}`;
     },
-    look: plant => (LOOK_PARTS.length > 1 ? sseg('plant-look', LOOK_PARTS, part) : '') + `<div class="pllook">${lookPicker({ ...plant, stage: stage(plant) }, part)}</div>`,
+    look: plant => sseg('plant-look', lookParts(plant), part = lookParts(plant).some(([id]) => id === part) ? part : 'style') + `<div class="pllook">${lookPicker({ ...plant, stage: stage(plant) }, part)}</div>`,
   };
   const button = plant => `<button type="button" class="btn ${due(plant) ? 'main' : 'glass'} plwater" data-plant-water>${drop}<span><b>${plant.kind === 'air' ? 'Намочить' : 'Полить'}</b><small>${amount(plant.volume)}${plant.last && !due(plant) ? ' · ' + range(plant) : ''}</small></span></button>`;
   function body(plant) {
@@ -272,7 +274,7 @@ export function connectPlants() {
     if (!plant) return moreEmpty(state ? 'Растение убрали из списка' : 'Загрузка…');
     return `<div class="plslot"><div class="plstage" data-id="${plant.id}" style="--glow:${TONES[element(plant)][1]};--aura:${auraOf(plant.species)}"><article class="${classes(plant)}" style="--droop:${droop(plant)}" aria-label="${esc2(plant.name)}, ${esc2(plant.species_name)}">
         <i class="pledge" aria-hidden="true"></i><i class="plfoil" aria-hidden="true"></i>${ring(plant)}${badge(plant)}
-        <button type="button" class="plscene" data-plant-tap aria-label="Коснуться растения">${foilWorks() ? '' : picture(plant)}</button>
+        <button type="button" class="plscene" data-plant-tap aria-label="Коснуться растения">${foilWorks(plant.matter) ? '' : picture(plant)}</button>
         <div class="plplates"><div class="plname"><b>${esc2(plant.name)}</b><p>${speech(plant)}</p></div>
           <div class="plhp"><span>${drop}</span><span>${bar(plant)}</span><b>${percent(plant)}</b></div></div>
         <i class="plglare" aria-hidden="true"></i><i class="plback" aria-hidden="true">${icons.flow}</i></article><div class="plburst" aria-hidden="true"></div><div class="plgains" role="status"></div></div></div>
@@ -283,7 +285,7 @@ export function connectPlants() {
   // ── Сцены: полив, награда, эволюция ──
   // По правилу Glow (DECISIONS 26.11): системный prefers-reduced-motion не отключает движение, только #phone.calm.
   const motion = () => !document.hidden && !$('#phone.calm');
-  const lively = () => foilWorks() && motion() && curId() === 'plant';
+  const lively = () => foilWorks(current()?.matter) && motion() && curId() === 'plant';
   // Возвращаем страницу к той же карточке. Звук и жест начинаются вместе, когда её уже видно.
   let rise = 0;
   function atTop(kind, start) {
@@ -326,10 +328,10 @@ export function connectPlants() {
       below();
     }
   }
-  function react(kind) {
+  function react(kind, low) {
     const box = card();
     if (!box || !motion()) return;
-    if (foilWorks()) petFoil(kind);
+    if (foilWorks(current()?.matter)) petFoil(kind, low);
     else {
       const art = $('.pl-art', box);
       art.classList.remove('pet');
@@ -647,7 +649,7 @@ export function connectPlants() {
     else if ('plantAdd' in dataset) void form();
     else if ('plantHome' in dataset) homeForm();
     else if (!plant || busy || rise || foilStaging()) return;
-    else if (dataset.look) { putOn(plant, dataset.look, dataset.v); $$(`[data-look="${dataset.look}"]`, plantScreen).forEach(item => item.setAttribute('aria-checked', item === button)); $(`[data-own="${dataset.look}"]`, plantScreen)?.parentElement.classList.remove('on'); buzz(6); }
+    else if (dataset.look) { putOn(plant, dataset.look, dataset.v); $$(`[data-look="${dataset.look}"]`, plantScreen).forEach(item => item.setAttribute('aria-checked', item === button)); $(`[data-own="${dataset.look}"]`, plantScreen)?.parentElement.classList.remove('on'); if (part === 'style') below(); buzz(6); }
     else if ('plantRules' in dataset) rulesSheet();
     else if ('plantWater' in dataset) waterSheet(plant);
     else if ('plantWet' in dataset) checkSheet(plant);
@@ -655,10 +657,14 @@ export function connectPlants() {
     else if ('plantHistory' in dataset) historySheet(plant);
     else if (dataset.plantCare) careNow(plant, dataset.plantCare);
     else if ('plantPet' in dataset || 'plantTap' in dataset) {
-      const pet = 'plantPet' in dataset, kind = pet ? 'pet' : 'tap';
+      const pet = 'plantPet' in dataset, kind = pet ? 'pet' : 'tap', box = $('.plfoil', card())?.getBoundingClientRect();
+      // Нижняя половина карточки — горшок, верхняя — листья.
+      const low = pet || !event.detail || !box || (event.clientY - box.top) / box.height > .47;
       atTop(kind, () => {
-        say(plant.id, pet ? 'Ещё немножко…' : 'Я тут!', pet ? 'bliss' : 'wonder', pet ? 2350 : 1120);
-        react(kind);
+        // Жаждущему касание сил не даёт: листья остаются жёлтыми, пока не польют.
+        const dry = !pet && until(plant) < 0;
+        say(plant.id, pet ? 'Ещё немножко…' : dry ? 'Пить хочется…' : 'Я тут!', pet ? 'bliss' : dry ? '' : 'wonder', pet ? 2350 : dry ? 2600 : 1120);
+        react(kind, low);
         if (pet) sound.effect('stroke');
         sound.voice(plant.id, kind);
         buzz(10);
@@ -759,7 +765,7 @@ export function connectPlants() {
             : urgent ? 'Ждёт ' + days(-left) + ' · ' + amount(plant.volume)
             : 'Сегодня · ' + amount(plant.volume),
           urgent,
-          img: plant25DUrl(plant.species, urgent ? 'thirst' : 'parched', urgent ? 0.65 : 0.42, urgent ? 0.50 : 0, lvl),
+          img: portrait(plant, urgent ? 'thirst' : 'parched', urgent ? 0.65 : 0.42, urgent ? 0.50 : 0, lvl),
         };
       });
   };
@@ -828,15 +834,17 @@ style.textContent = `
   .pl-25d.pet { animation:pl-pet .7s; }
   .plcard > .plback { position:absolute; inset:0; display:grid; place-items:center; border-radius:inherit; overflow:hidden; transform:rotateY(180deg) translateZ(10px); color:rgba(255,255,255,.9); background:radial-gradient(60% 44% at 50% 50%,color-mix(in srgb,var(--e2) 80%,#fff),transparent),repeating-linear-gradient(118deg,#ff9ad8 0,#b9a2ff 14%,#7fe9ff 27%,var(--e1) 38%,var(--e2) 50%,#ff9ad8 62%); box-shadow:inset 0 0 0 10px rgba(29,29,54,.84),inset 0 0 0 11px rgba(255,255,255,.6); }
   .plback svg { width:120px; height:120px; filter:drop-shadow(0 6px 18px rgba(20,8,70,.5)); }
-  .pllevel { position:absolute!important; left:10px; top:10px; z-index:1; display:grid; place-content:center; justify-items:center; width:50px; height:50px; border-radius:50%; background:var(--plate); transform:translateZ(22px); }
+  .pllevel { position:absolute!important; left:10px; top:10px; z-index:1; display:grid; place-content:center; justify-items:center; width:50px; height:50px; border-radius:50%; background:var(--plate); transform:translate(calc(var(--tx)*7px),calc(var(--ty)*5px)) translateZ(40px); }
   .pllevel::before { content:''; position:absolute; inset:4px; border-radius:50%; background:conic-gradient(var(--e1) calc(var(--share)*1turn),rgba(255,255,255,.16) 0); -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 3.5px),#000 calc(100% - 3px)); mask:radial-gradient(closest-side,transparent calc(100% - 3.5px),#000 calc(100% - 3px)); }
   .pllevel b { font-size:20px; font-weight:700; line-height:1; } .pllevel small { font-size:10px; line-height:1; color:rgba(255,255,255,.75); }
-  .plstars { position:absolute!important; right:14px; top:14px; z-index:1; display:flex; gap:2px; padding:7px 9px; border-radius:99px; background:var(--plate); transform:translateZ(22px); }
+  .plstars { position:absolute!important; right:14px; top:14px; z-index:1; display:flex; gap:2px; padding:7px 9px; border-radius:99px; background:var(--plate); transform:translate(calc(var(--tx)*5px),calc(var(--ty)*4px)) translateZ(30px); }
   .plstars svg { width:14px; height:14px; }
   #phone .plscene { display:block; width:100%; height:300px; padding:40px 0 14px; border:0; background:none; box-shadow:none; color:#fff; overflow:visible; transform-style:preserve-3d; }
   .plscene .pl-art { position:relative; filter:saturate(calc(1 - var(--droop,0)*.4)); backface-visibility:hidden; -webkit-backface-visibility:hidden; }
   .plcard > .plplates { position:absolute; left:14px; right:14px; bottom:14px; }
-  .plplates { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; transform:translate(calc(var(--tx)*5px),calc(var(--ty)*4px)) translateZ(22px); }
+  .plplates { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; transform-style:preserve-3d; transform:translate(calc(var(--tx)*4px),calc(var(--ty)*3px)) translateZ(14px); }
+  .plplates > .plname { transform:translate(calc(var(--tx)*4px),calc(var(--ty)*3px)) translateZ(20px); }
+  .plplates > .plname,.pllevel,.plstars { box-shadow:calc(var(--tx)*-9px) calc(7px - var(--ty)*7px) 16px rgba(20,10,60,.30); }
   .plplates > .plname, .plhp > * { border-radius:20px; background:var(--plate); }
   .plname { height:60px; padding:7px 16px; }
   .plname b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:23px; font-weight:600; letter-spacing:-.03em; line-height:1.15; }
@@ -889,9 +897,10 @@ style.textContent = `
   .plfaces.shapes button { padding-top:9px; } .plfaces.shapes svg { display:block; width:50px; height:40px; margin:0 auto 4px; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
   .plfaces .mug { height:62px; margin-bottom:6px; background-position:50% 59%; background-size:300% auto; }
   .plfaces span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .plstyles { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .plstyles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
   .plstyles button { min-width:0; padding:0 0 10px; border:0; border-radius:22px; overflow:hidden; font:inherit; font-size:14px; font-weight:500; text-align:center; color:var(--text); background:rgba(255,255,255,.07); }
-  .plstyles .plstill { height:158px; margin-bottom:9px; background-size:128% auto; background-position:50% -9px; }
+  .plstyles .plstill { height:122px; margin-bottom:9px; background-size:auto 143%; background-position:50% 4%; }
+  .plstyles .plstill.pl25d { background-size:auto 122%; background-position:50% 58%; }
   .plstyles [aria-checked=true] { background:color-mix(in srgb,var(--a3) 26%,transparent); box-shadow:inset 0 0 0 2px var(--a3); }
   .plswatches { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
   .plswatches button { min-width:0; text-align:center; padding:0; border:0; border-radius:18px; font:inherit; font-size:12.5px; font-weight:500; color:var(--text); background:none; }

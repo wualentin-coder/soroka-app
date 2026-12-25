@@ -10,7 +10,7 @@ let answered = false;
  *  Без анимаций в системе она не движется сама, но руку слушается.
  *  paint(x, y, spin, time) рисует плёнку под новый угол, turns прокручивает карточку: −.5 показывает сначала рубашку. */
 export function tiltCard(stage, card, { paint = () => {}, turns = 0 } = {}) {
-  let drift = [0, 0], lean_ = null, neutral = null, frame = 0, timer = 0, held = false, x = 0, y = 0, goalX = 0, goalY = 0, lastTime = 0, lastPaint = 0, clock = 0, sway = 0, spin = turns, rest = 0, grip = null, turned = false;
+  let drift = [0, 0], lean_ = null, neutral = null, frame = 0, timer = 0, held = false, x = 0, y = 0, goalX = 0, goalY = 0, lastTime = 0, lastPaint = 0, clock = 0, sway = 0, spin = turns, rest = 0, grip = null, turned = false, speedX = 0, speedY = 0;
   const screen_ = card.closest('.screen');
   // По правилу Glow (DECISIONS 26.11): системный prefers-reduced-motion не отключает движение, только #phone.calm.
   const still = () => document.hidden || !!document.querySelector('#phone.calm');
@@ -29,15 +29,22 @@ export function tiltCard(stage, card, { paint = () => {}, turns = 0 } = {}) {
       goalX = Math.max(-1, Math.min(1, lean_[0] - drift[0]));
       goalY = Math.max(-1, Math.min(1, lean_[1] - drift[1]));
     }
-    const follow = 1 - Math.exp(-step / 90);
-    x += (goalX - x) * follow;
-    y += (goalY - y) * follow;
+    if (still()) {
+      const follow = 1 - Math.exp(-step / 90);
+      x += (goalX - x) * follow;
+      y += (goalY - y) * follow;
+      speedX = speedY = 0;
+    } else for (let k = 0, part = Math.min(64, step) / 4000; k < 4; k++) {
+      // Карточка на пружине: чуть проскакивает и успокаивается, поэтому чувствуется её вес.
+      speedX += ((goalX - x) * 170 - speedX * 17) * part; x += speedX * part;
+      speedY += ((goalY - y) * 170 - speedY * 17) * part; y += speedY * part;
+    }
     if (!grip?.turning) {
       spin = rest + (spin - rest) * Math.exp(-step / 330);
       if (Math.abs(spin - rest) < .002) spin = rest = 0;
     }
     // Сам по себе угол меняется медленно, для него хватает 30 кадров в секунду.
-    const quick = held || spin || Math.abs(goalX - x) + Math.abs(goalY - y) > .02;
+    const quick = held || spin || Math.abs(goalX - x) + Math.abs(goalY - y) > .02 || Math.abs(speedX) + Math.abs(speedY) > .08;
     const done = away() && sway < .01 && !spin && !held && Math.abs(goalX - x) + Math.abs(goalY - y) < .004; // последний кадр рисуется всегда
     if (quick || done || time - lastPaint > 30) {
       lastPaint = time;
