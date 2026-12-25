@@ -1,5 +1,6 @@
 import { getModuleHost } from './runtime-session.js';
-import { HEIGHT, TONES, WIDTH, auraOf, epicOf, evolveFoil, foilLook, foilStaging, foilWorks, formName, holdFoil, mountFoil, petFoil, pourFoil, releaseFoil, stopFoil, tierName, waterFoil } from './glow-card-foil.mjs';
+import { HEIGHT, MONSTERS_25D, TONES, WIDTH, auraOf, epicOf, evolveFoil, foilLook, foilStaging, foilWorks, formName, holdFoil, mountFoil, petFoil, pourFoil, releaseFoil, stopFoil, tierName, waterFoil } from './glow-card-foil.mjs';
+import { plant25DUrl } from './glow-plant-25d.mjs';
 import { tiltCard } from './glow-card-tilt.mjs';
 import { plantSheet } from './glow-plants-add.mjs';
 import { plantArt } from './glow-plants-art.mjs';
@@ -35,11 +36,27 @@ const plain = text => text.toLocaleLowerCase('ru').replaceAll('ё', 'е');
 const amount = ml => ml == null ? 'Замочи на 20–30 минут' : ml < 1000 ? ml + ' мл' : (ml / 1000).toLocaleString('ru', { maximumFractionDigits: 1 }) + ' л';
 const range = plant => plant.from === plant.to ? shortDay(plant.due) : plant.from.slice(0, 7) === plant.to.slice(0, 7)
   ? Number(plant.from.slice(8)) + '–' + shortDay(plant.to) : shortDay(plant.from) + ' – ' + shortDay(plant.to);
+function accusativePlant(name) {
+  const words = String(name || '').trim().split(/\s+/);
+  if (!words[0]) return '';
+  const decline = (w, adj) => {
+    if (adj && /ая$/i.test(w)) return w.slice(0, -2) + (w.endsWith('АЯ') ? 'УЮ' : 'ую');
+    if (adj && /яя$/i.test(w)) return w.slice(0, -2) + (w.endsWith('ЯЯ') ? 'ЮЮ' : 'юю');
+    if (/а$/i.test(w)) return w.slice(0, -1) + (w.endsWith('А') ? 'У' : 'у');
+    if (/я$/i.test(w)) return w.slice(0, -1) + (w.endsWith('Я') ? 'Ю' : 'ю');
+    return w;
+  };
+  words[0] = decline(words[0], false);
+  if (words[1] && /^[А-ЯЁа-яё-]+(ая|яя)$/i.test(words[1])) words[1] = decline(words[1], true);
+  return words.join(' ');
+}
 
 export function connectPlants() {
   const sound = plantSounds();
   let host, state = null, species = null, phase = 'idle', loading = null, busy = false, selected = null;
-  let tab = 'care', part = 'face';
+  let tab = 'care', part = LOOK_PARTS[0][0];
+  const listeners = new Set();
+  const notify = () => { for (const fn of listeners) try { fn(); } catch {} };
   for (const id of ['plants', 'plant']) {
     const screen = document.createElement('section');
     screen.className = 'screen sub';
@@ -67,7 +84,7 @@ export function connectPlants() {
     const owner = host;
     const answer = await owner.request(op, args).catch(error => { throw Error(errors[error?.message] || 'Не сохранилось. Проверь связь и повтори'); });
     if (!owner.isCurrent()) throw Error('Войди в Flow ещё раз');
-    if (answer.plants) { state = answer; phase = 'ready'; const mine = wear && state.plants.find(plant => plant.id === wear.id); if (mine) Object.assign(mine, wear); }
+    if (answer.plants) { state = answer; phase = 'ready'; const mine = wear && state.plants.find(plant => plant.id === wear.id); if (mine) Object.assign(mine, wear); notify(); }
     return answer;
   }
   const card = () => $('.screen[data-s="plant"] .plstage');
@@ -105,7 +122,9 @@ export function connectPlants() {
   const late = plant => Math.max(0, -(until(plant) ?? 0));
   const droop = plant => plant.last ? Math.min(.8, plant.progress * .4 + late(plant) * .05).toFixed(2) : 0;
   const wilt = plant => late(plant) ? .62 * (1 - Math.exp(-late(plant) * .14)) : 0; // желтеют старые листья, растение остаётся узнаваемым
-  const picture = plant => plantArt({ ...plant, stage: stage(plant) }, mood(plant));
+  const picture = plant => MONSTERS_25D
+    ? `<img class="pl-art pl-25d" src="${plant25DUrl(plant.species, mood(plant), Number(droop(plant)), wilt(plant), (water(plant) ?? 30) / 100)}" alt="" draggable="false">`
+    : plantArt({ ...plant, stage: stage(plant) }, mood(plant));
   const speech = plant => {
     const left = until(plant);
     if (acting(plant)?.words) return acting(plant).words;
@@ -203,7 +222,7 @@ export function connectPlants() {
         <div class="plpath" role="list" aria-label="Уровни">${LEVEL_NAMES.map((_, i) => `<div role="listitem" class="${i + 1 > now ? 'later' : ''}${i + 1 === now ? ' now' : ''}${epicOf(i + 1) ? ' epic' : ''}"${i + 1 === now ? ' aria-current="step"' : ''}>${still(sample(plant.species, i + 1, isToon(plant.matter) ? { matter: plant.matter, need: plant.need, kind: plant.kind } : {}))}<b>${i + 1}</b><span>${esc2(formOf(plant, i + 1))}</span></div>`).join('')}</div>
         <div class="gap"></div>${moreList(moreRow(ic.leaf, 'За что даётся опыт', '', 'data-plant-rules'))}`;
     },
-    look: plant => sseg('plant-look', LOOK_PARTS, part) + `<div class="pllook">${lookPicker({ ...plant, stage: stage(plant) }, part)}</div>`,
+    look: plant => (LOOK_PARTS.length > 1 ? sseg('plant-look', LOOK_PARTS, part) : '') + `<div class="pllook">${lookPicker({ ...plant, stage: stage(plant) }, part)}</div>`,
   };
   const button = plant => `<button type="button" class="btn ${due(plant) ? 'main' : 'glass'} plwater" data-plant-water>${drop}<span><b>${plant.kind === 'air' ? 'Намочить' : 'Полить'}</b><small>${amount(plant.volume)}${plant.last && !due(plant) ? ' · ' + range(plant) : ''}</small></span></button>`;
   function body(plant) {
@@ -262,8 +281,8 @@ export function connectPlants() {
   const known = plant => late(plant) ? 'Срок был ' + shortDay(plant.due) : plant.last ? 'Полить ' + range(plant) : 'После первого полива';
 
   // ── Сцены: полив, награда, эволюция ──
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const motion = () => !reduced.matches && !document.hidden && !$('#phone.calm');
+  // По правилу Glow (DECISIONS 26.11): системный prefers-reduced-motion не отключает движение, только #phone.calm.
+  const motion = () => !document.hidden && !$('#phone.calm');
   const lively = () => foilWorks() && motion() && curId() === 'plant';
   // Возвращаем страницу к той же карточке. Звук и жест начинаются вместе, когда её уже видно.
   let rise = 0;
@@ -623,7 +642,7 @@ export function connectPlants() {
     const { dataset } = button, plant = current();
     if (skipClick && 'plantWater' in dataset) { skipClick = false; return; }
     if (event.isTrusted && button.matches('[data-plant],[data-plant-tap],[data-plant-pet],[data-plant-water],[data-plant-wet],[data-plant-care]')) sound.prepare();
-    if (dataset.plant) { selected = dataset.plant; tab = 'care'; go('plant'); }
+    if (dataset.plant) { SUBS.plant = 'more'; PARENT.plant = 'plants'; selected = dataset.plant; tab = 'care'; go('plant'); }
     else if ('plantRetry' in dataset) { phase = 'idle'; void load(); repaint(); }
     else if ('plantAdd' in dataset) void form();
     else if ('plantHome' in dataset) homeForm();
@@ -692,7 +711,7 @@ export function connectPlants() {
     let last = 0;
     const frame = now => {
       if (life !== lit || !grid.isConnected || curId() !== 'plants') return;
-      const still = reduced.matches || lightSlow() || Boolean($('#phone.calm'));
+      const still = lightSlow() || Boolean($('#phone.calm'));
       if (!document.hidden && (still || now - last > 40)) {
         const step = Math.min(.1, (now - last) / 1000);
         last = now;
@@ -710,12 +729,11 @@ export function connectPlants() {
     requestAnimationFrame(frame);
   }
   new MutationObserver(shine).observe(list, { childList: true, attributes: true, attributeFilter: ['class'] });
-  new MutationObserver(shine).observe($('#phone'), { attributes: true, attributeFilter: ['data-pal', 'class'] });
+  new MutationObserver(() => {
+    shine();
+    if ($('#phone.calm') && (rise || play)) { dismiss(); soon(); }
+  }).observe($('#phone'), { attributes: true, attributeFilter: ['data-pal', 'class'] });
   addEventListener('resize', shine);
-  reduced.addEventListener('change', shine);
-  reduced.addEventListener('change', () => {
-    if (reduced.matches && (rise || play)) { dismiss(); soon(); }
-  });
   // Второй участник мог полить, пока экран был закрыт.
   const openScreen = go;
   go = id => { openScreen(id); if (id !== 'plant') { shown = null; play = pour = null; } if (id === 'plants') { fillStills($('.screen[data-s="plants"]')); void load(); } };
@@ -724,6 +742,28 @@ export function connectPlants() {
     if (!document.hidden && ['plants', 'plant'].includes(curId())) void load().then(() => soon());
   });
 
+  const dueToday = () => {
+    if (!state?.plants?.length) return [];
+    return state.plants
+      .filter(due)
+      .sort((a, b) => (until(a) ?? 0) - (until(b) ?? 0) || a.name.localeCompare(b.name, 'ru'))
+      .map(plant => {
+        const left = until(plant);
+        const urgent = left !== null && left < 0;
+        const lvl = (water(plant) ?? 10) / 100;
+        return {
+          id: plant.id,
+          name: plant.name,
+          title: (plant.kind === 'air' ? 'Намочить ' : 'Полить ') + accusativePlant(plant.name),
+          subtitle: left === null ? 'Проверить грунт'
+            : urgent ? 'Ждёт ' + days(-left) + ' · ' + amount(plant.volume)
+            : 'Сегодня · ' + amount(plant.volume),
+          urgent,
+          img: plant25DUrl(plant.species, urgent ? 'thirst' : 'parched', urgent ? 0.65 : 0.42, urgent ? 0.50 : 0, lvl),
+        };
+      });
+  };
+
   return {
     status() {
       if (!state) return 'Общий список';
@@ -731,6 +771,20 @@ export function connectPlants() {
       if (now) return 'Проверить сегодня: ' + now;
       const next = Math.min(...state.plants.map(until));
       return state.plants.length ? next === 1 ? 'Полив завтра' : 'Полив через ' + days(next) : 'Общий список';
+    },
+    dueToday,
+    preload() { if (phase === 'idle') void load(); },
+    open(id, { fromPlan = false } = {}) {
+      SUBS.plant = fromPlan ? 'plan' : 'more';
+      PARENT.plant = fromPlan ? null : 'plants';
+      selected = id;
+      tab = 'care';
+      if (!state) void load();
+      go('plant');
+    },
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
     },
   };
 }
@@ -752,23 +806,26 @@ style.textContent = `
   .plain .pltile { background:linear-gradient(0deg,color-mix(in srgb,var(--a2) 34%,transparent),color-mix(in srgb,var(--a3) 78%,transparent)) 0 100%/100% max(var(--h),8%) no-repeat,rgba(255,255,255,.05); }
   #phone .pltile.due > .pltext small { color:var(--a4); }
   .plstill { display:block; background-repeat:no-repeat; background-position:50% 30%; background-size:132% auto; opacity:0; transition:opacity .3s; }
+  .plstill.pl25d { background-position:50% 62%; background-size:contain; }
   .plstill.on,.plstill:has(svg) { opacity:1; }
-  #phone .pltile .plmini { position:absolute; right:8px; bottom:6px; width:46px; height:54px; pointer-events:none; background-size:contain; background-position:50% 100%; filter:drop-shadow(0 3px 7px rgba(0,0,0,.45)); }
-  .plcard { --plate:rgba(29,29,54,.84); }
-  .plbar { position:relative; height:8px; border-radius:9px; overflow:hidden; background:rgba(255,255,255,.17); }
-  .plbar i { position:absolute; inset:0; border-radius:inherit; background:linear-gradient(90deg,#4f9dff,#7fe6ff); transform-origin:0 50%; transform:scaleX(var(--w)); transition:transform 1.5s .5s cubic-bezier(.2,.8,.2,1); }
-  .plbar.low i { background:linear-gradient(90deg,#ff8a5c,#ffc46b); transform:scaleX(max(var(--w),.045)); }
+  #phone .pltile .plmini { position:absolute; right:6px; bottom:4px; width:56px; height:58px; pointer-events:none; background-size:contain; background-position:50% 100%; filter:drop-shadow(0 4px 8px rgba(0,0,0,.5)); }
+  .plcard { --plate:rgba(12,13,20,.76); }
+  .plbar { position:relative; height:8px; border-radius:9px; overflow:hidden; background:rgba(255,255,255,.14); }
+  .plbar i { position:absolute; inset:0; border-radius:inherit; background:linear-gradient(90deg,var(--a2),var(--a3) 55%,var(--a4)); transform-origin:0 50%; transform:scaleX(var(--w)); transition:transform 1.5s .5s cubic-bezier(.2,.8,.2,1); }
+  .plbar.low i { background:linear-gradient(90deg,#ff6a4a,#ffc46b); transform:scaleX(max(var(--w),.045)); }
 
   .plstage { position:relative; display:grid; grid-template-columns:minmax(0,1fr); place-items:center; padding:2px 0 16px; perspective:1000px; touch-action:pan-y; }
-  .plcard { --tx:0; --ty:0; position:relative; width:${WIDTH}px; height:${HEIGHT}px; border-radius:38px; color:#fff; transform-style:preserve-3d; transform:rotateX(calc(var(--ty)*-9deg)) rotateY(calc(var(--tx)*14deg + var(--spin,0)*360deg)); }
+  .plcard { --tx:0; --ty:0; position:relative; width:${WIDTH}px; height:${HEIGHT}px; border-radius:38px; color:#fff; transform-style:preserve-3d; transform:rotateX(calc(var(--ty)*-11deg)) rotateY(calc(var(--tx)*17deg + var(--spin,0)*360deg)); }
   .plcard > * { position:relative; backface-visibility:hidden; -webkit-backface-visibility:hidden; }
-  .plstage::before { content:''; position:absolute; left:50%; top:-70px; bottom:-50px; width:560px; margin-left:-280px; pointer-events:none; background:radial-gradient(40% 40% at 40% 40%,color-mix(in srgb,var(--glow) 50%,transparent),transparent),radial-gradient(40% 40% at 60% 60%,rgba(150,70,255,.36),transparent); }
+  .plstage::before { content:''; position:absolute; left:50%; top:-70px; bottom:-50px; width:560px; margin-left:-280px; pointer-events:none; background:radial-gradient(40% 40% at 40% 40%,color-mix(in srgb,var(--a3) 42%,transparent),transparent),radial-gradient(40% 40% at 60% 60%,color-mix(in srgb,var(--a1) 38%,transparent),transparent); }
   .plcard > :is(.pledge,.plfoil,.plglare) { position:absolute; inset:0; border-radius:inherit; pointer-events:none; }
-  .pledge { background:linear-gradient(160deg,var(--e1),var(--e2) 40%,var(--e3) 75%,var(--e2)); transform:translateZ(-9px); box-shadow:0 24px 50px rgba(0,0,0,.5),0 0 70px color-mix(in srgb,var(--e2) 46%,transparent); }
+  .pledge { background:linear-gradient(160deg,color-mix(in srgb,var(--a3) 34%,#141520),#0b0c12 45%,color-mix(in srgb,var(--a1) 30%,#0c0d14)); transform:translateZ(-9px); box-shadow:0 24px 54px rgba(0,0,0,.62),0 0 56px color-mix(in srgb,var(--a2) 22%,transparent); }
   .pledge::before { content:''; position:absolute; inset:0; border-radius:inherit; background:inherit; filter:brightness(.8); transform:translateZ(4px); }
   .pledge { transform-style:preserve-3d; }
-  .plfoil { overflow:hidden; background:linear-gradient(145deg,var(--e1),#dcb8ff 34%,#9fe9ff 58%,var(--e2)); }
+  .plfoil { overflow:hidden; background:radial-gradient(85% 65% at 50% 38%,color-mix(in srgb,var(--a3) 18%,#12131d),#08080c 72%); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a3) 22%,rgba(255,255,255,.14)); }
   .plfilm { display:block; width:100%; height:100%; }
+  .pl-25d { width:100%; height:100%; object-fit:contain; object-position:50% 48%; filter:drop-shadow(0 12px 24px rgba(0,0,0,.55)); animation:pl-breathe 3.6s ease-in-out infinite; }
+  .pl-25d.pet { animation:pl-pet .7s; }
   .plcard > .plback { position:absolute; inset:0; display:grid; place-items:center; border-radius:inherit; overflow:hidden; transform:rotateY(180deg) translateZ(10px); color:rgba(255,255,255,.9); background:radial-gradient(60% 44% at 50% 50%,color-mix(in srgb,var(--e2) 80%,#fff),transparent),repeating-linear-gradient(118deg,#ff9ad8 0,#b9a2ff 14%,#7fe9ff 27%,var(--e1) 38%,var(--e2) 50%,#ff9ad8 62%); box-shadow:inset 0 0 0 10px rgba(29,29,54,.84),inset 0 0 0 11px rgba(255,255,255,.6); }
   .plback svg { width:120px; height:120px; filter:drop-shadow(0 6px 18px rgba(20,8,70,.5)); }
   .pllevel { position:absolute!important; left:10px; top:10px; z-index:1; display:grid; place-content:center; justify-items:center; width:50px; height:50px; border-radius:50%; background:var(--plate); transform:translateZ(22px); }
@@ -790,7 +847,7 @@ style.textContent = `
   .plhp .plbar { height:10px; }
   .plhp b { font-size:15.5px; font-weight:700; font-variant-numeric:tabular-nums; }
   .plcard > .plglare { overflow:hidden; transform:translateZ(17px); }
-  .plglare::before { content:''; position:absolute; inset:-60%; background:linear-gradient(112deg,transparent 42%,rgba(255,255,255,.34) 49%,rgba(255,255,255,.08) 53%,transparent 60%); transform:translate(calc(var(--tx)*46%),calc(var(--ty)*20%)); opacity:calc(.25 + max(var(--tx),0 - var(--tx))*.75); }
+  .plglare::before { content:''; position:absolute; inset:-60%; background:linear-gradient(112deg,transparent 38%,rgba(168,240,255,.18) 45%,rgba(255,255,255,.38) 49%,rgba(255,152,220,.20) 53%,rgba(255,222,130,.14) 56%,transparent 62%); transform:translate(calc(var(--tx)*48%),calc(var(--ty)*22%)); opacity:calc(.28 + max(var(--tx),0 - var(--tx))*.72); }
 
   .plbody { position:relative; z-index:1; display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
   .plbody .syseg { margin:0; }
@@ -865,7 +922,7 @@ style.textContent = `
   .plmove.pet { grid-column:1/-1; }
   .plmove.pet .ic { color:var(--a4); background:color-mix(in srgb,var(--a3) 24%,transparent); }
 
-  .plcard.epic .plfoil { overflow:visible; background:none; }
+  .plcard.epic .plfoil { overflow:hidden; }
   .plstars.epic { padding:8px 12px; font-size:12.5px; font-weight:700; line-height:1; color:#0d0d1e; background:linear-gradient(100deg,#fff,var(--aura) 55%,#fff) 0/220% 100%; box-shadow:0 0 18px color-mix(in srgb,var(--aura) 60%,transparent); animation:pl-sheen 3.4s linear infinite; }
   .plcard.epic ~ .plgains { --edge:var(--aura); }
   .plgains { position:absolute; left:12px; right:12px; top:62px; z-index:5; display:flex; flex-wrap:wrap; justify-content:center; gap:6px; pointer-events:none; }
@@ -960,7 +1017,38 @@ style.textContent = `
   .more-form .plcheck input { appearance:none; flex:none; width:46px; height:28px; margin:0; border-radius:999px; cursor:pointer; background:radial-gradient(circle at 14px 50%,#fff 10px,transparent 10.6px) rgba(255,255,255,.14); }
   .more-form .plcheck input:checked { background:radial-gradient(circle at 32px 50%,#fff 10px,transparent 10.6px) var(--a3); }
   .more-form .plcheck input:focus-visible { outline:2px solid var(--a4); outline-offset:2px; }
+  /* ── Растения в карточке повестки «Плана» (.agc) ── */
+  .agc.has-plant-buddy { min-height:122px; overflow:hidden; }
+  .agc.has-plant-buddy .ag-plant { padding-right:96px; }
+  .agc.has-plant-buddy.one-plant .ev:last-of-type { padding-right:94px; }
+  .ag-plant { position:relative; display:grid; grid-template-columns:42px 50px 1fr; align-items:center; width:100%; padding:11px 12px 11px 0; border:0; border-radius:20px; background:none; color:var(--text); font:inherit; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; transition:background .25s,opacity .25s; }
+  .ag-plant:hover { background:rgba(255,255,255,.04); }
+  .ag-plant:active { opacity:.76; }
+  .ag-plant:focus-visible { outline:none; box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--a3) 65%,transparent); }
+  .ag-pchk { justify-self:center; width:26px; height:26px; border-radius:50%; display:grid; place-items:center; position:relative; z-index:1; background:var(--ink); color:#8de2ff; box-shadow:inset 0 0 0 1.5px rgba(141,226,255,.72),0 0 12px rgba(102,202,255,.28); }
+  .ag-plant.urgent .ag-pchk { color:var(--a4); box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--a3) 86%,transparent),0 0 14px color-mix(in srgb,var(--a3) 38%,transparent); }
+  .ag-pchk svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .ag-ptag { font-size:12.5px; font-weight:600; color:var(--muted); }
+  .ag-plant.urgent .ag-ptag { color:var(--a4); }
+  .ag-ptxt { display:block; min-width:0; overflow-wrap:anywhere; }
+  .ag-ptxt b { display:block; font-size:15.5px; font-weight:600; line-height:1.25; color:var(--text); }
+  .ag-ptxt small { display:block; margin-top:1px; font-size:12.5px; color:var(--faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ag-plant.urgent .ag-ptxt small { color:color-mix(in srgb,var(--a4) 76%,var(--muted)); }
+
+  .agc-plant-buddy { position:absolute; right:6px; bottom:2px; z-index:3; width:90px; height:90px; padding:0; border:0; background:none; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .agc-plant-buddy::before { content:''; position:absolute; inset:6px -4px -8px; background:radial-gradient(ellipse 68% 58% at 52% 72%,rgba(141,226,255,.18),transparent 66%); pointer-events:none; }
+  .agc-plant-buddy.urgent::before { background:radial-gradient(ellipse 70% 60% at 52% 72%,color-mix(in srgb,var(--a3) 28%,transparent),transparent 66%); }
+  .agc-plant-buddy img { position:relative; display:block; width:100%; height:100%; object-fit:contain; object-position:50% 100%; filter:drop-shadow(0 6px 12px rgba(0,0,0,.62)); transform-origin:50% 92%; animation:agc-plant-sigh 3.8s ease-in-out infinite; pointer-events:none; }
+  .agc-plant-buddy:active img { transform:scale(.93); }
+  .agc-plant-buddy:focus-visible { outline:2px solid var(--a4); outline-offset:2px; border-radius:20px; }
+  .agc-plant-more { position:absolute; right:4px; top:6px; padding:2px 6px; border-radius:99px; background:rgba(16,15,24,.84); box-shadow:inset 0 0 0 1px rgba(255,255,255,.18); color:var(--a4); font-size:11px; font-weight:700; line-height:1.2; font-variant-numeric:tabular-nums; pointer-events:none; }
+  @keyframes agc-plant-sigh {
+    0%,100% { transform:translateY(0) rotate(-1.6deg) scale(1,1); }
+    48% { transform:translateY(1.5px) rotate(1.4deg) scale(1.025,.97); }
+  }
+  .calm :is(.pl-leaf,.pl-eye,.pl-art,.pl-body,.plstars.epic,.plstage,.plgains span,.plburst span,.agc-plant-buddy img) { animation:none!important; transition:none!important; }
+  .calm .plbar i { transition:none; }
+  .calm .plburst { display:none; }
   @media (min-width:800px) { .screen[data-s="plant"] .plbody { max-width:560px; margin-inline:auto; } }
-  @media (prefers-reduced-motion:reduce) { .pl-leaf,.pl-eye,.pl-art,.pl-body,.plstars.epic,.plstage.quake { animation:none!important; transition:none!important; } .plbar i { transition:none; } .plgains span { animation:none; } .plburst { display:none; } }
 `;
 document.head.append(style);

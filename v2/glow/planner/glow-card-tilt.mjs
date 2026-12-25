@@ -3,7 +3,6 @@ import { attitude, lean } from './glow-background-tilt.mjs';
 // Карточка поворачивается вслед за телефоном, пальцем или мышью. Стили читают --tx и --ty от −1 до 1.
 const sensor = window.DeviceOrientationEvent;
 const asks = typeof sensor?.requestPermission === 'function';
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let answered = false;
 
 /** Карточка сама медленно покачивается; датчик, палец и мышь складываются с этим движением.
@@ -13,7 +12,8 @@ let answered = false;
 export function tiltCard(stage, card, { paint = () => {}, turns = 0 } = {}) {
   let drift = [0, 0], lean_ = null, neutral = null, frame = 0, timer = 0, held = false, x = 0, y = 0, goalX = 0, goalY = 0, lastTime = 0, lastPaint = 0, clock = 0, sway = 0, spin = turns, rest = 0, grip = null, turned = false;
   const screen_ = card.closest('.screen');
-  const still = () => reduced.matches || document.hidden || !!document.querySelector('#phone.calm');
+  // По правилу Glow (DECISIONS 26.11): системный prefers-reduced-motion не отключает движение, только #phone.calm.
+  const still = () => document.hidden || !!document.querySelector('#phone.calm');
   const away = () => still() || (screen_ && !screen_.classList.contains('on'));
   function draw(time) {
     frame = 0;
@@ -47,13 +47,13 @@ export function tiltCard(stage, card, { paint = () => {}, turns = 0 } = {}) {
       card.style.setProperty('--spin', spin.toFixed(4));
       paint(angleX, angleY, spin, time);
     }
-    if (done) timer = setTimeout(wake, 500);
+    if (done) timer = setTimeout(wake, still() ? 500 : 80);
     else frame = requestAnimationFrame(draw);
   }
   function wake() {
     clearTimeout(timer);
     if (!card.isConnected) { stop(); return; }
-    if (away()) timer = setTimeout(wake, 500);
+    if (away()) timer = setTimeout(wake, still() ? 500 : 80);
     else if (!frame) { lastTime = 0; frame = requestAnimationFrame(draw); }
   }
   function aim(nextX, nextY) {
@@ -124,7 +124,7 @@ export function tiltCard(stage, card, { paint = () => {}, turns = 0 } = {}) {
     listen();
     // iPhone отдаёт датчик только после касания и вопроса системы. Спрашиваем один раз за запуск.
     if (asks) stage.addEventListener('click', () => {
-      if (answered || reduced.matches) return;
+      if (answered || still()) return;
       answered = true;
       sensor.requestPermission().catch(() => {});
     });

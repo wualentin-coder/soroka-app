@@ -4,6 +4,10 @@ import { softwareGL } from './glow-plants-light.mjs';
 import { FACES, MATTERS, SHAPES, GLASS, STRIDE, plantModel } from './glow-plant-model.mjs';
 import { toonModel } from './glow-plant-toon.mjs';
 import { isToon } from './glow-plants-toon.mjs';
+import { evolve25D, hold25D, mount25D, pet25D, plant25DUrl, pour25D, release25D, staging25D, stop25D, water25D, works25D } from './glow-plant-25d.mjs';
+
+// Новые живые 2.5D-монстрики включены по умолчанию; прежний 3D/рисованный рендер сохранён ниже без удаления.
+export const MONSTERS_25D = true;
 
 // Карточка растения одним холстом: голографическая рамка, в ней окно в коробочку, внутри объёмное растение.
 // Взгляд поворачивается вместе с карточкой, поэтому края окна закрывают растение, а стены видны сбоку.
@@ -623,20 +627,21 @@ function create() {
 const ready = () => (foil ??= create() || false);
 const seedOf = text => [...text].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) % 997, 7) / 100;
 export const foilLook = (plant, element, tier, droop, mood, level = droop ? 0 : .7, wilt = droop) => ({ wilt, level: Math.max(0, Math.min(1, level)), id: plant.id, plant, element, tier, droop, mood, fade: wilt * .45, seed: seedOf(plant.id), ring: plant.species_name, frame: 'card' });
-export const foilWorks = () => !!ready();
+export const foilWorks = () => MONSTERS_25D ? works25D() : !!ready();
 /** Сцена полива. tell получает 'come', 'drink' (пора показать новый запас воды), 'joy' и 'end'. Без движения сразу итог. */
-export const waterFoil = tell => { if (foil?.busy) foil.water(tell); else { tell('drink'); tell('end'); } };
+export const waterFoil = tell => { if (MONSTERS_25D) { water25D(tell); return; } if (foil?.busy) foil.water(tell); else { tell('drink'); tell('end'); } };
 /** Полив с удержанием: струя льётся до releaseFoil. pourFoil ведёт уровень воды в горшке. */
-export const holdFoil = tell => { if (foil?.busy) { foil.water(tell, true); return true; } return false; };
-export const releaseFoil = () => foil && foil.release();
-export const pourFoil = value => foil && foil.pour(value);
+export const holdFoil = tell => MONSTERS_25D ? hold25D(tell) : (foil?.busy ? (foil.water(tell, true), true) : false);
+export const releaseFoil = () => MONSTERS_25D ? release25D() : (foil && foil.release());
+export const pourFoil = value => MONSTERS_25D ? pour25D(value) : (foil && foil.pour(value));
 /** Сцена эволюции. tell получает 'come', 'change' (пора показать новый облик) и 'end'. */
-export const evolveFoil = (tell, next) => { if (foil?.busy) foil.evolve(tell, next); else { tell('change'); tell('end'); } };
-export const foilStaging = () => !!foil?.staging;
-export const petFoil = kind => foil && foil.pet(kind);
-export const stopFoil = () => foil && foil.stop();
+export const evolveFoil = (tell, next) => { if (MONSTERS_25D) { evolve25D(tell, next); return; } if (foil?.busy) foil.evolve(tell, next); else { tell('change'); tell('end'); } };
+export const foilStaging = () => MONSTERS_25D ? staging25D() : !!foil?.staging;
+export const petFoil = kind => MONSTERS_25D ? pet25D(kind) : (foil && foil.pet(kind));
+export const stopFoil = () => MONSTERS_25D ? stop25D() : (foil && foil.stop());
 /** Ставит живой холст в карточку и возвращает перерисовку под новый наклон. */
 export function mountFoil(place, look) {
+  if (MONSTERS_25D) return mount25D(place, look);
   if (!ready()) return () => {};
   const same = foil.look?.id === look.id && foil.look.frame === look.frame;
   foil.wear(look, same);
@@ -649,6 +654,7 @@ const stills = new Map();
 const stillKey = card => [card.id, card.plant.stage, card.plant.species, card.plant.clay, card.plant.face, card.plant.tint, card.plant.scene, card.plant.shape, card.plant.matter, card.wilt, card.element, card.tier, card.droop, card.mood, card.level.toFixed(2)].join('|');
 /** Растение без комнаты, обрезанное по силуэту и стоящее на нижнем крае. Модель сразу забывается: десяток больших растений в памяти телефону тяжёл. */
 export function foilMini(card, side = 216) {
+  if (MONSTERS_25D) return plant25DUrl(card.plant?.species, card.mood, card.droop, card.wilt, card.level);
   if (!ready()) return '';
   const before = foil.look, place = foil.canvas.isConnected;
   foil.wear({ ...card, ring: '', frame: 'mini' });
@@ -672,8 +678,9 @@ export function foilMini(card, side = 216) {
   if (before && place) { foil.wear(before); foil.draw(); }
   return url;
 }
-export const stillReady = card => stills.get(stillKey(card)) || '';
+export const stillReady = card => MONSTERS_25D ? plant25DUrl(card.plant?.species, card.mood, card.droop, card.wilt, card.level) : (stills.get(stillKey(card)) || '');
 export function foilStill(card) {
+  if (MONSTERS_25D) return plant25DUrl(card.plant?.species, card.mood, card.droop, card.wilt, card.level);
   const key = stillKey(card);
   if (stills.has(key)) return stills.get(key);
   if (!ready()) return '';

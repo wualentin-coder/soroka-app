@@ -30,6 +30,7 @@ const dateKey = date => [date.getFullYear(), date.getMonth() + 1, date.getDate()
 let state = null;
 let lastAdoptedJson = '';
 let openMetric;
+let plants = null;
 let runtime = null;
 let assistant = null;
 let busy = false;
@@ -747,6 +748,63 @@ placeNow = (screen, animate = false) => {
   }
 };
 
+const PLAN_DROP_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c3.8 4.3 6 7.3 6 10.3a6 6 0 0 1-12 0c0-3 2.2-6 6-10.3Z"/></svg>';
+
+function renderPlanPlants(screen) {
+  const agc = $('.agc', screen);
+  if (!agc) return;
+  for (const old of $$('.ag-plant, .agc-plant-buddy', agc)) old.remove();
+  const synthList = $('.ag-plant-list', agc);
+  if (synthList && !$('.ev', synthList)) synthList.remove();
+  agc.classList.remove('has-plant-buddy', 'one-plant');
+
+  if (!same(S.sel, TODAY) || !plants) return;
+  const due = plants.dueToday();
+  if (!due.length) return;
+
+  let agenda = $('#agenda', agc);
+  if (!agenda) {
+    agenda = document.createElement('div');
+    agenda.className = 'list ag-plant-list';
+    agenda.id = 'agenda';
+    agenda.innerHTML = '<i class="rail"></i>';
+    agc.append(agenda);
+  }
+
+  const visible = due.length > 3 ? due.slice(0, 2) : due;
+  const extra = due.length - visible.length;
+  const rowsHtml = visible.map(item => `
+    <button type="button" class="ag-plant${item.urgent ? ' urgent' : ''}" data-plan-plant="${esc2(item.id)}">
+      <span class="ag-pchk" aria-hidden="true">${PLAN_DROP_SVG}</span>
+      <span class="ag-ptag">${item.urgent ? 'Пора' : 'Уход'}</span>
+      <span class="ag-ptxt"><b>${esc2(item.title)}</b><small>${esc2(item.subtitle)}</small></span>
+    </button>`).join('') + (extra > 0 ? `
+    <button type="button" class="ag-plant urgent" data-plan-plant="__all__">
+      <span class="ag-pchk" aria-hidden="true">${PLAN_DROP_SVG}</span>
+      <span class="ag-ptag">Ещё</span>
+      <span class="ag-ptxt"><b>Ещё ${extra} ${fnPl(extra, 'растение', 'растения', 'растений')}</b><small>Открыть все растения</small></span>
+    </button>` : '');
+  agenda.insertAdjacentHTML('beforeend', rowsHtml);
+
+  const lead = due[0];
+  agc.insertAdjacentHTML('beforeend', `
+    <button type="button" class="agc-plant-buddy${lead.urgent ? ' urgent' : ''}" data-plan-plant="${esc2(lead.id)}" aria-label="${esc2(lead.title)}">
+      <img src="${esc2(lead.img)}" alt="" draggable="false">
+      ${due.length > 1 ? `<span class="agc-plant-more" aria-hidden="true">+${due.length - 1}</span>` : ''}
+    </button>`);
+  agc.classList.add('has-plant-buddy');
+  if (visible.length + (extra > 0 ? 1 : 0) === 1) agc.classList.add('one-plant');
+
+  for (const button of $$('[data-plan-plant]', agc)) {
+    button.onclick = event => {
+      event.stopPropagation();
+      const target = button.dataset.planPlant;
+      if (target === '__all__') go('plants');
+      else plants.open(target, { fromPlan: true });
+    };
+  }
+}
+
 bindBody = screen => {
   demoBindBody(screen);
   for (const button of $$('[data-tk]', screen)) {
@@ -796,6 +854,7 @@ bindBody = screen => {
     };
     bindEntryActions(row, kind, record);
   }
+  renderPlanPlants(screen);
 };
 
 bindTaskList = (screen, box, rebuild) => {
@@ -961,7 +1020,12 @@ try {
   const secure = connectMoreSecure();
   const pc = connectMorePc();
   const connections = connectMoreConnections();
-  const plants = connectPlants();
+  plants = connectPlants();
+  plants.subscribe(() => {
+    const planScreen = $('.screen[data-s="plan"]');
+    if (planScreen) renderPlanPlants(planScreen);
+    window.glowMarkTabsDirty?.(['plan']);
+  });
   connectMoreSettings({ snapshot: () => state, write, refresh: () => runtime.load(),
     hasPending: () => runtime.hasPending, retryPending: () => write(null, 'recover-pending'), secure, pc });
   const originalMore = R.more;
@@ -1071,6 +1135,7 @@ try {
   openInitialRoute();
   booting = false;
   root.dataset.glowPlan = 'ready';
+  if (!showingCachedPlan) plants.preload();
   void assistantReady?.then(() => assistant?.ready());
   if (!showingCachedPlan) setTimeout(() => { if (!showingCachedPlan) void loadOnlineModules(); }, 600);
 } catch (error) {
