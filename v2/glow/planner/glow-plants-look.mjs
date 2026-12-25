@@ -7,6 +7,8 @@ import { glassMatter, isLive, isToon, potOf, toonMatter } from './glow-plants-to
 const jobs = new Map(), waiting = [];
 let serial = 0, timer = 0;
 const css = url => `url(${url})`;
+// Тень под фигуркой нарисована: живая тень фильтром дорога для телефона.
+const standing = url => css(url) + ',radial-gradient(closest-side,rgba(0,0,0,.55),transparent)';
 const wanted = new IntersectionObserver(list => {
   for (const { target, isIntersecting } of list) if (isIntersecting) { wanted.unobserve(target); waiting.push(target); }
   drain();
@@ -18,7 +20,7 @@ function drain() {
     if (foilStaging()) { setTimeout(drain, 400); return; }
     const place = waiting.shift(), look = jobs.get(place.dataset.still);
     jobs.delete(place.dataset.still);
-    if (place.isConnected && look?.mini) { const url = foilMini(look); if (url) { keepMini(look, url); place.style.backgroundImage = css(url); place.classList.add('on'); } }
+    if (place.isConnected && look?.mini) { const url = foilMini(look); if (url) { keepMini(look, url); place.style.backgroundImage = standing(url); place.classList.add('on'); } }
     else if (place.isConnected && look) { place.style.backgroundImage = css(foilStill(look)); place.classList.add('on'); }
     drain();
   }, jobs.get(waiting[0].dataset.still)?.mini ? 140 : 30);
@@ -54,11 +56,11 @@ export function portrait(plant, ...state) {
 export function mini(look) {
   if (isLive(look.plant.matter)) {
     const url = plant25DUrl(look.plant?.species, look.mood, look.droop, look.wilt, look.level);
-    return `<i class="plstill plmini pl25d on" aria-hidden="true" style="background-image:${css(url)}"></i>`;
+    return `<i class="plstill plmini pl25d on" aria-hidden="true" style="background-image:${standing(url)}"></i>`;
   }
   if (!foilWorks(look.plant.matter)) return `<i class="plstill plmini" aria-hidden="true">${plantArt(look.plant, look.mood)}</i>`;
-  const { species, stage, face, shape, matter, tint, scene } = look.plant, key = ['1', species, stage, face, shape, matter, tint, scene, look.droop, look.wilt, look.mood].join('|'), known = minis[look.id];
-  if (known?.[0] === key) return `<i class="plstill plmini on" aria-hidden="true" style="background-image:${css(known[1])}"></i>`;
+  const { species, stage, face, shape, matter, tint, scene } = look.plant, key = ['2', species, stage, face, shape, matter, tint, scene, look.droop, look.wilt, look.mood].join('|'), known = minis[look.id];
+  if (known?.[0] === key) return `<i class="plstill plmini on" aria-hidden="true" style="background-image:${standing(known[1])}"></i>`;
   jobs.set(String(++serial), { ...look, mini: key });
   return `<i class="plstill plmini" aria-hidden="true" data-still="${serial}"></i>`;
 }

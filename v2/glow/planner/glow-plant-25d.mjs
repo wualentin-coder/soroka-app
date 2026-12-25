@@ -6,7 +6,7 @@ import { epicOf } from './glow-plants-epic.mjs';
 // — собственный 60fps цикл анимации (дыхание, взгляды, моргание, залупленный «Нежится», хрустальный полив),
 // — голографическая фольга (перелив, микро-глиттер, фаска окна, блик стекла),
 // — параллакс: стены, монстрик, его тень, отражение в полу и пылинки пересекаются одним лучом взгляда, каждый на своей глубине,
-//   объём самого монстрика добавляет 24-шаговая карта глубины,
+//   объём самого монстрика добавляет карта глубины,
 // — повадки (ACTS): прыжок, выглядывание, танец, сон, чих, светлячок; ответы на касания, уход, ветер и встряску.
 export const WIDTH = 348, HEIGHT = 424;
 
@@ -265,13 +265,18 @@ void computeMorphUvs(vec2 uv, out vec2 uvA, out vec2 uvB) {
   uvB = clamp(uv - f2B * invT, 0.002, 0.998);
 }
 
+// Без перехода между выражениями хватает одной картинки.
 float sampleDepth(vec2 uv) {
+  if (uMix < 0.001) return texture2D(uDepthA, clamp(uv, 0.002, 0.998)).r;
+  if (uMix > 0.999) return texture2D(uDepthB, clamp(uv, 0.002, 0.998)).r;
   vec2 uvA, uvB;
   computeMorphUvs(uv, uvA, uvB);
   return mix(texture2D(uDepthA, uvA).r, texture2D(uDepthB, uvB).r, uMix);
 }
 
 vec4 sampleStateColor(vec2 uv) {
+  if (uMix < 0.001) return texture2D(uColorA, clamp(uv, 0.002, 0.998));
+  if (uMix > 0.999) return texture2D(uColorB, clamp(uv, 0.002, 0.998));
   vec2 uvA, uvB;
   computeMorphUvs(uv, uvA, uvB);
   vec4 ca = texture2D(uColorA, uvA);
@@ -345,11 +350,12 @@ vec2 applyLive2DRig(vec2 uv) {
   return w;
 }
 
-// 24-шаговый parallax occlusion mapping по карте глубины для осязаемого 3D-объёма монстрика
+// Parallax occlusion mapping по карте глубины для осязаемого 3D-объёма монстрика.
+// Шаг чуть больше точки карты глубины: при полном наклоне их 24, у почти прямой карточки достаточно нескольких.
 vec2 depthParallax(vec2 baseUv, vec2 tilt) {
   vec2 maxShift = tilt * vec2(-0.090, 0.066) * uParallax;
-  const int STEPS = 24;
-  float stepD = 1.0 / float(STEPS);
+  float steps = clamp(ceil(length(maxShift) * 205.0), 4.0, 24.0);
+  float stepD = 1.0 / steps;
   vec2 deltaUv = maxShift * stepD;
 
   vec2 curUv = baseUv + maxShift * 0.46;
@@ -358,8 +364,8 @@ vec2 depthParallax(vec2 baseUv, vec2 tilt) {
   vec2 prevUv = curUv;
   float prevDiff = curLayer - mapDepth;
 
-  for (int i = 0; i < STEPS; i++) {
-    if (curLayer <= mapDepth) break;
+  for (int i = 0; i < 24; i++) {
+    if (curLayer <= mapDepth || float(i) >= steps) break;
     prevUv = curUv;
     prevDiff = curLayer - mapDepth;
     curUv -= deltaUv;
@@ -521,7 +527,11 @@ void main() {
   vec4 st = sampleStateColor(uv);
   float alpha = st.a * inBounds * uReady;
   vec3 cCol = st.rgb;
+  vec3 N = vec3(0.0, 0.0, 1.0);
+  float fres = 0.0;
 
+  // Три четверти окна — пустая комната: свет, вода и блики считаются только там, где есть сам монстрик.
+  if (alpha > 0.002) {
   // Естественное моргание
   if (uBlink > 0.01 && uHappy < 0.25 && uSleep < 0.25 && alpha > 0.01) {
     float eL = length((uv - vec2(0.431, 0.604)) / vec2(0.034, 0.036));
@@ -539,9 +549,9 @@ void main() {
   float dR = sampleDepth(uv + vec2(texel.x, 0.0));
   float dU = sampleDepth(uv - vec2(0.0, texel.y));
   float dD = sampleDepth(uv + vec2(0.0, texel.y));
-  vec3 N = normalize(vec3((dL - dR) * 2.5, (dD - dU) * 2.5, 0.42));
+  N = normalize(vec3((dL - dR) * 2.5, (dD - dU) * 2.5, 0.42));
   vec3 V = normalize(vec3(uTilt.x * 0.68, -uTilt.y * 0.55, 1.0));
-  float fres = pow(1.0 - max(0.0, dot(N, V)), 2.3);
+  fres = pow(1.0 - max(0.0, dot(N, V)), 2.3);
 
   // ── ФИЗИЧЕСКАЯ ВОДА И ПЛЕСКАЮЩИЙСЯ МЕНИСК ВНУТРИ МАТОВОГО СТЕКЛЯННОГО ГОРШКА ──
   float hw = potHalfWidth(uv.y);
@@ -675,6 +685,7 @@ void main() {
     float waveY = mix(0.54, 0.12, wPhase);
     float wave = exp(-pow((uv.y - waveY) * 8.5, 2.0)) * smoothstep(0.55, 0.45, uv.y) * alpha * wFade;
     cCol += mix(uA3, uA4, 0.60) * wave * (uPulse * 0.18 + uPour * 0.20);
+  }
   }
 
   // Светлячок освещает ту сторону, у которой летит: спереди сам горшок, сзади только контур листьев.
@@ -813,16 +824,19 @@ function makeSpring(k, d, init = 0) {
   };
 }
 
-function makeProgram(gl, vsSrc, fsSrc) {
-  const vs = gl.createShader(gl.VERTEX_SHADER);
-  gl.shaderSource(vs, vsSrc); gl.compileShader(vs);
-  if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS)) { console.warn('plant25d VS', gl.getShaderInfoLog(vs)); return null; }
-  const fs = gl.createShader(gl.FRAGMENT_SHADER);
-  gl.shaderSource(fs, fsSrc); gl.compileShader(fs);
-  if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) { console.warn('plant25d FS', gl.getShaderInfoLog(fs)); return null; }
+/** Только отдаёт шейдеры видеокарте. Вопрос о результате ждёт конца сборки, поэтому он отдельно. */
+function sendProgram(gl) {
   const prog = gl.createProgram();
-  gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+  const parts = [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]].map(([type, source]) => {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source); gl.compileShader(shader); gl.attachShader(prog, shader);
+    return shader;
+  });
+  gl.linkProgram(prog);
+  return { prog, parts };
+}
+function readProgram(gl, { prog, parts }) {
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.warn('plant25d', ...parts.map(part => gl.getShaderInfoLog(part))); return null; }
   const u = {};
   const n = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
   for (let i = 0; i < n; i++) { const info = gl.getActiveUniform(prog, i); u[info.name] = gl.getUniformLocation(prog, info.name); }
@@ -840,35 +854,57 @@ function createSolidTex(gl, r, g, b, a) {
   return tex;
 }
 
+// Chromium распаковывает картинку в стороне от отрисовки. Остальные браузеры понимают прозрачность в ImageBitmap по-разному.
+const aside = typeof createImageBitmap === 'function' && /Chrom(e|ium)\//.test(navigator.userAgent);
+async function loadPicture(url) {
+  if (aside) try {
+    const answer = await fetch(url);
+    if (answer.ok) return await createImageBitmap(await answer.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  } catch { /* прочитается обычной картинкой */ }
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = () => reject(new Error('load failed: ' + url)); img.src = url; });
+  return img;
+}
+// В видеокарту уходит по одной картинке за кадр, чтобы карточка открывалась без остановки.
+let turnOf = Promise.resolve();
+const nextFrame = () => new Promise(resolve => { let done = false; const go = () => { if (!done) { done = true; resolve(); } }; requestAnimationFrame(go); setTimeout(go, 60); });
 function loadTexture(gl, url) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      if (gl.isContextLost()) { reject(new Error('context lost')); return; }
-      const tex = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-      resolve(tex);
-    };
-    img.onerror = () => reject(new Error('load failed: ' + url));
-    img.src = url;
+  const picture = loadPicture(url);
+  picture.catch(() => {});
+  return turnOf = turnOf.catch(() => {}).then(async () => {
+    const img = await picture;
+    await nextFrame();
+    if (gl.isContextLost()) throw new Error('context lost');
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    img.close?.();
+    return tex;
   });
 }
 
-let engine;
+let engine, early;
 
-function create25D() {
+function begin25D() {
   const canvas = document.createElement('canvas');
   canvas.className = 'plfilm';
+  // Рисуется один прямоугольник во весь холст, поэтому сглаживать края нечему.
+  const gl = canvas.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+  return gl && { canvas, gl, program: sendProgram(gl) };
+}
 
-  const gl = canvas.getContext('webgl', { alpha: false, antialias: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
-  if (!gl) return null;
+function create25D() {
+  const start = early || begin25D();
+  early = null;
+  if (!start) return null;
+  const { canvas, gl } = start;
+  let program = start.program;
   // Наш 2.5D-шейдер — всего один прямоугольник из 2 треугольников, поэтому работает даже на software WebGL (просто в 1× DPR).
   const isSoft = softwareGL(gl);
   const dense = isSoft ? 1.0 : Math.min(2.5, Math.max(2, devicePixelRatio || 1));
@@ -879,7 +915,8 @@ function create25D() {
   const packs = new Map();
 
   function prepare() {
-    shader = makeProgram(gl, VS, FS);
+    shader = readProgram(gl, program || sendProgram(gl));
+    program = null;
     if (!shader) return false;
     quad = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, quad);
@@ -895,11 +932,10 @@ function create25D() {
   let currentLook = null;
   let activeSpecies = '';
   let activePack = null;
-  let loadSeq = 0;
   let sceneStyle = readSceneStyle('');
   let paletteAt = 0;
 
-  let clock = 0, slow = 0.02, thin = 1;
+  let clock = 0, slow = 0.017, thin = 1;
   let poseX = 0, poseY = 0, poseSpin = 0;
   let rafId = 0, rafPrev = 0;
 
@@ -1110,27 +1146,31 @@ function create25D() {
       return;
     }
     const base = `${ASSET_ROOT}${spKey}`;
-    const entry = { id: spKey, ready: false, colorMap: {}, depthMap: {}, flowLookup: new Map(), defaultFlow: blankFlow };
+    const { mood, droop, wilt, level } = currentLook || {}, first = stateKeyFor(mood, droop, wilt, level);
+    const entry = { id: spKey, ready: false, full: false, first, colorMap: {}, depthMap: {}, flowLookup: new Map(), defaultFlow: blankFlow };
     packs.set(spKey, entry);
-    const seq = ++loadSeq;
-    Promise.all([
-      Promise.all(ALL_KEYS.map(k => loadTexture(gl, `${base}/state-${k}.webp`))),
-      Promise.all(ALL_KEYS.map(k => loadTexture(gl, `${base}/depth-${k}.png`))),
-      Promise.all(ALL_PAIRS.map(([a, b]) => loadTexture(gl, `${base}/flow-${a}-${b}.png`))),
-    ]).then(([colors, depths, flows]) => {
-      ALL_KEYS.forEach((k, i) => { entry.colorMap[k] = colors[i]; entry.depthMap[k] = depths[i]; });
-      ALL_PAIRS.forEach(([a, b], i) => {
-        entry.flowLookup.set(`${a}:${b}`, { tex: flows[i], swap: 0.0 });
-        entry.flowLookup.set(`${b}:${a}`, { tex: flows[i], swap: 1.0 });
-      });
-      entry.defaultFlow = flows[0] || blankFlow;
+    const state = async k => {
+      const [color, depth] = await Promise.all([loadTexture(gl, `${base}/state-${k}.webp`), loadTexture(gl, `${base}/depth-${k}.png`)]);
+      entry.colorMap[k] = color; entry.depthMap[k] = depth;
+    };
+    const flow = async ([a, b]) => {
+      const tex = await loadTexture(gl, `${base}/flow-${a}-${b}.png`);
+      entry.flowLookup.set(`${a}:${b}`, { tex, swap: 0.0 });
+      entry.flowLookup.set(`${b}:${a}`, { tex, swap: 1.0 });
+    };
+    // Монстрик появляется, как только готово его нынешнее выражение. Остальные приходят следом, до них повадки ждут.
+    state(first).then(() => {
       entry.ready = true;
-      if (species25D(currentLook?.plant?.species) === spKey && seq <= loadSeq) {
+      if (species25D(currentLook?.plant?.species) === spKey) {
         activePack = entry;
         stepAndDraw(poseX, poseY, poseSpin, 0, false);
         startLoop();
       }
-    }).catch(() => { packs.delete(spKey); });
+      return Promise.all([...ALL_KEYS.filter(k => k !== first).map(state), ...ALL_PAIRS.map(flow)]);
+    }).then(() => { entry.full = true; }).catch(() => {
+      packs.delete(spKey);
+      if (activePack === entry) { activePack = null; activeSpecies = ''; }
+    });
   }
 
   function wear(next, keep) {
@@ -1362,7 +1402,7 @@ function create25D() {
 
     // Приветствие при открытии, потом раз в несколько секунд новая повадка без повторов подряд.
     const p = { hop: 0, squash: 0, rock: 0, arms: [0, 0], look: null, near: 0, flutter: 0, slide: 0, slosh: 0, shut: 0, fly: 0 };
-    if (animate && !st.scene && activePack?.ready) {
+    if (animate && !st.scene && activePack?.full) {
       const mood = baseKey(), sad = mood === 'thirst', calm = !sad && mood !== 'sleep' && mood !== 'pet';
       if (st.greeted !== currentLook.id) { st.greeted = currentLook.id; st.recent = []; if (calm) begin(HELLO[Math.floor(Math.random() * HELLO.length)], .9); st.nextAct = 4.5; }
       if (st.act) {
@@ -1519,10 +1559,12 @@ function create25D() {
     const u = shader.u;
     const pack = activePack;
     const readyFlag = pack?.ready ? 1.0 : 0.0;
+    const have = key => pack?.colorMap[key] && pack.depthMap[key] ? key : pack?.first;
+    texA = have(texA); texB = have(texB);
 
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pack?.colorMap[texA] || blankCol); gl.uniform1i(u.uColorA, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, pack?.colorMap[texB] || blankCol); gl.uniform1i(u.uColorB, 1);
-    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, pack?.colorMap.sleep || blankCol); gl.uniform1i(u.uSleepCol, 2);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, pack?.colorMap.sleep || pack?.colorMap[texA] || blankCol); gl.uniform1i(u.uSleepCol, 2);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, pack?.depthMap[texA] || blankDepth); gl.uniform1i(u.uDepthA, 3);
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, pack?.depthMap[texB] || blankDepth); gl.uniform1i(u.uDepthB, 4);
 
@@ -1590,15 +1632,18 @@ function create25D() {
       stepAndDraw(poseX, poseY, poseSpin, 0, false);
       return;
     }
+    // На экране 120 Гц сцена рисуется через кадр: ровные 60 смотрятся плавнее, чем рваные 70–80, а палец и страница идут без задержек.
+    if (rafPrev && now - rafPrev < 10.5) { rafId = requestAnimationFrame(tick); return; }
     // Без видеокарты кадры редкие, но сцена идёт в настоящем времени, а не замедляется.
     const dt = rafPrev ? Math.min(isSoft ? 0.4 : 0.05, Math.max(0.001, (now - rafPrev) / 1000)) : 0.016;
     rafPrev = now;
-    slow += (Math.min(dt, isSoft ? 0.4 : 0.075) - slow) * (isSoft ? 0.2 : 0.02);
-    if (slow > (isSoft ? 0.07 : 0.055) && thin > 0.65) {
-      thin = isSoft ? 0.5 : 0.65;
+    // Телефон не успевает больше секунды: холст становится чуть мельче, движение остаётся ровным.
+    slow += (Math.min(dt, isSoft ? 0.4 : 0.05) - slow) * (isSoft ? 0.2 : 0.015);
+    if (slow > (isSoft ? 0.07 : 0.026) && thin > 0.65) {
+      thin = isSoft ? 0.5 : thin > 0.8 ? 0.8 : 0.65;
       canvas.width = Math.round(WIDTH * dense * thin);
       canvas.height = Math.round(HEIGHT * dense * thin);
-      slow = 0.02;
+      slow = 0.017;
     }
     stepAndDraw(poseX, poseY, poseSpin, dt, true);
     rafId = requestAnimationFrame(tick);
@@ -1710,6 +1755,20 @@ function create25D() {
 
 const ready = () => (engine ??= create25D() || false);
 
+/** Пока открыт список, видеокарта собирает сцену в стороне, и первая карточка открывается сразу. */
+export function warm25D() {
+  if (engine !== undefined || early) return;
+  early = begin25D();
+  const side = early?.gl.getExtension('KHR_parallel_shader_compile');
+  const mine = early, wait = () => {
+    if (early !== mine) return;
+    if (mine.gl.isContextLost()) { early = null; return; }
+    if (!side || mine.gl.getProgramParameter(mine.program.prog, side.COMPLETION_STATUS_KHR)) ready();
+    else setTimeout(wait, 60);
+  };
+  // В приложении спросить о готовности нельзя: секунды сборке хватает с запасом.
+  setTimeout(wait, side ? 60 : 1000);
+}
 export const works25D = () => !!ready();
 export const staging25D = () => !!engine?.staging;
 export const water25D = tell => { if (engine?.busy) engine.water(tell, false); else { tell('drink'); tell('end'); } };

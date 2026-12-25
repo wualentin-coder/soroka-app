@@ -763,7 +763,7 @@ export function mountFoil(place, look) {
 const stills = new Map();
 const stillKey = card => [card.id, card.plant.stage, card.plant.species, card.plant.clay, card.plant.face, card.plant.tint, card.plant.scene, card.plant.shape, card.plant.matter, card.wilt, card.element, card.tier, card.droop, card.mood, card.level.toFixed(2)].join('|');
 /** Растение без комнаты, обрезанное по силуэту и стоящее на нижнем крае. Модель сразу забывается: десяток больших растений в памяти телефону тяжёл. */
-export function foilMini(card, side = 216) {
+export function foilMini(card, side = 264, across = 196) {
   if (!ready()) return '';
   const before = foil.look, place = foil.canvas.isConnected;
   foil.wear({ ...bare(card), ring: '', frame: 'mini' });
@@ -777,10 +777,10 @@ export function foilMini(card, side = 216) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 40) { if (x < left) left = x; if (x > right) right = x; if (y < top) top = y; if (y > bottom) bottom = y; }
   let url = '';
   if (right > left) {
-    const out = document.createElement('canvas'), brush = out.getContext('2d'), k = width / w, wide = right - left + 1, tall = bottom - top + 1, size = Math.min(side / wide, side / tall);
-    out.width = out.height = side;
+    const out = document.createElement('canvas'), brush = out.getContext('2d'), k = width / w, wide = right - left + 1, tall = bottom - top + 1, size = Math.min(across / wide, side / tall);
+    out.width = across; out.height = side;
     brush.imageSmoothingQuality = 'high';
-    brush.drawImage(foil.canvas, left * k, top * k, wide * k, tall * k, (side - wide * size) / 2, side - tall * size, wide * size, tall * size);
+    brush.drawImage(foil.canvas, left * k, top * k, wide * k, tall * k, (across - wide * size) / 2, side - tall * size, wide * size, tall * size);
     url = out.toDataURL('image/webp', .9);
   }
   foil.forget();

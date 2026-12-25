@@ -1,6 +1,6 @@
 import { getModuleHost } from './runtime-session.js';
 import { HEIGHT, TONES, WIDTH, auraOf, epicOf, evolveFoil, foilLook, foilStaging, foilWorks, formName, holdFoil, mountFoil, petFoil, pourFoil, releaseFoil, stopFoil, tierName, waterFoil } from './glow-card-foil.mjs';
-import { plant25DUrl } from './glow-plant-25d.mjs';
+import { plant25DUrl, warm25D } from './glow-plant-25d.mjs';
 import { tiltCard } from './glow-card-tilt.mjs';
 import { plantSheet } from './glow-plants-add.mjs';
 import { plantArt } from './glow-plants-art.mjs';
@@ -144,7 +144,7 @@ export function connectPlants() {
   // Вид миниатюры меняется ступенями, чтобы не перерисовывать её каждый день.
   const figure = plant => { const step = value => Math.round(value * 5) / 5; return mini({ ...foilLook({ ...plant, stage: stage(plant) }, element(plant), stars(plant), step(droop(plant)), late(plant) ? 'thirst' : 'calm', .6, step(wilt(plant))) }); };
   // Карточка сама показывает запас воды: до его уровня стекло наполнено преломлённым светом темы.
-  const tile = plant => `<button type="button" class="glass pltile press${due(plant) ? ' due' : ''}" data-plant="${plant.id}" style="--h:${water(plant) ?? 0}%"><canvas class="pllight" aria-hidden="true"></canvas>${figure(plant)}<span class="pltext"><b>${esc2(plant.name)}</b><small>${ripe(plant) ? 'Растёт!' : short(plant)}</small></span></button>`;
+  const tile = plant => `<button type="button" class="glass pltile press${due(plant) ? ' due' : ''}" data-plant="${plant.id}" style="--h:${water(plant) ?? 0}%"><canvas class="pllight" aria-hidden="true"></canvas>${figure(plant)}<span class="pltext"><b${plant.name.length > 14 ? ' class="long"' : ''}>${esc2(plant.name)}</b><small>${ripe(plant) ? 'Растёт!' : short(plant)}</small></span></button>`;
   function homeRow() {
     const { home, weather } = state;
     const detail = [home.city || 'Укажи город для погоды', home.temp + '°', home.humidity ? 'влажность ' + Math.round(home.humidity) + '%' : ''];
@@ -706,10 +706,17 @@ export function connectPlants() {
   }).observe(plantScreen, { attributes: true, attributeFilter: ['inert'] });
   // Свет в карточках списка медленно переливается, а после полива поднимается до нового уровня.
   const list = $('.screen[data-s="plants"]'), levels = new Map();
-  let lit = 0;
+  let lit = 0, warming = 0;
   function shine() {
     const life = ++lit, grid = $('.plgrid', list);
+    clearTimeout(warming);
     if (!grid || curId() !== 'plants') return;
+    // Длинное название занимает не больше трёх строк, остаток сворачивается в многоточие.
+    for (const name of $$('b.long', grid)) {
+      const line = document.createRange(), over = () => { line.selectNodeContents(name); return line.getBoundingClientRect().bottom > name.getBoundingClientRect().bottom + 3; };
+      while (name.textContent.includes(' ') && over()) name.textContent = name.textContent.replace(/ [^ ]*$/, '') + '…';
+    }
+    if (state.plants.some(plant => isLive(plant.matter))) warming = setTimeout(warm25D, 700);
     const cards = $$('.pltile', grid).map(place => {
       const id = place.dataset.plant, goal = parseFloat(place.style.getPropertyValue('--h')) / 100;
       return { place, canvas: $('.pllight', place), seed: seedOf(id), id, goal, level: levels.get(id) ?? goal };
@@ -803,18 +810,22 @@ style.textContent = `
   .pl-leaf { transform-origin:0 0; rotate:calc(var(--side)*var(--droop,0)*46deg); transition:rotate 1.4s cubic-bezier(.3,1.5,.5,1); }
   .pl-leaf.stiff { rotate:calc(var(--side)*var(--droop,0)*11deg); }
   .plgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(148px,1fr)); gap:10px; }
-  #phone .pltile { position:relative; display:block; min-width:0; width:100%; height:118px; padding:0; border-radius:28px; overflow:hidden; color:var(--text); font:inherit; text-align:left; }
+  #phone .pltile { position:relative; display:block; min-width:0; width:100%; height:128px; padding:0; border-radius:28px; overflow:hidden; color:var(--text); font:inherit; text-align:left; }
   .pltext { position:absolute; inset:0; text-shadow:0 1px 9px rgba(0,0,0,.55); display:flex; flex-direction:column; padding:13px 16px; }
   @media (max-width:479px) { .pltile:last-child:nth-child(odd) { grid-column:1/-1; } }
   #phone .pltext :is(b,small) { margin:0; overflow:hidden; color:inherit; }
-  #phone .pltext b { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; font-size:17px; font-weight:650; line-height:1.2; letter-spacing:-.02em; } #phone .pltext small { margin-top:3px; font-size:13.5px; font-weight:600; line-height:1.35; }
+  /* Монстрик занимает правый нижний угол: первая строка названия идёт над ним, остальные его обтекают. */
+  .pltext b::before { content:''; float:right; width:55px; height:80px; shape-outside:inset(24px 0 0 0); }
+  #phone .pltext b { display:block; max-height:3.6em; overflow-wrap:anywhere; font-size:17px; font-weight:650; line-height:1.2; letter-spacing:-.02em; } #phone .pltext small { margin-top:3px; font-size:13.5px; font-weight:600; line-height:1.35; }
   .pllight { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  #phone .pltext b.long { font-size:16px; letter-spacing:-.03em; }
   .plain .pltile { background:linear-gradient(0deg,color-mix(in srgb,var(--a2) 34%,transparent),color-mix(in srgb,var(--a3) 78%,transparent)) 0 100%/100% max(var(--h),8%) no-repeat,rgba(255,255,255,.05); }
   #phone .pltile.due > .pltext small { color:var(--a4); }
   .plstill { display:block; background-repeat:no-repeat; background-position:50% 30%; background-size:132% auto; opacity:0; transition:opacity .3s; }
   .plstill.pl25d { background-position:50% 62%; background-size:contain; }
   .plstill.on,.plstill:has(svg) { opacity:1; }
-  #phone .pltile .plmini { position:absolute; right:6px; bottom:4px; width:56px; height:58px; pointer-events:none; background-size:contain; background-position:50% 100%; filter:drop-shadow(0 4px 8px rgba(0,0,0,.5)); }
+  #phone .pltile .plmini { position:absolute; right:6px; bottom:4px; width:64px; height:86px; pointer-events:none; background-size:contain,86% 18px; background-position:50% 100%,50% 100%; }
+  #phone .pltile .plmini.pl25d { background-size:114px auto,86% 18px; background-position:50% -13px,50% 100%; }
   .plcard { --plate:rgba(12,13,20,.76); }
   .plbar { position:relative; height:8px; border-radius:9px; overflow:hidden; background:rgba(255,255,255,.14); }
   .plbar i { position:absolute; inset:0; border-radius:inherit; background:linear-gradient(90deg,var(--a2),var(--a3) 55%,var(--a4)); transform-origin:0 50%; transform:scaleX(var(--w)); transition:transform 1.5s .5s cubic-bezier(.2,.8,.2,1); }
@@ -823,12 +834,15 @@ style.textContent = `
   .plstage { position:relative; display:grid; grid-template-columns:minmax(0,1fr); place-items:center; padding:2px 0 16px; perspective:1000px; touch-action:pan-y; }
   .plcard { --tx:0; --ty:0; position:relative; width:${WIDTH}px; height:${HEIGHT}px; border-radius:38px; color:#fff; transform-style:preserve-3d; transform:rotateX(calc(var(--ty)*-11deg)) rotateY(calc(var(--tx)*17deg + var(--spin,0)*360deg)); }
   .plcard > * { position:relative; backface-visibility:hidden; -webkit-backface-visibility:hidden; }
-  .plstage::before { content:''; position:absolute; left:50%; top:-70px; bottom:-50px; width:560px; margin-left:-280px; pointer-events:none; background:radial-gradient(40% 40% at 40% 40%,color-mix(in srgb,var(--a3) 42%,transparent),transparent),radial-gradient(40% 40% at 60% 60%,color-mix(in srgb,var(--a1) 38%,transparent),transparent); }
+  /* Свет за карточкой не выходит за экран: лишняя ширина рисовалась бы зря. */
+  .plstage::before { content:''; position:absolute; left:calc(50% - min(280px,50vw/var(--k,1))); top:-70px; bottom:-50px; width:min(560px,100vw/var(--k,1)); pointer-events:none; background:radial-gradient(224px 40% at calc(50% - 56px) 40%,color-mix(in srgb,var(--a3) 42%,transparent),transparent),radial-gradient(224px 40% at calc(50% + 56px) 60%,color-mix(in srgb,var(--a1) 38%,transparent),transparent); }
   .plcard > :is(.pledge,.plfoil,.plglare) { position:absolute; inset:0; border-radius:inherit; pointer-events:none; }
   .pledge { background:linear-gradient(160deg,color-mix(in srgb,var(--a3) 34%,#141520),#0b0c12 45%,color-mix(in srgb,var(--a1) 30%,#0c0d14)); transform:translateZ(-9px); box-shadow:0 24px 54px rgba(0,0,0,.62),0 0 56px color-mix(in srgb,var(--a2) 22%,transparent); }
   .pledge::before { content:''; position:absolute; inset:0; border-radius:inherit; background:inherit; filter:brightness(.8); transform:translateZ(4px); }
   .pledge { transform-style:preserve-3d; }
   .plfoil { overflow:hidden; background:radial-gradient(85% 65% at 50% 38%,color-mix(in srgb,var(--a3) 18%,#12131d),#08080c 72%); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a3) 22%,rgba(255,255,255,.14)); }
+  .plfoil:has(> .plfilm) { background:none; box-shadow:none; }
+  .plcard:not([data-turned]) > .plback { display:none; }
   .plfilm { display:block; width:100%; height:100%; }
   .pl-25d { width:100%; height:100%; object-fit:contain; object-position:50% 48%; filter:drop-shadow(0 12px 24px rgba(0,0,0,.55)); animation:pl-breathe 3.6s ease-in-out infinite; }
   .pl-25d.pet { animation:pl-pet .7s; }
@@ -844,7 +858,8 @@ style.textContent = `
   .plcard > .plplates { position:absolute; left:14px; right:14px; bottom:14px; }
   .plplates { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; transform-style:preserve-3d; transform:translate(calc(var(--tx)*4px),calc(var(--ty)*3px)) translateZ(14px); }
   .plplates > .plname { transform:translate(calc(var(--tx)*4px),calc(var(--ty)*3px)) translateZ(20px); }
-  .plplates > .plname,.pllevel,.plstars { box-shadow:calc(var(--tx)*-9px) calc(7px - var(--ty)*7px) 16px rgba(20,10,60,.30); }
+  /* Тень не следит за наклоном: иначе плашки перерисовываются на каждом кадре и карточка дёргается. */
+  .plplates > .plname,.pllevel,.plstars { box-shadow:0 7px 16px rgba(20,10,60,.30); }
   .plplates > .plname, .plhp > * { border-radius:20px; background:var(--plate); }
   .plname { height:60px; padding:7px 16px; }
   .plname b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:23px; font-weight:600; letter-spacing:-.03em; line-height:1.15; }
@@ -855,7 +870,8 @@ style.textContent = `
   .plhp .plbar { height:10px; }
   .plhp b { font-size:15.5px; font-weight:700; font-variant-numeric:tabular-nums; }
   .plcard > .plglare { overflow:hidden; transform:translateZ(17px); }
-  .plglare::before { content:''; position:absolute; inset:-60%; background:linear-gradient(112deg,transparent 38%,rgba(168,240,255,.18) 45%,rgba(255,255,255,.38) 49%,rgba(255,152,220,.20) 53%,rgba(255,222,130,.14) 56%,transparent 62%); transform:translate(calc(var(--tx)*48%),calc(var(--ty)*22%)); opacity:calc(.28 + max(var(--tx),0 - var(--tx))*.72); }
+  /* Полоса занимает только себя и едет готовым слоем, без перерисовки. */
+  .plglare::before { content:''; position:absolute; left:calc(50% - 170px); top:-45%; width:340px; height:190%; background:linear-gradient(90deg,transparent,rgba(168,240,255,.18) 29%,rgba(255,255,255,.38) 46%,rgba(255,152,220,.20) 62%,rgba(255,222,130,.14) 75%,transparent); will-change:transform,opacity; transform:translate(calc(var(--tx)*${Math.round(WIDTH * 2.2 * .48)}px),calc(var(--ty)*${Math.round(HEIGHT * 2.2 * .22)}px)) rotate(22deg); opacity:calc(.28 + max(var(--tx),0 - var(--tx))*.72); }
 
   .plbody { position:relative; z-index:1; display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
   .plbody .syseg { margin:0; }

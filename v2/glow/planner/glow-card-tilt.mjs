@@ -52,6 +52,7 @@ export function tiltCard(stage, card, { paint = () => {}, turns = 0 } = {}) {
       card.style.setProperty('--tx', angleX.toFixed(3));
       card.style.setProperty('--ty', angleY.toFixed(3));
       card.style.setProperty('--spin', spin.toFixed(4));
+      card.toggleAttribute('data-turned', !!spin);
       paint(angleX, angleY, spin, time);
     }
     if (done) timer = setTimeout(wake, still() ? 500 : 80);
@@ -126,6 +127,7 @@ export function tiltCard(stage, card, { paint = () => {}, turns = 0 } = {}) {
   }
   if (still()) spin = 0;
   card.style.setProperty('--spin', spin);
+  card.toggleAttribute('data-turned', !!spin);
   wake();
   if (sensor && navigator.maxTouchPoints) {
     listen();
