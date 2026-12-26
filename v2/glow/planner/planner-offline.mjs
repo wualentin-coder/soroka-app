@@ -65,7 +65,13 @@ export function createPlannerOfflineCache(storage) {
         saved: { ...empty('cards files posts links lists recipes movies products addresses'), tickets: canonical.saved.tickets, lists: canonical.saved.lists },
         finance: empty('accounts transactions transfers budgets goals debts payments rules'),
       };
-      try { storage.setItem(key, JSON.stringify({ owner, at: Date.now(), snapshot })); } catch {}
+      // Копия Плана вторична: в памяти телефона должно остаться место для подходов, занятий и правок.
+      const room = key + ':room';
+      try {
+        storage.setItem(key, JSON.stringify({ owner, at: Date.now(), snapshot }));
+        storage.setItem(room, ' '.repeat(262144));
+      } catch { try { storage.removeItem(key); } catch {} }
+      try { storage.removeItem(room); } catch {}
     },
     clear(owner) {
       revision++;

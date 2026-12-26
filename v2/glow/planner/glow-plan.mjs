@@ -590,7 +590,7 @@ async function sendLists() {
   await firstLoad?.catch(() => {});
   if (!runtime.getState() || runtime.usingOfflineSnapshot) await reconnect();
   // Сначала обычная запись, оставшаяся после обрыва: снимок сервера один на всех.
-  if (runtime.hasPending && (pendingWriteKey || runtime.hasPendingFinance || !await runtime.retry())) return false;
+  if (runtime.hasPending && (runtime.hasPendingFinance || !await runtime.retry())) return false;
   const mark = listQueue.mark();
   const sent = await runtime.commit(next => { listQueue.apply(next); }, null, listMotion(), { queued: true, onConfirm: () => listQueue.settle(mark) });
   if (!sent && runtime.phase === 'rejected' && ++listRejects >= 5) {
@@ -677,16 +677,20 @@ async function writeNow(change, key, groceryId) {
   if (!runtime || !state) return false;
   const retryOnly = key === 'recover-pending' || key === 'recover' && runtime.hasPendingFinance;
   const matched = key !== null && key === pendingWriteKey;
-  if (runtime.hasPending && !matched && !retryOnly && (key || pendingWriteKey || runtime.hasPendingFinance)) {
-    toast('Сначала повтори сохранение незавершённой операции');
+  // Деньги повторяет только сам человек. Остальное незавершённое досылается вместе с новой правкой.
+  if (runtime.hasPendingFinance && !matched && !retryOnly) {
+    toast('Сначала повтори незавершённую операцию в Финансах');
     return false;
   }
   if (retryOnly && !runtime.hasPending) return false;
   try {
     const retrySame = retryOnly || matched && runtime.hasPendingFinance;
     const motionDone = groceryId ? listMotion() : null;
-    const ok = await (runtime.hasPending ? runtime.retry(retrySame ? undefined : change) :
+    const unfinished = runtime.hasPending;
+    let ok = await (unfinished ? runtime.retry(retrySame ? undefined : change) :
       runtime.commit(change, groceryId, motionDone));
+    // Прежняя запись закрыта, а новая поверх неё не легла: сохраняем новую отдельно.
+    if (!ok && unfinished && !retrySame && change && !runtime.hasPending) ok = await runtime.commit(change);
     pendingWriteKey = runtime.hasPending ? retryOnly ? pendingWriteKey : key : null;
     if (!ok) toast(runtime.hasPending ? 'Связь прервалась. Повтори сохранение' : 'Сервер не подтвердил сохранение');
     return ok;

@@ -71,7 +71,7 @@ export function createEnglishDomain({host,storage,locks,cores,legacyRecovery,eff
     adopt(b.journal);if((host.capabilities?.conversation===true||effects.chatContextStore)&&!chat){try{await initializeChat();}catch(cause){if(!chat||!valid(b))throw cause;}}if(!valid(b)){release();resolveReady(false);return;}status='ready';issue=null;notify();resolveReady(true);void drain();await held;
    }catch(cause){if(binding===b){binding=null;status='blocked';issue=cause.message;notify();}release();rejectReady(cause);}
   });
-  b.lockRun=lockRun;lockRun.catch(cause=>{if(gen===generation&&!disposed){status='blocked';issue=cause.message;notify();}rejectReady(cause);});
+  b.lockRun=lockRun;lockRun.catch(cause=>{if(gen===generation&&!disposed){if(binding===b)invalidate();status='blocked';issue=cause.message;notify();}rejectReady(cause);});
   try{return await readyPromise;}finally{if(connecting===job)connecting=null;}
  }
  function requireCapability(op){if(op==='swipe'&&!swipesAvailable())throw error('swipes_unavailable');if(op==='grade'&&host.capabilities?.grades===false)throw error('grades_unavailable');if(['practiceevent','practiceword','practicesource','practiceprogress'].includes(op)&&host.capabilities?.practiceEvents!==true)throw error('practice_contract');if(completionOps.has(op)&&host.capabilities?.completionAttempts!==true)throw error('completion_contract');}

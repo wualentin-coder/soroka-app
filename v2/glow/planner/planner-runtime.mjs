@@ -167,23 +167,57 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
   async function claimWriter(){
     if(owner)await host.claimWriter?.(owner);
   }
+  // Запись другого окна, которое закрылось до ответа сервера: досылаем её первой, потом свою.
+  function adoptOutbox(){
+    const kept=!pending&&state&&scope&&outbox?.read(scope);
+    if(!kept)return false;
+    const next=copy(state);applyPlannerChanges(next,kept.changes,{});
+    pending={owner,epoch:generation,changes:kept.changes,next,outboxId:kept.id};
+    return true;
+  }
+  function resend(change){
+    // Незавершённые деньги повторяет только сам человек.
+    if(pending.changes.some(edit=>edit.col.startsWith('finance.'))){emit('pending');return false;}
+    return retry(change);
+  }
+  // Без журнала не отправляем: после обрыва запись могла бы задвоиться. Если память телефона
+  // заполнена, освобождаем место от копии Плана: её пришлёт сервер.
+  function journal(changes){
+    try{return outbox.write(scope,changes);}
+    catch(error){
+      if(error?.message?.startsWith('planner_outbox')||!snapshotCache)throw error;
+      snapshotCache.clear(cacheOwner);
+      return outbox.write(scope,changes);
+    }
+  }
   // queued: правки списков из очереди телефона. Они хранятся там до подтверждения, поэтому не
   // занимают общий журнал и не ждут права записи (сервер сливает их по пунктам).
   async function commit(change, groceryId = null, motionDone = null, { queued = false, onConfirm = null } = {}){
-    if(!queued&&!canWrite())await claimWriter();
+    let claimed=false;
+    if(!queued&&!canWrite()){await claimWriter();claimed=canWrite();}
     if(flight?.kind==='read' && !await settleRead())return false;
+    // Право было у другого окна, и данные там могли измениться: сверяемся до своей правки.
+    if(claimed&&state&&!usingOfflineSnapshot&&!flight&&!pending){
+      try{await load();}catch{return false;}
+      if(pending)return resend(change);
+    }
     if(!state||usingOfflineSnapshot||flight||pending||!owner||!host.isCurrent(owner)||!queued&&!canWrite())return false;
+    if(!queued){try{if(adoptOutbox())return resend(change);}catch{emit('storage-error');return false;}}
     const { changes, next } = groceryId ? editGrocery(change, groceryId) : fullEdit(change);
     if(!changes.length){onConfirm?.();return true;}
     if(changes.length>plannerSyncLimit||changes.filter(change=>change.op==='delete').length>12){emit('rejected');return false;}
     const batch={owner,epoch:generation,changes:copy(changes),next,queued,onConfirm};
-    if(outbox&&!queued){try{batch.outboxId=outbox.write(scope,batch.changes);}catch{emit('storage-error');return false;}}
+    if(outbox&&!queued){try{batch.outboxId=journal(batch.changes);}catch{emit('storage-error');return false;}}
     return send(batch, motionDone);
   }
   async function retry(change){
     if(!canWrite())await claimWriter();
     if(flight?.kind==='read' && !await settleRead())return false;
     if(!pending||flight||!current(pending.owner,pending.epoch)||!canWrite())return false;
+    // Пока это окно было в фоне, запись уже отправило другое: берём свежие данные и сохраняем только новое.
+    let delivered=false;
+    try{delivered=!!pending.outboxId&&outbox.read(scope)?.id!==pending.outboxId;}catch{}
+    if(delivered){pending=null;try{await load();}catch{return false;}return change?commit(change):true;}
     const original=pending,desired=copy(original.next);
     if(change)change(desired);
     const edits=plannerDiff(original.next,desired);
@@ -212,6 +246,7 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
     return commit(next=>Object.assign(next,merged));
   }
   async function incomeSplit(ids, apply) {
+    if(apply&&!canWrite())await claimWriter();
     if(flight?.kind==='read' && !await settleRead())return null;
     if (!state || usingOfflineSnapshot || flight || pending || !owner || !host.isCurrent(owner) || apply && !canWrite()) return null;
     const token=owner, epoch=generation, operation={kind:'income-split'};
@@ -239,7 +274,7 @@ export function createPlannerRuntime(host, {onState=()=>{}, onPhase=()=>{},outbo
     get hasPendingFinance(){return pending?.changes.some(change=>change.col.startsWith('finance.'))===true;},
     get generation(){return generation;},get phase(){return phase;},get hasPending(){return !!pending;},
     get usingOfflineSnapshot(){return usingOfflineSnapshot;},
-    get refreshing(){return cachedStart;},
+    get refreshing(){return cachedStart;},get busy(){return !!flight;},
     get hasStartData(){return fullStart && (cachedStart || usingOfflineSnapshot);},
     dispose(){unsubscribe?.();invalidate();}
   });

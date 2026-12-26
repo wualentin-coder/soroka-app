@@ -161,6 +161,10 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
     };
     let watch = null;
     const watchLockHeld = () => Boolean(watch?.release);
+    // Свёрнутое окно держит журнал для кнопок браслета. Если тренировку продолжили
+    // в другом окне Flow, оно уступает, иначе отметка подхода там ждала бы бесконечно.
+    const handoff = window.BroadcastChannel ? new BroadcastChannel(key + ":handoff") : null;
+    if (handoff) handoff.onmessage = () => { if (document.hidden && watchLockHeld()) releaseWatchLock(); };
     function releaseWatchLock() {
       const current = watch;
       if (!current) return;
@@ -193,6 +197,7 @@ const coachEyesKeyFor = exercise => coachEyesSportKeys[String(exercise?.exercise
       const pending = watch;
       if (pending && await pending.ready && watch === pending && watchLockHeld()) return edit(fn);
       if (!navigator.locks) throw error("local_lock");
+      handoff?.postMessage("ask");
       return navigator.locks.request(key, () => edit(fn));
     }
     const changeFromWatch = fn => watchLockHeld() ? edit(fn) : false;

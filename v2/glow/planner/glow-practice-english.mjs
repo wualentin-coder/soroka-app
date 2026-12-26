@@ -2,6 +2,7 @@ import { getEnglishHost } from './runtime-session.js';
 import { safeURL } from './glow-library-store.mjs';
 import { moreList, moreRow } from './glow-more-ui.mjs';
 import { createPracticeVoice, voiceAvailable } from './glow-practice-voice.mjs';
+import { handoffLocks } from './glow-writer-locks.mjs';
 import { createPracticeSongs } from './glow-practice-songs.mjs';
 import { tokens, timedWords, spokenWordAt } from './practice/song-word-timing.mjs';
 import { connectEnglishPhotos } from './glow-english-photos.mjs';
@@ -161,8 +162,12 @@ export function connectGlowEnglish(env) {
       }
     }
   }
+  // Фоновая загрузка не забирает занятие у другого окна: право просим, только когда Английский открыт.
+  const wanted = () => !document.hidden && env.active('english');
+  const moved = () => !!owner && model?.status === 'blocked';
   async function open() {
     if (owner) {
+      if (moved()) await owner.command('connect').catch(() => {});
       if (owner.getSnapshot().suspended) await owner.command('resume').catch(() => {});
       if (model?.status === 'ready') warm();
       return owner;
@@ -194,7 +199,7 @@ export function connectGlowEnglish(env) {
     return opening;
   }
   function createEnglishDomainInstance(tools, cores) {
-    return tools.createEnglishDomain({ host, storage: localStorage, locks: navigator.locks, cores,
+    return tools.createEnglishDomain({ host, storage: localStorage, locks: handoffLocks({ ask: wanted }), cores,
       effects: { ...audio, ...tools.englishPersistence(host, localStorage), ...(window.speechSynthesis ? { speak } : {}),
         play(request) { return request.clip.media ? playSongExercise(request) : audio.play(request); },
         stop() { audio.stop(); exercisePlayer?.pause(); speakStop(); } } });
@@ -308,7 +313,7 @@ export function connectGlowEnglish(env) {
   }
   function render() {
     const header = `<div class="srow egcaps">${capsHTML(ETAB, tab, 'data-etab', eic())}</div>`;
-    return header + (!owner || model?.status !== 'ready' ? practiceMessage(error || 'Подключаем английский…', !!error)
+    return header + (!owner || model?.status !== 'ready' ? practiceMessage(error || (moved() ? 'Английский открыт в другом окне Flow' : 'Подключаем английский…'), !!error || moved())
       : `<div id="egBody" data-english-tab="${tab}">${tab === 'today' ? lesson() : tab === 'learn' ? learn() : media()}</div>`);
   }
   function canResume(operation, args) {
@@ -1112,6 +1117,7 @@ export function connectGlowEnglish(env) {
   function suspend() { audio?.stop(); speakStop(); voice.cancel(); music.stop(true); player?.pause(); void owner?.command('suspend').catch(() => {}); }
   window.addEventListener('pagehide', suspend);
   window.addEventListener('flow:resume', () => { if (env.active('english')) void open(); });
+  window.addEventListener('focus', () => { if (moved() && env.active('english')) void open(); });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && env.active('english')) {
       void open();
@@ -1124,7 +1130,11 @@ export function connectGlowEnglish(env) {
     // Фоновое подключение. Неудача не запоминается: при открытии Английского попытка повторится.
     prewarm() {
       if (owner || opening || error) return;
-      void open().then(() => { if (!owner && !(curId() === 'practice' && S.prac === 'english')) error = ''; });
+      void open().then(() => {
+        if (owner) return;
+        error = '';
+        if (wanted()) void open();
+      });
     },
     leave(from, to) {
       if (theoryRoute === from && from !== to) theoryRoute = null;

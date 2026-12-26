@@ -3,6 +3,7 @@ import { createSportOwner } from './practice/sport-owner.mjs';
 import { resolveWorkouts } from './practice/sport-sequence.mjs';
 import { createSportServerAdapter } from './practice/sport-server.mjs';
 import { createPracticeCamera } from './glow-practice-camera.mjs';
+import { handoffLocks } from './glow-writer-locks.mjs';
 import { createSportPlan } from './glow-practice-sport-plan.mjs';
 import { createGlowSport2, workoutHistoryDate } from './glow-practice-sport2.mjs';
 import { confirmMore, moreField, moreList, moreRow } from './glow-more-ui.mjs';
@@ -30,7 +31,7 @@ const total = workout => workout?.exercises.reduce((sum, item) => sum + item.set
 
 export function connectGlowSport(env) {
   let core, source, adapter, owner, stop, stopScope, inflight, model, problem;
-  let tab = 'today', date, busy = false;
+  let tab = 'today', date, busy = false, writer = null;
   let screen, signature;
   const camera = createPracticeCamera();
   const envelope = () => adapter.read(adapter.capture());
@@ -102,7 +103,14 @@ export function connectGlowSport(env) {
     inflight = (async () => {
       try {
         [core, source] = await Promise.all([sportCore(), getModuleHost('sport')]);
-        const bound = await createSportServerAdapter({ source });
+        // Пока право у другого окна, здесь ничего не записываем: перед своей правкой забираем его обратно.
+        const lease = { lost: false };
+        const storage = { getItem: key => localStorage.getItem(key), setItem(key, value) {
+          if (lease.lost) throw Error('Тренировка открыта в другом окне. Повтори действие');
+          localStorage.setItem(key, value);
+        } };
+        const bound = await createSportServerAdapter({ source, storage, locks: handoffLocks({ onLost() { lease.lost = true; } }) });
+        writer = lease;
         adapter = bound;
         const settings = bound.read(bound.capture()).state.notificationSettings;
         sport2 = core.isSport2Enabled(bound.read(bound.capture()).state);
@@ -121,11 +129,20 @@ export function connectGlowSport(env) {
     })();
     return inflight;
   }
+  async function reclaim() {
+    if (!writer?.lost) return;
+    stop?.(); stopScope?.(); adapter?.dispose();
+    void owner?.dispose();
+    owner = adapter = stop = stopScope = null;
+    await open();
+    if (!owner) throw Error(problem || 'Не удалось загрузить Спорт');
+  }
   async function send(intent) {
     if (busy || !owner || !source?.isCurrent()) return false;
-    const view = owner.snapshot();
     busy = true;
     try {
+      await reclaim();
+      const view = owner.snapshot();
       const reply = await owner.dispatch({ requestId: crypto.randomUUID(), ownerEpoch: view.ownerEpoch,
         baseRevision: view.dataRevision, intent });
       if (!reply.ok) throw Error(reply.error || 'Сервер не подтвердил действие');
@@ -134,6 +151,7 @@ export function connectGlowSport(env) {
   }
   async function retry() {
     if (!owner) { problem = ''; env.redraw('sport'); await open(); return; }
+    await reclaim();
     await adapter.refresh();
     await send({ kind: 'refresh' });
   }
